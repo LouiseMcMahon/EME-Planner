@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EME Planner</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>EME Planner</h1>
+  <span class="sub">Moon windows through your actual horizon, with Sun &amp; Milky Way noise</span>
+  <span class="clock" id="clock"></span>
+  <a class="linkbtn" href="data.html" style="margin-left:auto">ℹ Data &amp; sources</a>
+  <button id="syncBtn" class="syncbtn" hidden></button>
+</header>
+
+<div class="layout">
+<aside class="side">
+  <section class="card">
+    <h2>Sites</h2>
+    <label>Active site
+      <select id="siteSel"></select>
+    </label>
+    <div class="btnrow">
+      <button id="siteSave">Save current as site…</button>
+      <button id="siteCmp" class="primary">⚖ Compare sites</button>
+    </div>
+    <div class="btnrow"><a class="linkbtn" href="sites.html">📍 Manage sites…</a></div>
+    <div class="hint">Each site keeps its own location and obstruction profile. Edits and scans apply to the active site.</div>
+  </section>
+
+  <section class="card">
+    <h2>My station</h2>
+    <label>Locator or lat, lon
+      <input id="loc" placeholder="IO91wm  or  51.52, -0.12" autocomplete="off">
+    </label>
+    <div class="row2">
+      <label>Lat <input id="lat" type="number" step="0.0001"></label>
+      <label>Lon (E+) <input id="lon" type="number" step="0.0001"></label>
+    </div>
+    <div class="hint" id="locHint"></div>
+    <label>Band
+      <select id="band">
+        <option value="50">6 m  (50 MHz)</option>
+        <option value="70">4 m  (70 MHz, some Region 1 countries)</option>
+        <option value="144" selected>2 m  (144 MHz)</option>
+        <option value="222">1.25 m (222 MHz, Region 2)</option>
+        <option value="432">70 cm (432 MHz)</option>
+        <option value="902">33 cm (902 MHz, Region 2)</option>
+        <option value="1296">23 cm (1296 MHz)</option>
+        <option value="2304">13 cm (2304 MHz, Americas)</option>
+        <option value="2320">13 cm (2320 MHz, Europe)</option>
+        <option value="3400">9 cm (3400 MHz)</option>
+        <option value="5760">6 cm (5760 MHz)</option>
+        <option value="10368">3 cm (10 GHz)</option>
+        <option value="24048">1.2 cm (24 GHz)</option>
+        <option value="47088">6 mm (47 GHz)</option>
+        <option value="77184">4 mm (77 GHz, echoes only so far)</option>
+      </select>
+    </label>
+    <div class="row2">
+      <label>Antenna beamwidth ° (0 = ignore)<input id="beam" type="number" step="any" min="0" max="90"></label>
+      <label>or dish diameter (m)<input id="dish" type="number" step="0.1" min="0" placeholder="e.g. 3"></label>
+    </div>
+    <div class="hint" id="beamHint"></div>
+    <div class="row3">
+      <label>Height above sea (m)<input id="altM" type="number" step="1" min="-400" max="6000" placeholder="0"></label>
+      <label>Ground in front<select id="ground"><option value="">Not modelled</option><option value="wet">Wet ground</option><option value="medium">Medium dry ground</option><option value="dry">Very dry ground</option><option value="sea">Sea water</option></select></label>
+      <label>Ground roughness (m rms)<input id="roughM" type="number" step="0.01" min="0" max="5" placeholder="0"></label>
+    </div>
+    <div class="hint">Height above sea sets the radio refraction. Ground in front adds ground reflection (&ldquo;ground gain&rdquo;) for a low Moon where your obstruction profile is open; set your antenna&rsquo;s height in My antenna below.</div>
+  </section>
+
+  <section class="card" id="antCard">
+    <h2>My antenna &amp; radio <span class="dim" id="antBand"></span></h2>
+    <div class="hint" style="margin-top:0">Saved separately for each band. Beamwidth and dish size are in My station above.</div>
+    <div class="row2">
+      <label>Gain (dBi)<input id="antGain" type="number" step="0.1" placeholder="e.g. 25"></label>
+      <label>Transmit power (W)<input id="antPw" type="number" step="1" min="0" placeholder="e.g. 500"></label>
+    </div>
+    <div class="row3">
+      <label>Tx feed loss (dB)<input id="antTx" type="number" step="0.1" min="0" placeholder="0"></label>
+      <label>Rx feed loss (dB)<input id="antRx" type="number" step="0.1" min="0" placeholder="0"></label>
+      <label>Rx noise figure (dB)<input id="antNf" type="number" step="0.05" min="0" placeholder="0.5"></label>
+    </div>
+    <div class="row3">
+      <label>Height above ground (m)<input id="antH" type="number" step="0.1" min="0" placeholder="e.g. 6"></label>
+      <label>Polarisation<select id="antPol"><option value="h">Linear, fixed horizontal</option><option value="v">Linear, fixed vertical</option><option value="adj">Linear, rotatable or dual (adaptive)</option><option value="c">Circular</option></select></label>
+      <label>Pointing error (°)<input id="antPe" type="number" step="0.1" min="0" placeholder="0"></label>
+    </div>
+    <button id="antBase" type="button">Fill with the Handbook&rsquo;s typical station</button>
+    <div class="hint" id="antHint"></div>
+  </section>
+
+  <section class="card">
+    <h2>Usable-window rules</h2>
+    <div class="row2">
+      <label>Min elevation °<input id="minEl" type="number" step="1" min="-5" max="60"></label>
+      <label>Clearance margin °<input id="margin" type="number" step="0.5" min="0" max="20"></label>
+    </div>
+    <label>Sun keep-out radius °<input id="sunKeep" type="number" step="1" min="0" max="60"></label>
+    <label>Max loss through foliage (dB)<input id="maxLoss" type="number" step="0.5" min="0" max="40"></label>
+    <label>Foliage season
+      <select id="season"><option value="auto">Automatic (by date)</option><option value="leaf">Always in leaf</option><option value="bare">Always bare</option></select>
+    </label>
+    <div class="row2">
+      <label>Days ahead
+        <select id="days"><option>3</option><option>7</option><option selected>14</option><option>30</option></select>
+      </label>
+      <label>Times shown
+        <select id="tz"><option value="utc">UTC</option><option value="local">Local</option></select>
+      </label>
+    </div>
+    <div class="hint">Foliage-tagged obstructions only count as passable if their estimated loss is within this budget (0 = treat everything as solid). Estimates are editable on the obstructions page. Margin is added on top of your obstruction profile. Keep-out is roughly your beamwidth plus a bit.</div>
+  </section>
+
+  <section class="card">
+    <h2>DX stations (sked planner)</h2>
+    <div class="dxadd">
+      <input id="dxName" placeholder="Callsign / name" autocapitalize="characters" autocomplete="off">
+      <input id="dxLoc" placeholder="Locator or lat, lon (auto from QRZ)" autocomplete="off">
+      <button id="dxAdd">Add</button>
+    </div>
+    <div class="hint" id="dxHint"></div>
+    <ul id="dxList" class="dxlist"></ul>
+    <label>DX min elevation °<input id="dxMinEl" type="number" step="1" min="-5" max="40"></label>
+    <div class="hint">DX is assumed to have a flat horizon at this elevation. Pick a station to see mutual windows.</div>
+  </section>
+</aside>
+
+<main class="main">
+  <section class="card" id="nowCard">
+    <div class="cardhead"><h2>At <span id="atTime"></span></h2><button id="nowBtn">Jump to now</button></div>
+    <div id="nowGrid" class="stats"></div>
+    <div id="verdict" class="verdict"></div>
+  </section>
+
+  <section class="card" id="linkCard">
+    <div class="cardhead"><h2>Link budget <span class="dim">&mdash; can a QSO happen at all?</span></h2>
+      <a href="data.html#link" class="hint" style="margin:0">how this is calculated</a></div>
+    <div class="row3">
+      <label>Mode<select id="lkMode"></select></label>
+      <label>Partner station<select id="lkPartner"><option value="base">Handbook typical station for this band</option><option value="custom">My own figures</option></select></label>
+      <label id="lkCustomRow" style="display:none">Partner gain dBi / power W<span style="display:flex;gap:6px"><input id="lkPGain" type="number" step="0.1" placeholder="dBi"><input id="lkPPw" type="number" step="1" min="0" placeholder="W"></span></label>
+    </div>
+    <div class="row2" id="lkCustomMode" style="display:none"><label>Bandwidth (Hz)<input id="lkBw" type="number" step="0.1" min="0.1"></label><label>Needed SNR in that bandwidth (dB)<input id="lkSnr" type="number" step="0.1"></label></div>
+    <div class="row3">
+      <label>Rain at your end (mm/h)<input id="wxRain" type="number" step="0.5" min="0" max="200" placeholder="0"></label>
+      <label>Cloud liquid water (mm)<input id="wxCloud" type="number" step="0.1" min="0" max="10" placeholder="0"></label>
+      <label>Rain height (km)<input id="wxRainH" type="number" step="0.1" min="0.5" max="7" placeholder="3"></label>
+    </div>
+    <div id="linkOut"></div>
+  </section>
+
+  <section class="card">
+    <div class="cardhead">
+      <h2>Sky chart <span id="skyDay" class="dim"></span></h2>
+      <span class="hint" id="skyReadout">Hover for az / el / noise</span>
+    </div>
+    <div class="toggles">
+      <label class="tbtn" title="Name the hot sources and mark the coldest patches"><input type="checkbox" id="skyLabels" checked><span>🏷 Hot &amp; cold spots</span></label>
+      <label class="tbtn" id="skyPhRow" style="display:none" title="Show the scan photo behind the sky chart"><input type="checkbox" id="skyPhoto"><span>📷 Scan photo</span></label>
+    </div>
+    <div class="hint" style="margin:0 0 6px">Labels: ● hot source in the map · ○ hot source <b>not</b> in the map data · ◆ coldest patches</div>
+    <canvas id="sky"></canvas>
+    <div class="scrub"><span>00:00</span><input type="range" id="scrub" min="0" max="1439" step="1"><span>24:00</span></div>
+    <div class="legend" id="skyLegend"></div>
+    <div class="skylink"><a class="linkbtn" href="obstructions.html">🌳 Configure obstructions…</a> <span class="hint" id="obsSummary"></span></div>
+  </section>
+
+  <section class="card">
+    <div class="cardhead"><h2>Day detail <span class="dim">elevation vs your obstructions</span></h2></div>
+    <canvas id="detail"></canvas>
+  </section>
+
+  <section class="card">
+    <div class="cardhead"><h2>Timeline <span class="dim">click a day or time</span></h2></div>
+    <div class="legend" id="tlLegend"></div>
+    <canvas id="timeline"></canvas>
+  </section>
+
+  <section class="card">
+    <h2>My usable windows</h2>
+    <div class="tablewrap"><table id="passTable"></table></div>
+  </section>
+
+  <section class="card" id="mutualCard">
+    <h2>Mutual windows with <span id="mutualName">—</span></h2>
+    <div class="tablewrap"><table id="mutualTable"></table></div>
+  </section>
+
+  <section class="card notes">
+    <h2>About the numbers</h2>
+    <ul>
+      <li>Moon position uses a compact ephemeris (≈0.1–0.3° accuracy) with full topocentric parallax. Good enough for judging obstructions; not for tracking a dish.</li>
+      <li>The Milky Way noise is an <b>approximate analytic model</b> of the 408 MHz sky scaled with f<sup>−2.6</sup>, not a measured map. It tells you "cold sky vs hot sky" reliably; treat absolute kelvin as ±30%.</li>
+      <li>Grades compare the sky temperature at the Moon with the coldest sky on your band: <span class="g0">good</span> &lt; 2.2×, <span class="g1">ok</span> &lt; 5×, <span class="g2">poor</span> above.</li>
+      <li>Doppler is the two-way EME shift for your band. Path loss is relative to the mean Moon distance (384,400 km).</li>
+    </ul>
+  </section>
+</main>
+</div>
+<dialog id="siteDlg">
+  <div class="cardhead"><h2>Compare sites</h2><button id="siteClose">✕ Close</button></div>
+  <div class="row3" style="max-width:640px">
+    <label>Period<select id="cmpDays"><option value="14">14 days</option><option value="30" selected>30 days</option><option value="60">60 days</option></select></label>
+    <label style="grid-column: span 2">Uses the band, clearance margin, min elevation and Sun keep-out from the left, and the selected DX station (if any) for the mutual column.</label>
+  </div>
+  <div class="hint" id="cmpHint"></div>
+  <div class="tablewrap"><table id="cmpTable"></table></div>
+</dialog>
+<div class="tip" id="tip" hidden></div>
+
+<script src="js/env.js"></script>
+<script src="js/astro.js"></script>
+<script src="js/echo.js"></script>
+<script src="js/skymap-data.js"></script>
+<script src="js/skyfeatures.js"></script>
+<script src="js/model.js"></script>
+<script src="js/atmos.js"></script>
+<script src="js/link.js"></script>
+<script src="js/prop.js"></script>
+<script src="js/wmm.js"></script>
+<script src="js/faraday.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/backdrop.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "eme-planner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "EME (Earth-Moon-Earth) planner",
+  "scripts": {
+    "test": "node tools/run-tests.js",
+    "test:mutation": "node tools/mutate.js",
+    "test:e2e": "playwright test",
+    "lint": "node tools/lint-ratchet.js",
+    "lint:report": "eslint ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.49.0",
+    "@stryker-mutator/core": "^8.7.1",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0"
+  }
+}

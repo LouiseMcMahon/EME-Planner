@@ -1,0 +1,64 @@
+# EME planner: project conventions
+
+## Terminology: always say "obstruction"
+
+Anything that blocks the Moon (trees, buildings, hedges, sheds, hills, masts) is an **obstruction**. Never assume it is a tree.
+
+- In UI text, README, code comments, test names, commit messages and chat replies, use **obstruction(s)**, "obstruction profile", "top edge of the obstructions".
+- Do not write "tree", "treeline", "treetop" or "trees" unless quoting a user who used the word, or describing a specific real tree the user has named.
+- Seasonal note: foliage changes the profile (deciduous obstructions are lower in winter), so a scan should say when it was taken. That is a property of the obstruction, not a reason to call it a tree.
+
+## Protecting real data
+
+Never test against the user's real data (`data/state.json`, `data/scans/`). Use `?sandbox=1` in the browser (separate storage and `data/sandbox/` on the server). Automated tests use a throwaway data folder. Take `node server/restore.js snapshot` before risky changes. See README, "Keeping your data safe while testing".
+
+## Servers
+
+The backend the user relies on runs on port 8788 behind Tailscale Serve. Port 8787 may be another process of the user's: do not stop it. Only stop a server you started.
+
+## Keep the data & sources page current (`data.html`)
+
+This tool is being published. `data.html` ("Data & sources") is part of the product: it tells users where every number comes from, how it is calculated, what is assumed and what has not been verified.
+
+**Any agent that adds or changes any of the following MUST update `data.html` in the same change**, and bump its "Last reviewed" date:
+
+- a data source or dataset (maps, tables, ephemeris series, external services such as QRZ);
+- a constant, default, threshold, or formula (sky scaling, grades, loss model, Sun keep-out, foliage depths, tagger weights or confidence limits);
+- an assumption or simplification, or something newly modelled or newly not modelled;
+- what is stored, or what leaves the user's device;
+- the verification status of anything (what it was checked against, and what it was not).
+
+Rules for the page:
+
+- Label every item **Published data**, **Published method**, **Our assumption** or **Not verified**. Never present a guess as sourced. If you could not open or check a source, say so on the page (as done for ITU-R P.833).
+- Cite sources with real links, and link every source at its first mention in each section, not only in the references list (a printed book with no free copy is the only exception: say so). Check each URL opens before adding it. Do not invent a reference, value or number. If you do not know it, search for it or leave it out.
+- Numbers on the page should be read live from the code (see `js/data.js`) wherever possible, so they cannot drift.
+- `test/data-page-test.js` fingerprints the documented constants. If it fails, review and update `data.html` first, then update `EXPECTED` in the test. Do not just update the hash.
+- Use the word "obstruction", per the terminology rule above.
+
+## Verify against more than one source
+
+The link budget leans on the ARRL Handbook, and the Handbook disagreed with its own equations in two places. So:
+
+- Do not rely on a single source for a number that matters. Compare it with at least one independent source, say what agreed and what did not, and record it in the "Cross-checks" table in `data.html` section 4. Add an automatic check to `test/link-test.js` where the source gives numbers.
+- Read the primary document when you can: download PDFs with the web-fetch agent (the harness saves them), then extract with `pdftotext` or render a page with `pdftoppm` and view it. Do not rely on a model summary of a binary PDF.
+- Never invent an author, year, figure or URL. A figure seen only in a search snippet must be labelled as such on the page ("not read", "unverified").
+- A comparison that does not work out (for example a source whose own example does not reproduce) goes on the page as **Not verified**, not quietly dropped.
+
+## Prototype features
+
+The Faraday rotation estimate is a prototype: opt-in, one-ended, thin-shell, and it uses 3-hourly maps plus persistence, which smooth fast changes. The formula reproduced one measured night (Taylor, 2-3 Jan 2015, 144 MHz, with 15-minute UPC maps: `test/faraday-test.js`). Keep it labelled a prototype until it has been checked against more measured rotation. It is the only feature that makes the backend contact an outside service (NOAA, public global maps, nothing about the user); any new outgoing request must be documented in `data.html` section 9 and must not carry the user's location or details.
+
+## Tests: unit, mutation, end-to-end
+
+- Run `npm test` (all unit files), `npm run test:mutation` and `npm run test:e2e` (use `E2E_CHANNEL=msedge` if Chromium is not installed). See README, "Running everything".
+- **Zero surviving mutants** in every module in `tools/mutation-modules.json`. Never lower the Stryker threshold. When you change a module that is listed, rerun `node tools/mutate.js js/<file>.js`. Kill a mutant with a better test (or a small refactor that makes the logic testable); exclude it with `// Stryker disable next-line <mutator>: <why it is equivalent>` only if it truly cannot change behaviour.
+- New `js/*.js` files must be added to `modules` (with their tests) or, if not yet done, to `pending`; the list of pending modules only shrinks.
+- E2E tests always run in sandbox mode on their own port (8815) with a throwaway data folder. Add an E2E test for any new visible input or readout.
+- Do not set up GitHub Actions yet (the user said later); keep everything runnable headless from `npm` scripts.
+
+## Linting and code structure
+
+- `npm run lint` must pass (`tools/lint-ratchet.js`, rules in `eslint.config.js`). Correctness rules are errors. The structure budget is: function complexity 10, nesting depth 4, 5 parameters, 30 statements, 60 lines per function, 400 lines per file, 200 characters per line.
+- Existing code over budget is recorded in `tools/lint-baseline.json`. It is a ratchet: the counts may only go down. Any function or file you touch should end under budget; run `node tools/lint-ratchet.js --update` after a cleanup to lower the baseline. Never raise it.
+- Refactors must keep behaviour identical: run `npm test`, `npm run test:e2e` and the mutation run for the listed modules before and after.

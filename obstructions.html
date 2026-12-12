@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EME Planner · Obstructions</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { padding: 14px; max-width: 1000px; margin: 0 auto; display: block; }
+  .bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .bar h1 { font-size: 20px; margin: 0; } .bar a.back { margin-left: auto; color: var(--accent); }
+  .card { margin-bottom: 12px; }
+  #hz { width: 100%; display: block; background: #0b0e13; border-radius: 8px; touch-action: none; cursor: crosshair; }
+  .tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  [hidden] { display: none !important; }
+  .who { font-size: 13px; color: var(--muted, #8aa); margin: 0 0 10px; }
+  .who b { color: var(--text, #e6edf5); } .who a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="bar"><h1>🌳 Configure obstructions</h1><button id="syncBtn" class="syncbtn" hidden></button><a class="back" href="index.html">← Planner</a></div>
+<p class="who" id="who"></p>
+
+<section class="card">
+  <div class="cardhead"><h2>Obstruction profile <span class="dim">how high the obstructions are in each direction</span></h2><span class="hint" id="hzReadout">Drag on the chart to paint</span></div>
+  <canvas id="hz"></canvas>
+  <div class="row2" style="margin-top:8px">
+    <label>Brush width °<select id="brush"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>30</option></select></label>
+    <label>Bin size °<select id="bin"><option>2</option><option selected>5</option><option>10</option></select></label>
+    <label>Painting also sets the type
+      <select id="paintType"><option value="keep">No, height only</option><option value="0">Building / solid</option><option value="1">Deciduous foliage</option><option value="2">Evergreen foliage</option></select>
+    </label>
+    <label>Foliage depth when painting<select id="paintDepth"></select></label>
+  </div>
+  <div class="legend" id="tyLegend"></div>
+  <div class="hint" id="tySummary"></div>
+  <label id="phRow" style="display:none;gap:8px;align-items:center;font-size:13px;margin-top:6px"><input type="checkbox" id="showPhoto" checked> Show the scan's panorama picture behind the chart</label>
+  <div id="review" class="review" hidden>
+    <b>Review the suggestions.</b> <span id="revText"></span>
+    <div id="revList" class="chips"></div>
+    <div class="btnrow"><button id="revConfirm">Confirm all as shown</button></div>
+  </div>
+  <div class="hint">Drag to set the obstruction height in the directions you sweep over. Drag down to the bottom to clear it. Changes save automatically and apply to the active site.</div>
+</section>
+
+<div class="tools">
+  <section class="card">
+    <h2>Measure it</h2>
+    <div class="btnrow">
+      <a href="scan.html" class="linkbtn">📱 Live scan (phone)</a>
+      <button id="photoBtn">📷 From panorama photo…</button>
+    </div>
+    <div class="btnrow"><button id="profBtn">🗂 Saved profiles…</button></div>
+    <div class="hint">The live scan saves straight into your active site (or a new one). Saved profiles are the history of earlier scans.</div>
+  </section>
+
+  <section class="card">
+    <h2>Add an obstruction</h2>
+    <div class="row3">
+      <label>From az<input id="blkFrom" type="number" value="150" min="0" max="360"></label>
+      <label>To az<input id="blkTo" type="number" value="200" min="0" max="360"></label>
+      <label>Height °<input id="blkEl" type="number" value="25" min="0" max="90"></label>
+    </div>
+    <label>Type<select id="blkTy"><option value="0">Building / solid</option><option value="1">Deciduous foliage</option><option value="2">Evergreen foliage</option><option value="keep">Leave type as it is</option></select></label>
+    <label>Foliage depth<select id="blkDp"></select></label>
+    <div class="btnrow">
+      <button id="blkAdd">Add block</button>
+      <button id="hzFlat">Clear all</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Foliage loss estimates</h2>
+    <div class="row3">
+      <label>What the Moon path passes through<select id="depthSel"></select></label>
+      <label>Foliage depth (m)<input id="lossDepth" type="number" step="0.5" min="0" max="60"></label>
+      <label>Deciduous, bare (× table)<input id="lossBare" type="number" step="0.05" min="0" max="5"></label>
+      <label>Deciduous, in leaf (× table)<input id="lossLeaf" type="number" step="0.05" min="0" max="5"></label>
+      <label>Evergreen (× table)<input id="lossEver" type="number" step="0.05" min="0" max="5"></label>
+    </div>
+    <div class="btnrow"><button id="lossReset">Reset to defaults</button></div>
+    <div class="hint">Loss = Am·(1 − e^(−depth·γ/Am)), with γ (dB/m) and the cap Am (dB) taken for your band from the <b>ITU-R P.833 woodland</b> table (about 0.12 dB/m at 70 cm, 0.04 dB/m at 2 m, 0.22 dB/m at 23 cm), interpolated between its frequencies. The table is for terrestrial paths through woodland. <b>Not sourced:</b> your depth and the three multipliers. ITU only says leafy trees lose about 20% more than leafless near 1 GHz, so the defaults are 0.9 bare and 1.1 in leaf, and evergreen is set equal to in-leaf because we found no published split. Buildings and anything tagged solid always block completely. Foliage also adds noise, which is not modelled. Replace these with your own measurements when you have them.</div>
+    <div class="hint" id="lossNow"></div>
+  </section>
+
+  <section class="card">
+    <h2>Export / import</h2>
+    <div class="btnrow">
+      <button id="hzExport">Export</button>
+      <button id="hzImport">Import…</button>
+      <input type="file" id="hzFile" accept=".json,.csv,.txt" hidden>
+    </div>
+    <div class="hint">Import accepts JSON from Export, or CSV lines of <code>azimuth,elevation</code> (e.g. from a clinometer / compass walk-round).</div>
+  </section>
+</div>
+
+<dialog id="profDlg">
+  <div class="cardhead"><h2>Saved obstruction profiles</h2><button id="profClose">✕ Close</button></div>
+  <div class="hint" id="profHint"></div>
+  <div class="dxadd" style="grid-template-columns:1fr auto">
+    <input id="profName" placeholder="Name this profile, e.g. winter, after pruning the ash">
+    <button id="profSave" class="primary">Save current</button>
+  </div>
+  <div class="tablewrap"><table id="profTable"></table></div>
+</dialog>
+<dialog id="photoDlg">
+  <div class="cardhead"><h2>Obstructions from a panorama photo</h2><button id="phClose">✕ Close</button></div>
+  <div class="hint">Processed entirely in your browser, nothing is uploaded. Shoot a 360° panorama standing where the antenna is, camera level (a phone panorama or an equirectangular 360 photo both work). Best on a bright or evenly overcast sky.</div>
+  <input type="file" id="phFile" accept="image/*">
+  <div class="hint" id="phExif" hidden></div>
+  <canvas id="phCv"></canvas>
+  <div class="phGrid">
+    <label>Horizontal span covered (°)<input id="phSpan" type="number" value="360" min="30" max="360"></label>
+    <label>Azimuth at left edge (°)<input id="phLeft" type="number" value="0" min="0" max="360" step="0.5"></label>
+    <label>Or: click a landmark in the photo, then enter its compass bearing (°)<input id="phBear" type="number" min="0" max="360" step="0.5" placeholder="click photo first"></label>
+    <label>Horizon line, % down from top <b id="phHzV"></b><input id="phHz" type="range" min="5" max="95" step="0.1" value="50"></label>
+    <label>Sky sensitivity <b id="phSensV"></b><input id="phSens" type="range" min="40" max="230" step="1" value="120"></label>
+  </div>
+  <div class="hint">Drag the cyan horizon line until it sits on the true horizon (flat ground at eye level). Orange is the detected skyline: raise the sensitivity if sky is being treated as obstructions, lower it if obstructions are being treated as sky.</div>
+  <div class="hint" id="phReadout"></div>
+  <div class="btnrow">
+    <button id="phApply" class="primary">Apply to my obstructions</button>
+    <button id="phCancel">Cancel</button>
+  </div>
+</dialog>
+
+<script src="js/env.js"></script>
+<script src="js/astro.js"></script>
+<script src="js/model.js"></script>
+<script src="js/photo.js"></script>
+<script src="js/exif.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/backdrop.js"></script>
+<script src="js/obstructions.js"></script>
+</body>
+</html>

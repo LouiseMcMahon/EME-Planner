@@ -1,0 +1,132 @@
+# EME Planner
+
+Plan when you can work EME from a compromised location (a small garden with obstructions around it), accounting for the Sun and the Milky Way as noise sources, and find sked windows with other stations.
+
+## Run it
+
+Needs no install. Either double-click `index.html`, or serve the folder:
+
+```
+python -m http.server 8765      # then open http://localhost:8765
+```
+
+Settings, your obstruction profile and DX stations are stored in the browser (localStorage).
+
+## What it does
+
+- **Ephemeris** (`js/astro.js`): Sun and Moon positions, full topocentric parallax, Doppler (two-way), path-loss variation, phase, galactic coordinates. No dependencies, works offline.
+- **Obstructions** (`js/model.js`): an elevation-per-azimuth profile. Draw it directly on the sky chart, add "obstruction from az A to B, height H" blocks, or import CSV (`azimuth,elevation`) / JSON.
+- **Panorama import** (`js/photo.js`, `js/exif.js`): load a 360° photo taken at the antenna position, line up the horizon, and the skyline becomes your obstruction profile. JPEG EXIF location and compass heading are offered as pre-fills (HEIC must be exported as JPEG first). Everything stays in the browser.
+- **Live scan** (`scan.html`, `js/orient.js`, `js/scanner.js`, `js/fovcal.js`): includes a "Measure FOV" button that works out the camera's real field of view from the gyro and image motion; on a phone, use the camera plus the motion sensors to build the skyline as you turn on the spot. Needs **HTTPS** (Safari blocks camera and sensors on plain http). Compass can be calibrated on the Sun, Moon or a landmark. Tested with simulated sensors (`node test/scan-test.js`); not yet tried on a real iPhone.
+- **Noise**: Milky Way sky temperature at the Moon from the Haslam 408 MHz map (scaled to your band, optionally averaged over your antenna beamwidth) and a Sun keep-out radius worked out from NOAA's measured solar radio flux, your beamwidth and the band's typical system noise (the radius at which the Sun would add 0.5 dB; main lobe only; you can override it).
+- **Windows**: Moon above your obstruction + margin, Sun clear, graded good / ok / poor by sky noise.
+- **Sky chart labels** (`js/skyfeatures.js`): named hot sources (Cassiopeia A, Crab, Vela, North Polar Spur) and the unnamed coldest patches, plus a dotted Loop I outline. Cygnus A, Virgo A and Centaurus A are labelled with an open circle because the source map had extragalactic sources removed, so their noise is not in the heat map. Positions and sources are on the data page.
+- **Antennas and link budget** (`js/link.js`): enter gain, power, feed losses and receiver noise figure per band ("My antenna & radio"; beamwidth or dish size is in My station). The Link budget card then says whether you can hear your own echo, and whether a QSO with a typical or custom partner is possible, in JT65A (the default), CW or a custom mode. Method and tables are from the ARRL Handbook 2010 chapter 30, cross-checked against other sources (see the data page, section 4).
+- **Bands:** 6 m, 4 m, 2 m, 1.25 m, 70 cm, 33 cm, 23 cm, 13 cm (2304 and 2320), 9 cm, 6 cm, 3 cm, 1.2 cm, 6 mm and 4 mm: every amateur band with EME contacts or echoes except 10 m. Frequencies and typical stations for bands not in the Handbook come from W5LUA's 2021 NTMS talk. Above 1 GHz the link card includes oxygen and water-vapour absorption at the Moon's elevation (`js/atmos.js`, ITU-R P.676-8 Annex 2). The link card also models the rough, rotating Moon (`js/echo.js`): the part of the echo a beam narrower than the Moon misses, and the libration spread of the echo against your mode's bandwidth (brightness profile from Taylor 2010 after Hagfors 1970; Moon spin from the IAU). The Moon's brightness temperature follows its phase (fit to measured whole-disk data, 21 cm to 4 mm). Above 10 GHz the margins are still rough (rain and dish accuracy are not modelled); see `data.html`.
+- **Spatial polarisation offset** (`Link.spatialOffsetDeg`): with a DX station selected, the link card shows the polarisation angle difference between the two ends and its loss for linear antennas.
+- **Faraday rotation (prototype, opt-in)** (`js/faraday.js`, `js/wmm.js`, `server/iono.js`): press "Estimate Faraday rotation" on the link card. Your backend downloads NOAA's public global ionosphere maps (GloTEC); nothing about you is sent. Uses WMM2025 for the magnetic field. One-ended, thin-shell, not verified against measurements: see data page, section 5.
+- **DX / sked planner**: add any Maidenhead locator or lat, lon; shows when you both can see the Moon.
+
+## Backend (saving your data)
+
+```
+node server/server.js        # no npm install needed, Node 18+
+```
+
+It serves the app and keeps your settings, obstruction profile, DX stations and every saved scan as plain JSON in `data/` (backups of the last 30 versions of your state are kept in `data/backups/`). On first run it prints a sign-in link containing your access token; open it once per device. The token is also in `data/token.txt`.
+
+- **Sync:** the browser keeps working offline and syncs when it can. If two devices change things, you are asked which version wins rather than one silently overwriting the other.
+- **Sites:** save several locations, each with its own obstruction profile (live scans can go into a "new site"), and use "⚖ Compare sites" to rank them by usable Moon hours, good-sky hours, longest window, and mutual hours with a chosen DX station.
+- **Saved profiles:** "🗂 Saved profiles…" keeps named snapshots of your obstructions (live scans and photo imports are saved automatically).
+- **Settings:** `PORT` (8787), `HOST` (0.0.0.0), `EME_DATA`, `EME_TOKEN`. `EME_IONO_BASE` overrides the NOAA address (used by the tests).
+- **Ionosphere maps:** `GET /api/ionosphere` (token required) returns a compact copy of NOAA GloTEC: eight global maps three hours apart, refreshed at most every six hours and cached in `data/ionosphere-cache.json`. This file is public data, not yours; it is shared with the sandbox and is not part of your state or snapshots. The server downloads about 20 MB on a refresh, and only when you have pressed the Faraday button.
+- **HTTPS (needed for the phone camera and sensors):** set `EME_TLS_CERT` and `EME_TLS_KEY` to a certificate and key, or put the server behind an HTTPS tunnel or reverse proxy. Without HTTPS the planner works but `scan.html` will not be allowed to use the camera.
+- **PC + Tailscale (recommended for home use):** install Tailscale on the PC and the iPhone and sign in to the same account, run `./start-server.ps1`, then in another terminal `tailscale serve --bg 8788`. It gives you a private `https://<pc-name>.<tailnet>.ts.net` address with a real certificate that only your own devices can reach. Open it on the phone with `#token=...` appended once. `start-server.ps1` listens on this PC only and trusts the tunnel's forwarded client address.
+- **Security:** everything under `/api` needs the token, failed attempts are rate-limited, only the app's own files are served, and request bodies are size-limited. This is built for one person's data; do not expose it to the internet without HTTPS.
+
+## Accuracy notes
+
+- Moon: Astronomical Almanac low-precision series, about 0.1-0.3 deg (checked in `test/test.js` against Meeus worked examples).
+- Sky noise now comes from the real 2014 reprocessed Haslam 408 MHz map (Remazeilles et al. 2015), averaged to a 1° grid in `js/skymap-data.js` (rebuild with `node tools/build-skymap.js <fits>`; the 12.6 MB FITS itself is not kept in the project). Other bands are scaled with an assumed power law (index 2.6) after removing 2.73 K of CMB, and the sky can be averaged over your antenna beamwidth (My station). Absolute temperatures have not been checked against a published table. Full sources, assumptions and verification status are on the in-app **Data & sources** page (`data.html`), which must be kept up to date (see `CLAUDE.md`).
+
+## Tests
+
+```
+node test/test.js            # astronomy, model, photo import (Meeus worked examples)
+node test/scan-test.js       # live scan geometry
+node test/fov-test.js        # camera field-of-view calibration
+node test/tagger-test.js     # obstruction type suggester and foliage loss
+node test/pano-test.js       # panorama stitching
+node test/sky-test.js        # Haslam map, scaling, beam smoothing
+node test/skyfeatures-test.js  # sky chart label positions against catalogue values and the map
+node test/link-test.js       # link budget: Handbook tables, other sources, measured echoes, spatial offset, new bands, ITU atmosphere vs Handbook, Sun above 15 GHz
+node test/echo-test.js       # Moon echo: brightness profile vs Taylor 2010, libration spread vs his table and Fig. 4, w50/w10 vs measured, W5LUA stations
+node test/prop-test.js       # ground gain vs OZ1RH, rain vs ITU P.838 Table 5, cloud, refraction vs P.834 Table 1, Q65 modes vs WSJT-X, polarisation
+node test/horizons-test.js   # Moon position, distance and Doppler against JPL Horizons
+node test/wmm-test.js        # magnetic model against NOAA's official test values
+node test/faraday-test.js    # Faraday rotation physics, geometry, real-map plausibility, K1JT's measured night (2-3 Jan 2015)
+node test/data-page-test.js  # data.html is complete, and its documented constants have not changed unreviewed
+node test/server-test.js     # backend (uses mock QRZ and mock NOAA servers; never touches the network or your data)
+```
+
+### Running everything (needs `npm install` once)
+
+```
+npm test                   # every unit test file in test/, one pass/fail line each (tools/run-tests.js)
+npm run test:mutation      # mutation testing with Stryker: every listed module must have ZERO surviving mutants
+npm run lint               # ESLint: correctness errors, plus a ratchet on file/function size and complexity (tools/lint-baseline.json)
+npm run test:e2e           # front-end tests in a real browser (Playwright), against a throwaway server on port 8815, sandbox mode
+```
+
+- **Mutation testing** (`tools/mutate.js`, list in `tools/mutation-modules.json`) changes the code in small ways (flips a `+`, drops a condition) and requires the module's tests to fail every time. A surviving mutant means a behaviour no test pins down. The threshold is 100 % and must not be lowered. `js/wmm.js` is at zero; the other modules are on the `pending` list, which may only shrink, and the tool refuses to run if a new `js/*.js` file is on neither list. A mutant that truly cannot change behaviour (an "equivalent" mutant) is excluded in the source with `// Stryker disable next-line <mutator>: <reason>`, and the reason is reviewed like any other change.
+- **E2E** (`test/e2e/*.spec.js`) opens the real pages in sandbox mode (`?sandbox=1`) with a throwaway data folder, so your data and your running servers are never touched. It uses Playwright's Chromium (`npx playwright install chromium`); set `E2E_CHANNEL=msedge` or `chrome` to use a browser you already have.
+- Neither needs a display or anything beyond Node and a browser, so both can run unchanged on a GitHub runner later (not set up yet).
+
+The tests never touch your real data (`data/`) or the network. `test/data/` holds NOAA's published WMM2025 test values, two real GloTEC maps (public data, saved 2026-12-12), a regional extract of the UPC-IonSAT ionosphere maps for 2-3 Jan 2015 and 25 JPL Horizons rows, used as fixtures. `node tools/persistence-check.js` re-measures how well "same time yesterday" predicts the ionosphere (it downloads about 75 MB of public NOAA maps).
+
+## Site manager
+
+`sites.html` ("📍 Manage sites…" in the planner) lists every site with its name, locator/lat-lon and an obstruction preview. You can add a site (flat horizon, a copy of the working profile, or a saved scan), rename it, change its location, duplicate it, apply a saved scan to it, make it active, or delete it.
+
+## Keeping your data safe while testing
+
+- **Sandbox:** open any page with `?sandbox=1` (for example `http://localhost:8788/?sandbox=1`). A red banner appears and the app uses separate browser storage and a separate server dataset (`data/sandbox/`). Your real planner state, sync settings and scans are never read or written. `?sandbox=0` returns to real data; "Reset sandbox" wipes only the test data. The server enforces this: requests with the sandbox header cannot touch real files.
+- **Snapshots:** the server copies everything to `data/snapshots/` at start-up and every 6 hours (last 30 kept). `node server/restore.js list` shows them, `node server/restore.js snapshot` takes one now, `node server/restore.js <name>` restores one (after first taking a safety snapshot of the current data).
+- **Trash:** deleting a scan moves it to `data/trash/` (last 100 kept) instead of erasing it. `data/backups/` keeps the previous 30 versions of the planner state.
+- **Automated tests** use a throwaway data folder and never open `data/`.
+
+## Obstructions page
+
+The obstruction tools live on `obstructions.html` ("🌳 Configure obstructions…" under the sky chart in the planner): a paintable profile chart, add-a-block, bin size, import/export, panorama photo import, saved profiles and the live-scan link. It edits the active site (or the working profile if no site is active). The planner's sky chart is now read-only.
+
+## QRZ callsign lookup
+
+Type a callsign in the sked planner's DX box and the locator box fills in from QRZ. The box stays editable: anything you type there is never replaced, and the stored station remembers whether its position came from QRZ or from you. QRZ's own `location source` is shown, and approximate ones (country, state or zip centre) are flagged so you can overwrite them.
+
+The lookup runs on the backend, so your QRZ password never reaches a browser. Set it up once, on the PC that runs the server, by creating `data/qrz.json` (it is inside `data/`, which is never served, snapshotted or committed):
+
+    { "username": "YOUR_QRZ_CALLSIGN", "password": "YOUR_QRZ_PASSWORD" }
+
+or set the environment variables `EME_QRZ_USER` and `EME_QRZ_PASS` before starting the server. Restart is not needed after editing the file. QRZ only returns a grid / lat-lon to accounts with an XML subscription, and applies its own daily lookup limits. Results are cached for 24 hours and only the callsign is sent to QRZ. Requires the backend: it does nothing on a static copy of the app.
+
+## Obstruction types, foliage loss and the tag suggester
+
+Not every obstruction blocks the Moon equally. Each direction (bin) of the obstruction profile can carry a **type**:
+
+| Type | Behaviour |
+|---|---|
+| Building / solid (default for anything untagged, also hills, walls, sheds) | blocks completely |
+| Deciduous foliage | passable at a small loss when bare, a larger loss in leaf |
+| Evergreen foliage | passable only at a larger loss, all year |
+
+- **Loss budget:** the planner's "Max loss through foliage (dB)" (default 3; at 70 cm the ITU-based figure for 10 m of foliage is only about 1 dB, so most foliage counts as passable, check this against what you actually see) decides how much loss still counts as usable. Set 0 to treat everything as solid, the original behaviour. "Foliage season" is automatic by date and hemisphere (northern leaf season is roughly 25 April to 15 October), or fixed to in leaf / bare. Windows through foliage show their loss, and Compare sites shows hours that depend on foliage.
+- **Where the dB come from:** ITU-R Recommendation P.833, woodland row: specific attenuation γ and a maximum loss Am at 105.9, 466.475, 949, 1852.2 and 2117.5 MHz (about 0.04 dB/m at 2 m, 0.12 dB/m at 70 cm, 0.22 dB/m at 23 cm), interpolated for your band, with loss = Am·(1 − e^(−depth·γ/Am)). Every band therefore gets a figure. Caveats, stated plainly: (1) I read the table from a search extraction because the ITU PDF would not open for me, so please check it against P.833; (2) it is for terrestrial paths through woodland, not a slant path to the Moon, and vertical polarisation loses more below 1 GHz; (3) bands above 2.1 GHz are extrapolated; (4) the **depth** of foliage the Moon path crosses (a menu on the obstructions page: hedge 2 m, single garden tree 4 m (default), small group 8 m, dense belt 15 m, woodland 30 m, or your own number; these are guesses, and the default applies unless you paint or add foliage with its own depth, which is stored per direction) and the multipliers (0.9 bare, 1.1 in leaf, evergreen = in leaf) are **my assumptions**, built only on P.833's remark that leafy trees lose roughly 20% more than leafless near 1 GHz; (5) foliage also adds noise, which is not modelled. No amateur EME measurement of tree loss turned up in my searches. If you have one, enter your own depth and multipliers on the obstructions page.
+- **Tagging:** on the live scan page, tap a type while sweeping over it. Or paint types on the obstructions page. 
+- **Suggestions (`js/tagger.js`):** the live scan guesses the type of each direction on the phone, with no download and nothing uploaded. It is a small classifier over 8 image features measured just below the skyline (greenness, darkness, texture, sky showing through gaps, warm colour, skyline roughness, straight edges). It starts from hand-set weights and **learns from your own tags** (the learned weights are stored with your planner data, so they sync). Guesses below 60% confidence for foliage, or 50% for solid, are saved as solid. You can turn suggestions off at save time. **The starting weights were only checked on synthetic images, so real-world accuracy is unproven**; always glance at the result on the obstructions page. Bare winter branches are also hard for the skyline detector, so their height may be underestimated.
+
+### Panorama picture and reviewing suggestions on the PC
+
+- **Panorama:** while you scan, the phone also paints the camera frames into a small stitched picture (`js/pano.js`: 4 pixels per degree, 1440 × 320 pixels covering elevation −10° to 70°, JPEG at quality 0.7). It is saved to your server (`data/photos/`) when you press Save, if the "Also save a small panorama picture" box is ticked. Nothing else from the camera is stored. Photos are **not** included in `data/snapshots/`; deleting one moves it to `data/trash/`. Frames are not blended or exposure-matched: it is a reference picture to compare with the profile, not a photograph.
+- **Where it shows:** behind the profile chart on the obstructions page (tick "Show the scan's panorama picture"), and on the planner's sky chart (tick "Show the scan photo"). Each site keeps its own picture.
+- **Reviewing guesses later:** each direction remembers whether you tagged it (shown green along the chart bottom) or the suggester guessed it (pale = confident, amber = unsure), saved as `tq` (−1 not assessed, 0–100 confidence %, 101 yours). The obstructions page lists the least sure guesses; click one to highlight it, repaint with the type menu (painting a type marks it as yours), or "Confirm all as shown".
+- **Tests:** `node test/pano-test.js` stitches frames of a synthetic world through the project's own camera geometry. The server tests cover upload, JPEG-only, size cap, path safety, sandbox isolation and trash.

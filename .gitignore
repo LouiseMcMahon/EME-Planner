@@ -1,0 +1,7 @@
+node_modules/
+test-results/
+playwright-report/
+.stryker-tmp/
+.stryker-run.json
+reports/
+/data/

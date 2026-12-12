@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EME Planner · Live scan</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { padding: 10px; max-width: 900px; margin: 0 auto; }
+  .bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .bar h1 { font-size: 18px; margin: 0; }
+  .bar a { margin-left: auto; color: var(--accent); }
+  #stage { position: relative; background: #000; border-radius: 8px; overflow: hidden; }
+  #vid { width: 100%; display: block; }
+  #ov { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #hud { position: absolute; left: 8px; top: 6px; font: 12px/1.35 var(--mono); color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: none; }
+  #hint { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-weight: 700; color: #fff; text-shadow: 0 0 4px #000, 0 0 4px #000; pointer-events: none; }
+  #strip { width: 100%; height: 96px; display: block; margin: 8px 0; border-radius: 6px; background: #0b0e13; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+  .btns button { padding: 10px 14px; }
+  #msg { padding: 8px 10px; border-radius: 6px; background: var(--panel2); margin: 8px 0; }
+  #msg.err { background: #3a1616; color: #ffb4b4; }
+  #saveDlg { border: 2px solid var(--good); border-radius: 12px; background: var(--panel); color: var(--text); max-width: 440px; width: 92vw; padding: 16px; }
+  #saveDlg.warn { border-color: var(--ok); } #saveDlg.bad { border-color: var(--poor); }
+  #saveDlg::backdrop { background: #000a; }
+  #saveDlg h2 { margin: 0 0 8px; font-size: 20px; } #saveDlg ul { margin: 8px 0 12px; padding-left: 20px; line-height: 1.5; }
+  #saveDlg .acts { display: flex; gap: 8px; flex-wrap: wrap; } #saveDlg .acts a, #saveDlg .acts button { flex: 1; text-align: center; padding: 10px; }
+  #diag { font: 11px/1.4 var(--mono); white-space: pre-wrap; background: #0b0e13; padding: 8px; border-radius: 6px; color: #9fb3c8; }
+  details { margin-top: 8px; }
+  ol { padding-left: 20px; } li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="bar"><h1>📱 Live skyline scan</h1><button id="syncBtn" class="syncbtn" hidden></button><a href="index.html">← Planner</a></div>
+
+<div id="msg" hidden></div>
+<dialog id="saveDlg"><h2 id="saveTitle"></h2><div id="saveBody"></div><div class="acts"><a class="linkbtn" id="saveOpen" href="obstructions.html">Review obstructions</a><button id="saveClose" class="primary">OK</button></div></dialog>
+
+<section class="card" id="setup">
+  <h2>Before you start</h2>
+  <ol class="hint" style="font-size:13px">
+    <li>Stand <b>where the antenna is</b>. Keep away from metal (masts, car, steel gutters) — it throws the compass off.</li>
+    <li>Use the <b>1x camera</b>. Hold the phone steady, camera pointing at the <b>top edge of the obstructions</b>, and turn slowly on the spot through 360°.</li>
+    <li>Keep the top edge of the obstructions in the <b>middle third</b> of the picture; the app tells you when to tilt up or down.</li>
+    <li>Calibrate the compass on the Sun, Moon or a known landmark if you can — phone compasses are often several degrees out.</li>
+  </ol>
+  <div class="grid">
+    <label>Camera field of view, long side (°)<input id="fov" type="number" value="69" min="40" max="100" step="0.5"></label>
+    <label>Sky sensitivity<input id="vmin" type="range" min="50" max="230" value="120"></label>
+    <label>Max turn speed (°/s)<input id="maxSpeed" type="number" value="20" min="5" max="60"></label>
+    <label>Magnetic declination (° east)<input id="decl" type="number" value="0" step="0.1"></label>
+  </div>
+  <div class="btns"><button id="startBtn" class="primary">▶ Start camera &amp; sensors</button></div>
+  <div class="hint">Camera frames are analysed on the phone. Nothing is uploaded unless you leave the panorama box below ticked, in which case one small low-resolution stitched picture (not the video) is sent to your own server when you press Save. Needs HTTPS (or localhost) for camera and motion sensors; Safari will ask permission.</div>
+</section>
+
+<section id="live" hidden>
+  <div id="stage"><video id="vid" playsinline muted autoplay></video><canvas id="ov"></canvas><div id="hud"></div><div id="hint"></div></div>
+  <canvas id="strip"></canvas>
+  <div class="hint" id="cover"></div>
+  <div class="hint" style="margin-top:6px"><b>What is the crosshair on?</b> Tap a type while you sweep over it to tag it (this also teaches the suggester). Leave it on Auto and the app guesses; its guess is shown in the HUD and as a coloured bar above the chart.</div>
+  <div class="btns" id="tagBtns">
+    <button data-tag="auto" class="toggle on">🤖 Auto-suggest</button>
+    <button data-tag="2" class="toggle">🌲 Evergreen foliage</button>
+    <button data-tag="1" class="toggle">🍂 Deciduous foliage</button>
+    <button data-tag="0" class="toggle">🏢 Building / solid</button>
+  </div>
+  <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="applySug" checked> Use the suggestions for directions I haven't tagged (low-confidence guesses stay "solid", which blocks fully)</label>
+  <div class="hint" id="tagInfo"></div>
+  <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="savePhoto" checked> Also save a small panorama picture (about 4 pixels per degree, a few hundred KB) to your server, to show behind the obstruction charts</label>
+  <canvas id="panoPrev" style="width:100%;height:auto;border-radius:6px;background:#0b0e13" hidden></canvas>
+  <div class="hint" id="panoInfo"></div>
+  <div class="btns">
+    <button id="pauseBtn">⏸ Pause</button>
+    <button id="markBtn">📍 Mark crosshair height</button>
+    <button id="calSun">☀ Aim at Sun</button>
+    <button id="calMoon">🌙 Aim at Moon</button>
+    <button id="calLm">🧭 Aim at landmark…</button>
+    <button id="gpsBtn">📡 Use GPS</button>
+    <button id="fovBtn">📐 Measure FOV</button>
+    <button id="resetBtn">↺ Reset</button>
+  </div>
+  <label style="max-width:420px">Save this scan to<select id="target"></select></label>
+  <div class="btns">
+    <button id="saveBtn" class="primary">💾 Save to planner</button>
+    <button id="dlBtn">⬇ Download JSON</button>
+  </div>
+  <details><summary class="hint">Diagnostics</summary><pre id="diag"></pre></details>
+  <div class="hint">Cyan line = where the sensors say the true horizon is. If it doesn't sit on the real far horizon, adjust the field of view. Orange = detected skyline. Bottom chart: green = solid, amber = few samples, red = tilt up, grey = not yet seen. The thin bar above it shows the obstruction type: grey = building/solid, light green = deciduous, dark green = evergreen (faded = guessed, solid = you tagged it).</div>
+</section>
+
+<script src="js/env.js"></script>
+<script src="js/astro.js"></script>
+<script src="js/orient.js"></script>
+<script src="js/photo.js"></script>
+<script src="js/tagger.js"></script>
+<script src="js/pano.js"></script>
+<script src="js/scanner.js"></script>
+<script src="js/fovcal.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/scan.js"></script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+{
+ "modules": {
+  "js/astro.js": [
+   "test/faraday-test.js",
+   "test/horizons-test.js",
+   "test/link-test.js",
+   "test/prop-test.js",
+   "test/skyfeatures-test.js",
+   "test/test.js"
+  ],
+  "js/atmos.js": [
+   "test/data-page-test.js",
+   "test/echo-test.js",
+   "test/link-test.js"
+  ],
+  "js/echo.js": [
+   "test/data-page-test.js",
+   "test/echo-test.js",
+   "test/prop-test.js"
+  ],
+  "js/env.js": [
+   "test/server-test.js"
+  ],
+  "js/exif.js": [
+   "test/test.js"
+  ],
+  "js/faraday.js": [
+   "test/data-page-test.js",
+   "test/faraday-test.js"
+  ],
+  "js/fovcal.js": [
+   "test/fov-test.js"
+  ],
+  "js/link.js": [
+   "test/data-page-test.js",
+   "test/echo-test.js",
+   "test/link-test.js",
+   "test/prop-test.js",
+   "test/sky-test.js"
+  ],
+  "js/model.js": [
+   "test/data-page-test.js",
+   "test/sky-test.js",
+   "test/skyfeatures-test.js",
+   "test/tagger-test.js",
+   "test/test.js"
+  ],
+  "js/orient.js": [
+   "test/fov-test.js",
+   "test/pano-test.js",
+   "test/scan-test.js"
+  ],
+  "js/pano.js": [
+   "test/pano-test.js"
+  ],
+  "js/photo.js": [
+   "test/tagger-test.js"
+  ],
+  "js/prop.js": [
+   "test/prop-test.js"
+  ],
+  "js/scanner.js": [
+   "test/scan-test.js",
+   "test/tagger-test.js"
+  ],
+  "js/skyfeatures.js": [
+   "test/data-page-test.js",
+   "test/skyfeatures-test.js"
+  ],
+  "js/tagger.js": [
+   "test/data-page-test.js",
+   "test/tagger-test.js"
+  ],
+  "js/wmm.js": [
+   "test/data-page-test.js",
+   "test/wmm-test.js"
+  ]
+ },
+ "pending": [
+  "js/app.js",
+  "js/backdrop.js",
+  "js/data.js",
+  "js/obstructions.js",
+  "js/scan.js",
+  "js/sites.js",
+  "js/sync.js"
+ ],
+ "notExecutable": [
+  "js/skymap-data.js"
+ ]
+}

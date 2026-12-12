@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "eme-planner", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "8765"], "port": 8765 },
+    { "name": "eme-backend", "runtimeExecutable": "node", "runtimeArgs": ["server/server.js"], "port": 8787 }
+  ]
+}

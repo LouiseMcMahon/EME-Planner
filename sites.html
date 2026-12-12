@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EME Planner · Sites</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { padding: 14px; max-width: 980px; margin: 0 auto; display: block; }
+  .bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .bar h1 { font-size: 20px; margin: 0; } .bar a.back { margin-left: auto; color: var(--accent); }
+  .site { background: var(--panel); border: 1px solid var(--line, #263042); border-radius: 10px; padding: 12px; margin: 10px 0; display: grid; grid-template-columns: 1fr 220px; gap: 12px; }
+  .site.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .site h3 { margin: 0 0 8px; font-size: 15px; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .fields label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted, #8aa); }
+  .site canvas { width: 100%; height: 92px; background: #0b0e13; border-radius: 6px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .meta { font-size: 12px; color: var(--muted, #8aa); margin-top: 6px; }
+  .tag { display: inline-block; background: var(--accent); color: #04121f; border-radius: 4px; padding: 0 6px; font-size: 11px; margin-left: 6px; }
+  [hidden] { display: none !important; }
+  .bad { color: #ff9a9a; }
+  .newbox { background: var(--panel2, #151b26); border-radius: 10px; padding: 12px; margin: 10px 0; }
+  #toast { position: fixed; right: 12px; bottom: 12px; background: #1d3a26; color: #bfffd1; padding: 8px 12px; border-radius: 8px; display: none; }
+  #toast.err { background: #3a1616; color: #ffb4b4; }
+  @media (max-width: 640px) { .site { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="bar"><h1>📍 Site manager</h1><button id="syncBtn" class="syncbtn" hidden></button><a class="back" href="index.html">← Planner</a></div>
+<p class="meta">Each site has a name, a location and its own obstruction profile. Changes save automatically and sync to the backend. Use <b>Compare sites</b> in the planner to see which is best.</p>
+
+<div class="newbox">
+  <h2 style="margin:0 0 8px;font-size:15px">Add a site</h2>
+  <div class="fields">
+    <label>Name<input id="nName" placeholder="e.g. Front drive"></label>
+    <label>Locator or lat, lon<input id="nLoc" placeholder="IO82xj or 52.38, -2.00"></label>
+    <label>Starting obstructions
+      <select id="nFrom"><option value="flat">Flat horizon (0°) — fill in later</option></select>
+    </label>
+  </div>
+  <div class="acts"><button id="nAdd" class="primary">Add site</button><span id="nErr" class="bad"></span></div>
+</div>
+
+<div id="list"></div>
+<div class="meta" id="empty" hidden>No sites yet. Add one above, or save one from the planner or a live scan.</div>
+<div id="toast"></div>
+
+<script src="js/env.js"></script>
+<script src="js/astro.js"></script>
+<script src="js/model.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/sites.js"></script>
+</body>
+</html>
