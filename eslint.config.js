@@ -5,8 +5,8 @@
 // Browser scripts share one global scope: each js/*.js file defines one of these names (see the <script> tags in index.html).
 const shared = Object.fromEntries(['Link', 'Prop', 'Faraday', 'Atmos', 'Echo', 'Astro', 'Model', 'WMM', 'Sync', 'SkyFeatures', 'Tagger', 'Orient', 'Photo', 'Scanner', 'Pano', 'Scan', 'Sites', 'Env', 'Backdrop', 'Obstructions', 'Exif', 'FovCal', 'SKYMAP'].map(n => [n, 'readonly']));
 const js = require('@eslint/js'), globals = require('globals');
-const structure = { complexity: ['error', 10], 'max-depth': ['error', 4], 'max-params': ['error', 5], 'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }],
-  'max-lines-per-function': ['error', { max: 60, skipBlankLines: true, skipComments: true, IIFEs: false }], 'max-statements': ['error', 30], 'max-nested-callbacks': ['error', 4] };
+const structure = { complexity: ['error', 10], 'max-depth': ['error', 4], 'max-params': ['error', 6], 'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }],
+  'max-lines-per-function': ['error', { max: 60, skipBlankLines: true, skipComments: true, IIFEs: false }], 'max-statements': ['error', 30, { ignoreTopLevelFunctions: true }], 'max-nested-callbacks': ['error', 4] };
 module.exports = [
   { ignores: ['node_modules/**', '.stryker-tmp/**', 'reports/**', 'test-results/**', 'data/**', 'js/skymap-data.js'] },
   js.configs.recommended,

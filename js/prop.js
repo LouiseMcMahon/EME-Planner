@@ -82,7 +82,8 @@
   }
   function erfc(x) {          // Numerical Recipes erfcc (fractional error < 1.2e-7)
     const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
-    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    const r = t * Math.exp(-z * z - 1.26551223
+      + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
     return x >= 0 ? r : 2 - r;
   }
 
@@ -90,10 +91,13 @@
   const P838 = {
     kH: { a: [-5.33980, -0.35351, -0.23789, -0.94158], b: [-0.10008, 1.26970, 0.86036, 0.64552], c: [1.13098, 0.45400, 0.15354, 0.16817], m: -0.18961, cc: 0.71147 },
     kV: { a: [-3.80595, -3.44965, -0.39902, 0.50167], b: [0.56934, -0.22911, 0.73042, 1.07319], c: [0.81061, 0.51059, 0.11899, 0.27195], m: -0.16398, cc: 0.63297 },
-    aH: { a: [-0.14318, 0.29591, 0.32177, -5.37610, 16.1721], b: [1.82442, 0.77564, 0.63773, -0.96230, -3.29980], c: [-0.55187, 0.19822, 0.13164, 1.47828, 3.43990], m: 0.67849, cc: -1.95537 },
-    aV: { a: [-0.07771, 0.56727, -0.20238, -48.2991, 48.5833], b: [2.33840, 0.95545, 1.14520, 0.791669, 0.791459], c: [-0.76284, 0.54039, 0.26809, 0.116226, 0.116479], m: -0.053739, cc: 0.83433 },
+    aH: { a: [-0.14318, 0.29591, 0.32177, -5.37610, 16.1721], b: [1.82442, 0.77564, 0.63773, -0.96230, -3.29980],
+      c: [-0.55187, 0.19822, 0.13164, 1.47828, 3.43990], m: 0.67849, cc: -1.95537 },
+    aV: { a: [-0.07771, 0.56727, -0.20238, -48.2991, 48.5833], b: [2.33840, 0.95545, 1.14520, 0.791669, 0.791459],
+      c: [-0.76284, 0.54039, 0.26809, 0.116226, 0.116479], m: -0.053739, cc: 0.83433 },
   };
-  function p838sum(t, fGHz) { const x = Math.log10(fGHz); let s = 0; for (let j = 0; j < t.a.length; j++) s += t.a[j] * Math.exp(-(((x - t.b[j]) / t.c[j]) ** 2)); return s + t.m * x + t.cc; }
+  function p838sum(t, fGHz) { const x = Math.log10(fGHz); let s = 0; for (let j = 0; j < t.a.length; j++) s += t.a[j] * Math.exp(-(((x - t.b[j]) / t.c[j]) ** 2));
+    return s + t.m * x + t.cc; }
   function rainCoeffs(fGHz) {
     return { kH: 10 ** p838sum(P838.kH, fGHz), kV: 10 ** p838sum(P838.kV, fGHz), aH: p838sum(P838.aH, fGHz), aV: p838sum(P838.aV, fGHz) };
   }
@@ -148,13 +152,16 @@
   // the level the averaged power exceeds with probability p (default 90 %), in dB below the mean.
   function gammaP(a, x) {                // regularised lower incomplete gamma (Numerical Recipes gser / gcf)
     if (x <= 0) return 0; const gl = lgamma(a);
-    if (x < a + 1) { let ap = a, sum = 1 / a, del = sum; for (let n = 0; n < 1000; n++) { ap++; del *= x / ap; sum += del; if (Math.abs(del) < Math.abs(sum) * 1e-12) break; } return sum * Math.exp(-x + a * Math.log(x) - gl); }
+    if (x < a + 1) { let ap = a, sum = 1 / a, del = sum;
+      for (let n = 0; n < 1000; n++) { ap++; del *= x / ap; sum += del; if (Math.abs(del) < Math.abs(sum) * 1e-12) break; } return sum * Math.exp(-x + a * Math.log(x) - gl); }
     let b = x + 1 - a, c = 1e300, d = 1 / b, h = d;
-    for (let i = 1; i < 1000; i++) { const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300; c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-12) break; }
+    for (let i = 1; i < 1000; i++) { const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300; c = b
+      + an / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-12) break; }
     return 1 - Math.exp(-x + a * Math.log(x) - gl) * h;
   }
   function lgamma(z) {                    // Lanczos
-    const g = 7, c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    const g = 7, c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059,
+      12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
     if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - lgamma(1 - z);
     z -= 1; let x = c[0]; for (let i = 1; i < g + 2; i++) x += c[i] / (z + i); const t = z + g + 0.5;
     return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
@@ -186,7 +193,8 @@
   // Default polarisation: fixed linear horizontal below 1296 MHz, circular from 1296 MHz (ARRL Handbook 2010, 30.10: transmitting RHC and
   // receiving LHC "has become the standard for EME at 1296 and 2304 MHz, and will probably become the standard on higher bands")
   const defaultPol = fMHz => fMHz >= 1296 ? 'c' : 'h';
-  const api = { GROUND_OPEN_DEG, RAIN_H_DEFAULT, defaultPol, GROUNDS, sigmaAt, epsC, fresnel, gammaFor, roughFactor, ROUGH_K, beamRel, PATTERN_FLOOR_DB, firstLobeDeg, groundGain, groundNoiseK, T_GROUND, erfc,
+  const api = { GROUND_OPEN_DEG, RAIN_H_DEFAULT, defaultPol, GROUNDS, sigmaAt, epsC, fresnel, gammaFor, roughFactor, ROUGH_K, beamRel,
+    PATTERN_FLOOR_DB, firstLobeDeg, groundGain, groundNoiseK, T_GROUND, erfc,
     P838, rainCoeffs, rainKAlpha, tauFor, RE_EFF, slantKm, rainDb, cloudKl, cloudKL, P840_A, cloudDb, T_MEDIUM, absorbNoiseK,
     POINT_K, pointingLossDb, gammaP, fadeAllowanceDb, looks, polMismatch, fold };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Prop = api;

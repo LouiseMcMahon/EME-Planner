@@ -16,8 +16,9 @@
     }
     return cache[ref.id];
   }
-  // Draw into the plot rectangle (x0,y0,w,h) whose vertical axis is elevation 0..maxEl and horizontal axis azimuth 0..360
-  function draw(ctx, bd, x0, y0, w, h, maxEl, alpha) {
+  // Draw into the plot rectangle rect = {x, y, w, h} whose vertical axis is elevation 0..maxEl and horizontal axis azimuth 0..360
+  function draw(ctx, bd, rect, maxEl, alpha) {
+    const x0 = rect.x, y0 = rect.y, w = rect.w, h = rect.h;
     if (!bd) return;
     const range = bd.elMax - bd.elMin, ih = bd.img.height, top = Math.min(maxEl, bd.elMax), lo = Math.max(0, bd.elMin);
     if (top <= lo) return;

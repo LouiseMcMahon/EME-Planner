@@ -101,7 +101,9 @@
   // Panorama photos: raw JPEG bytes (the server checks it really is a JPEG and caps the size)
   const photos = {
     async put(id, blob) {
-      const r = await fetch('api/photos/' + id, { method: 'PUT', cache: 'no-store', headers: Object.assign({ 'Content-Type': 'image/jpeg', Authorization: 'Bearer ' + cfg().token }, ENV.sandbox ? { 'X-EME-Sandbox': '1' } : {}), body: blob });
+      const r = await fetch('api/photos/' + id,
+        { method: 'PUT', cache: 'no-store', headers: Object.assign({ 'Content-Type': 'image/jpeg', Authorization: 'Bearer ' + cfg().token }, ENV.sandbox ? { 'X-EME-Sandbox': '1' } : {}),
+          body: blob });
       return { ok: r.ok, status: r.status };
     },
     async url(id) {                                          // an <img> cannot send the token, so fetch it and hand back an object URL
@@ -130,10 +132,12 @@
     listeners.push(paint); paint(status);
     el.addEventListener('click', async e => {
       if (e.shiftKey) { if (root.confirm('Sign out of the backend on this device?')) { const c = cfg(); c.token = ''; setCfg(c); setStatus('signin'); } return; }
-      if (status === 'signin') { const t = root.prompt('Backend access token (the server prints a sign-in link on first run, and keeps the token in data/token.txt):'); if (t) { const r = await signIn(t); if (r && r.changed) root.location.reload(); } return; }
+      if (status === 'signin') { const t = root.prompt('Backend access token (the server prints a sign-in link on first run, and keeps the token in data/token.txt):');
+        if (t) { const r = await signIn(t); if (r && r.changed) root.location.reload(); } return; }
       const r = await (cfg().dirty ? pushNow() : pullToLocal()); if (r && r.changed) root.location.reload();
     });
   }
 
-  root.Sync = { start, noteChange, pushNow, pullToLocal, signIn, ready, qrz, iono, scans, photos, mountButton, onStatus: f => listeners.push(f), get status() { return status; }, get available() { return available; } };
+  root.Sync = { start, noteChange, pushNow, pullToLocal, signIn, ready, qrz, iono, scans, photos, mountButton, onStatus: f => listeners.push(f),
+    get status() { return status; }, get available() { return available; } };
 })(typeof window !== 'undefined' ? window : globalThis);

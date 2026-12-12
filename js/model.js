@@ -21,7 +21,8 @@
     if (h.photo) out.photo = Object.assign({}, h.photo);
     return out;
   }
-  function cloneHorizon(h) { const o = { bin: h.bin, el: h.el.slice() }; if (h.ty) o.ty = h.ty.slice(); if (h.tq) o.tq = h.tq.slice(); if (h.dp) o.dp = h.dp.slice(); if (h.photo) o.photo = Object.assign({}, h.photo); return o; }
+  function cloneHorizon(h) { const o = { bin: h.bin, el: h.el.slice() }; if (h.ty) o.ty = h.ty.slice(); if (h.tq) o.tq = h.tq.slice();
+    if (h.dp) o.dp = h.dp.slice(); if (h.photo) o.photo = Object.assign({}, h.photo); return o; }
 
   /* ---------- Obstruction types: what the obstruction is made of decides whether the Moon can shine through ----------
    * 0 = building / solid (also hills, walls, sheds): blocks completely. This is the default for anything untagged.
@@ -40,7 +41,8 @@
   const TYPES = [{ id: 0, key: 'solid', label: 'Building / solid' }, { id: 1, key: 'decid', label: 'Deciduous foliage' }, { id: 2, key: 'evergreen', label: 'Evergreen foliage' }];
   const ITU_WOODLAND = [[105.9, 0.04, 9.4], [466.475, 0.12, 18.0], [949, 0.17, 26.5], [1852.2, 0.30, 29.0], [2117.5, 0.34, 34.1]];   // MHz, gamma dB/m, Am dB
   // Foliage depth presets are rough guesses of how much foliage the Moon path crosses; pick the one that matches the obstruction
-  const DEPTHS = [{ m: 2, label: 'Hedge or thin screen (2 m)' }, { m: 4, label: 'Single garden tree (4 m)' }, { m: 8, label: 'Small group of trees (8 m)' }, { m: 15, label: 'Dense belt of trees (15 m)' }, { m: 30, label: 'Woodland (30 m)' }];
+  const DEPTHS = [{ m: 2, label: 'Hedge or thin screen (2 m)' }, { m: 4, label: 'Single garden tree (4 m)' },
+    { m: 8, label: 'Small group of trees (8 m)' }, { m: 15, label: 'Dense belt of trees (15 m)' }, { m: 30, label: 'Woodland (30 m)' }];
   const DEF_LOSS = { depth: 4, decid_bare: 0.9, decid_leaf: 1.1, evergreen: 1.1 };
   function woodland(freq) {
     const T = ITU_WOODLAND, n = T.length;
@@ -57,7 +59,8 @@
    * - P.833-10 equation (2): Am = A1 f^alpha (f MHz) from three measurement campaigns: Rio 0.18, 0.752; Mulhouse 1.15, 0.43; St Petersburg 1.37, 0.42. */
   const ituSlant = (fMHz, d, el) => 0.25 * Math.pow(fMHz, 0.39) * Math.pow(d, 0.25) * Math.pow(el, 0.05);
   const weissberger = (fMHz, d) => { const g = fMHz / 1000; return d <= 14 ? 0.45 * Math.pow(g, 0.284) * d : 1.33 * Math.pow(g, 0.284) * Math.pow(d, 0.588); };
-  const AM_FITS = [{ place: 'Rio de Janeiro (park, tropical trees)', a1: 0.18, alpha: 0.752 }, { place: 'Mulhouse (forest)', a1: 1.15, alpha: 0.43 }, { place: 'St Petersburg (mixed forest)', a1: 1.37, alpha: 0.42 }];
+  const AM_FITS = [{ place: 'Rio de Janeiro (park, tropical trees)', a1: 0.18, alpha: 0.752 }, { place: 'Mulhouse (forest)', a1: 1.15, alpha: 0.43 },
+    { place: 'St Petersburg (mixed forest)', a1: 1.37, alpha: 0.42 }];
   // foliage depth in metres for this direction; 0 or missing = use the default depth setting
   function depthAt(h, az) { return h.dp ? (h.dp[Math.floor(A.norm360(az) / h.bin) % h.el.length] || 0) : 0; }
   function typeAt(h, az) { return h.ty ? (h.ty[Math.floor(A.norm360(az) / h.bin) % h.el.length] || 0) : 0; }
@@ -78,7 +81,8 @@
   }
 
   // Raise (or, with force, set) the obstruction elevation across an azimuth span. A type marks the bins as foliage/solid and as user-confirmed.
-  function paintBlock(h, az0, az1, el, force, ty, dp) {
+  function paintBlock(h, az0, az1, el, opts) {
+    const { force, ty, dp } = opts || {};
     const n = h.el.length;
     if (ty != null && !h.ty) h.ty = new Array(n).fill(0);
     if (ty != null && !h.tq) h.tq = new Array(n).fill(-1);
@@ -164,7 +168,8 @@
   // grids: {n: columns, m: rows, step: degrees, v: Float32Array of K at 408 MHz, min}
   let base = null; const smoothCache = {};
   function baseGrid() {
-    if (!base && SM) { const v = new Float32Array(SM.data.length); for (let i = 0; i < v.length; i++) v[i] = SM.data[i] * SM.scale; base = { n: SM.nl, m: SM.nb, step: 1, v }; base.min = Math.min(...v); }
+    if (!base && SM) { const v = new Float32Array(SM.data.length); for (let i = 0; i < v.length; i++) v[i] = SM.data[i] * SM.scale;
+      base = { n: SM.nl, m: SM.nb, step: 1, v }; base.min = Math.min(...v); }
     return base;
   }
   function gridAt(G, l, b) {   // bilinear, wrapping in longitude, clamped in latitude
@@ -180,7 +185,8 @@
     // block-average the 1-degree map down to this step (area weighted)
     const cv = new Float32Array(n * m);
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-      let sum = 0, w = 0; for (let dj = 0; dj < k; dj++) { const b = -90 + j * k + dj + 0.5, cw = Math.cos(b * D2R); for (let di = 0; di < k; di++) { sum += B.v[(j * k + dj) * 360 + i * k + di] * cw; w += cw; } }
+      let sum = 0, w = 0; for (let dj = 0; dj < k; dj++) { const b = -90 + j * k + dj + 0.5, cw = Math.cos(b * D2R);
+        for (let di = 0; di < k; di++) { sum += B.v[(j * k + dj) * 360 + i * k + di] * cw; w += cw; } }
       cv[j * n + i] = sum / w;
     }
     const out = new Float32Array(n * m), reach = 3 * sigma, rj = Math.ceil(reach / step);
@@ -223,7 +229,9 @@
       if (Math.abs(b + 0.5) >= minB) pts.push({ l: l + 0.5, b: b + 0.5, t: sum / w });
     }
     pts.sort((x, y) => sign < 0 ? x.t - y.t : y.t - x.t); const out = [];
-    for (const p of pts) { if (out.length >= n) break; if (out.every(o => Math.acos(Math.max(-1, Math.min(1, Math.sin(o.b * D2R) * Math.sin(p.b * D2R) + Math.cos(o.b * D2R) * Math.cos(p.b * D2R) * Math.cos((o.l - p.l) * D2R)))) * R2D > sepDeg)) out.push(p); }
+    for (const p of pts) { if (out.length >= n) break;
+      if (out.every(o => Math.acos(Math.max(-1,
+        Math.min(1, Math.sin(o.b * D2R) * Math.sin(p.b * D2R) + Math.cos(o.b * D2R) * Math.cos(p.b * D2R) * Math.cos((o.l - p.l) * D2R)))) * R2D > sepDeg)) out.push(p); }
     spotCache[key] = out; return out;
   }
   // 0 good, 1 ok, 2 poor
@@ -299,7 +307,8 @@
     return out;
   }
 
-  const api = { makeHorizon, horizonAt, resampleHorizon, cloneHorizon, TYPES, DEF_LOSS, DEPTHS, ITU_WOODLAND, woodland, ituSlant, weissberger, AM_FITS, typeAt, depthAt, seasonAt, lossDb, paintBlock, horizonFromPoints, locToLatLon, latLonToLoc,
+  const api = { makeHorizon, horizonAt, resampleHorizon, cloneHorizon, TYPES, DEF_LOSS, DEPTHS, ITU_WOODLAND, woodland, ituSlant,
+    weissberger, AM_FITS, typeAt, depthAt, seasonAt, lossDb, paintBlock, horizonFromPoints, locToLatLon, latLonToLoc,
     parseLocation, t408, t408Analytic, tSky, tCold, skyRatio, haveSkyMap, coldSpots, hotSpots, SPEC, CMB, GRADE, gradeOf, analyze, windows };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Model = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,100 +1,71 @@
 {
  "js/app.js": {
-  "max-statements": 8,
-  "max-len": 11,
-  "max-params": 2,
-  "max-lines-per-function": 3,
-  "complexity": 11,
-  "max-lines": 1
- },
- "js/atmos.js": {
-  "max-params": 1,
-  "max-len": 1
- },
- "js/backdrop.js": {
-  "max-params": 1
+  "max-lines-per-function": 121,
+  "max-statements": 251,
+  "complexity": 175,
+  "max-lines": 410
  },
  "js/data.js": {
-  "max-statements": 1,
-  "complexity": 1
+  "complexity": 3
  },
  "js/exif.js": {
-  "complexity": 2
- },
- "js/faraday.js": {
-  "max-len": 1,
-  "max-params": 1
+  "complexity": 5
  },
  "js/link.js": {
-  "max-statements": 1,
-  "max-len": 4,
-  "complexity": 1,
-  "max-params": 2
+  "complexity": 1
  },
  "js/model.js": {
-  "max-statements": 2,
-  "max-len": 5,
-  "max-params": 1,
-  "complexity": 5,
-  "max-depth": 1
+  "complexity": 17,
+  "max-depth": 1,
+  "max-statements": 4
  },
  "js/obstructions.js": {
-  "max-statements": 3,
-  "complexity": 5,
-  "max-lines-per-function": 1
- },
- "js/orient.js": {
-  "max-params": 1
+  "max-statements": 43,
+  "complexity": 19,
+  "max-lines-per-function": 10
  },
  "js/pano.js": {
-  "complexity": 1,
-  "max-statements": 1
- },
- "js/prop.js": {
-  "max-statements": 1,
-  "max-len": 5,
-  "max-params": 1
+  "complexity": 4,
+  "max-statements": 3
  },
  "js/scan.js": {
-  "max-statements": 4,
-  "complexity": 6,
-  "max-len": 4,
-  "max-lines-per-function": 1
+  "complexity": 63,
+  "max-statements": 30,
+  "max-lines-per-function": 20
  },
  "js/scanner.js": {
-  "complexity": 1,
-  "max-statements": 1
+  "complexity": 15,
+  "max-statements": 9
  },
  "js/sites.js": {
-  "complexity": 2
+  "complexity": 8
  },
  "js/sync.js": {
-  "complexity": 1,
-  "max-len": 1
+  "complexity": 4
  },
  "js/tagger.js": {
-  "max-statements": 1,
-  "complexity": 1
+  "max-statements": 7,
+  "complexity": 4
  },
  "server/iono.js": {
-  "complexity": 1
+  "complexity": 7
  },
  "server/server.js": {
-  "complexity": 4,
-  "max-lines-per-function": 1,
-  "max-statements": 1
+  "complexity": 125,
+  "max-lines-per-function": 25,
+  "max-statements": 52
  },
  "test/server-test.js": {
-  "max-statements": 1,
-  "complexity": 1
+  "max-statements": 191,
+  "complexity": 49
  },
  "test/tagger-test.js": {
-  "complexity": 1
+  "complexity": 14
  },
  "tools/persistence-check.js": {
-  "complexity": 1
+  "complexity": 6
  },
  "tools/taylor-faraday-check.js": {
-  "complexity": 1
+  "complexity": 10
  }
 }

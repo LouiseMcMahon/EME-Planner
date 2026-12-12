@@ -28,10 +28,12 @@
     47088: { cmb: 3, atm: 'p676', moon: 230, gal: 0, side: 36, tr: 360, ours: true },
     77184: { cmb: 3, atm: 'p676', moon: 230, gal: 0, side: 36, tr: 627, ours: true },
   };
-  for (const [f, r] of Object.entries(NOISE)) if (r.ours) { if (r.atm === 'p676') r.atm = Math.round(Atmos.noiseK(+f, 30)); r.ta = r.cmb + r.atm + r.moon + r.gal + r.side; r.ts = r.ta + r.tr; }
+  for (const [f, r] of Object.entries(NOISE)) if (r.ours) { if (r.atm === 'p676') r.atm = Math.round(Atmos.noiseK(+f, 30)); r.ta = r.cmb
+    + r.atm + r.moon + r.gal + r.side; r.ts = r.ta + r.tr; }
   // Table 30.9: typical antenna and CW power for SNR 3 dB in 50 Hz. gain dBi, half-power beamwidth deg, power W
   const BASE = {
-    50: { ant: '4 x 12 m Yagi', gain: 19.7, hpbw: 18.8, pw: 1200 }, 144: { ant: '4 x 6 m Yagi', gain: 21.0, hpbw: 15.4, pw: 500 }, 432: { ant: '4 x 6 m Yagi', gain: 25.0, hpbw: 10.5, pw: 250 },
+    50: { ant: '4 x 12 m Yagi', gain: 19.7, hpbw: 18.8, pw: 1200 }, 144: { ant: '4 x 6 m Yagi', gain: 21.0, hpbw: 15.4, pw: 500 },
+      432: { ant: '4 x 6 m Yagi', gain: 25.0, hpbw: 10.5, pw: 250 },
     1296: { ant: '3 m dish', gain: 29.5, hpbw: 5.5, pw: 160 }, 2304: { ant: '3 m dish', gain: 34.5, hpbw: 3.1, pw: 60 }, 3456: { ant: '2 m dish', gain: 34.8, hpbw: 3.0, pw: 120 },
     5760: { ant: '2 m dish', gain: 39.2, hpbw: 1.8, pw: 60 }, 10368: { ant: '2 m dish', gain: 44.3, hpbw: 1.0, pw: 25 },
     // Not in Table 30.9. From W5LUA's 2021 EME talk for the North Texas Microwave Society (https://www.ntms.org/files/Mar2021/Collins_Radio_Club_W5LUA_EME.pdf):
@@ -44,7 +46,8 @@
     902: { ant: '3 m dish', dish: 3, pw: 300, src: 'w5lua' }, 24048: { ant: '2.4 m dish', dish: 2.4, pw: 20, src: 'w5lua' },
     47088: { ant: '2.4 m dish', dish: 2.4, pw: 30, src: 'w5lua' }, 77184: { ant: '2.4 m dish', dish: 2.4, pw: 100, src: 'w5lua' },
   };
-  for (const [f, r] of Object.entries(BASE)) if (r.dish) { r.gain = Math.round(10 * (20 * Math.log10(r.dish / (299.792458 / f)) + 7.3)) / 10; r.hpbw = Math.round(100 * 70 * (299.792458 / f) / r.dish) / 100; }
+  for (const [f, r] of Object.entries(BASE)) if (r.dish) { r.gain = Math.round(10 * (20 * Math.log10(r.dish / (299.792458 / f)) + 7.3)) / 10;
+    r.hpbw = Math.round(100 * 70 * (299.792458 / f) / r.dish) / 100; }
   // Detection thresholds. CW: Handbook "SNR = 3 dB and B = 50 Hz ... a good human operator copying a marginal CW signal".
   // JT65A: Handbook says digital contacts can be made "some 10 dB below those required for CW" and gives the JT65A detection bandwidth as 2.7 Hz.
   // The SNR in 2.7 Hz below is OUR derivation from those two statements (same signal-to-noise-density minus 10 dB).
@@ -65,11 +68,13 @@
   const MODES = [CW, JT65A].concat(JT_MORE, Q65, [{ id: 'custom', name: 'Custom', bw: 50, snr: 3, txS: 1 }]);
   // WSJT-X guide, "Tips for EME": "Q65-60A on 50 and 144 MHz, Q65-60B on 432 MHz, Q65-60C on 1296 MHz and 2.3 GHz, Q65-60D on 3.4 and
   // 5.7 GHz, Q65-60D or E on 10 GHz, and Q65-60E on 24 GHz and higher bands". 70, 222 and 902 MHz are not named there.
-  const Q65_ADVICE = { 50: 'q65-60a', 144: 'q65-60a', 432: 'q65-60b', 1296: 'q65-60c', 2304: 'q65-60c', 2320: 'q65-60c', 3400: 'q65-60d', 5760: 'q65-60d', 10368: 'q65-60d', 24048: 'q65-60e', 47088: 'q65-60e', 77184: 'q65-60e' };
+  const Q65_ADVICE = { 50: 'q65-60a', 144: 'q65-60a', 432: 'q65-60b', 1296: 'q65-60c', 2304: 'q65-60c', 2320: 'q65-60c', 3400: 'q65-60d',
+    5760: 'q65-60d', 10368: 'q65-60d', 24048: 'q65-60e', 47088: 'q65-60e', 77184: 'q65-60e' };
 
   const log10 = Math.log10, lam = fMHz => 299.792458 / fMHz;
   // nearest Handbook band to a given frequency (by log distance), e.g. our 2320 -> 2304, 3400 -> 3456
-  function nearestBand(f, tbl) { let best = null, bd = 1e9; for (const k of Object.keys(tbl || NOISE).map(Number)) { const d = Math.abs(Math.log(f / k)); if (d < bd) { bd = d; best = k; } } return best; }
+  function nearestBand(f, tbl) { let best = null, bd = 1e9;
+    for (const k of Object.keys(tbl || NOISE).map(Number)) { const d = Math.abs(Math.log(f / k)); if (d < bd) { bd = d; best = k; } } return best; }
   // eq (2): two-way isotropic path loss in dB (returned positive); d in km
   const pathLossDb = (fMHz, dKm) => { const l = lam(fMHz), d = (dKm || D_MEAN / 1000) * 1000; return -10 * log10(ETA * R * R * l * l / (64 * Math.PI * Math.PI * d ** 4)); };
   // eq (11): parabolic dish with 55 % efficiency
@@ -127,12 +132,14 @@
     if (!(fMHz > 0) || phaseAfterFullDeg === undefined || phaseAfterFullDeg === null) return T_MOON;
     const p = moonPhaseAmp(fMHz); return T_MOON + p.t1 * Math.cos((phaseAfterFullDeg - p.xi) * Math.PI / 180);
   }
-  function moonTemp(beamDeg, dKm, tMoon) { const th = 2 * Math.atan(MOON_R_KM / (dKm || 384400)) * 180 / Math.PI; return !(beamDeg > 0) ? 0 : (tMoon || T_MOON) * Math.min(1, (th / beamDeg) ** 2); }
+  function moonTemp(beamDeg, dKm, tMoon) { const th = 2 * Math.atan(MOON_R_KM / (dKm || 384400)) * 180 / Math.PI;
+    return !(beamDeg > 0) ? 0 : (tMoon || T_MOON) * Math.min(1, (th / beamDeg) ** 2); }
   // System temperature at the receiver terminals. Ta = sky (our Haslam-based map, includes CMB) + atmosphere (ITU-R P.676 at the Moon's elevation
   // when o.el is given and f >= 1 GHz, otherwise Table 30.8) + Moon + sidelobes/ground (user or Table 30.8);
   // receive feed-line loss (ours, standard formula): Ts = Ta/l + 290(1-1/l) + Tr
   function systemTemp(o) {
-    const near = NOISE[nearestBand(o.f)], atm = o.atm !== undefined ? o.atm : (o.el !== undefined && o.f >= 1000 && Atmos ? Atmos.noiseK(o.f, o.el) : near.atm), side = o.side !== undefined ? o.side : near.side, moon = moonTemp(o.beam, o.dKm, moonTempK(o.f, o.moonPhase));
+    const near = NOISE[nearestBand(o.f)], atm = o.atm !== undefined ? o.atm : (o.el !== undefined && o.f >= 1000 && Atmos ? Atmos.noiseK(o.f, o.el) : near.atm),
+      side = o.side !== undefined ? o.side : near.side, moon = moonTemp(o.beam, o.dKm, moonTempK(o.f, o.moonPhase));
     const ta = o.skyK + atm + moon + side + (o.extraK || 0), l = 10 ** (0.1 * (o.rxLoss || 0)), tr = o.tr !== undefined ? o.tr : trFromNf(o.nf || 0);
     return { sky: o.skyK, atm, moon, side, extra: o.extraK || 0, ta, tr, l, ts: ta / l + 290 * (1 - 1 / l) + tr };
   }
@@ -160,6 +167,8 @@
   }
   // mismatch loss between two linear polarisations rotated by an angle (degrees): the Handbook-quoted physics is cos^2 in power. Capped at 40 dB.
   const polLossDb = deg => Math.min(40, -20 * log10(Math.max(1e-2, Math.abs(Math.cos(deg * Math.PI / 180)))));
-  const api = { Q65_ADVICE, MOON_PHASE_FIT, moonPhaseAmp, moonTempK, spatialOffsetDeg, polLossDb, R, D_MEAN, ETA, K, T_MOON, TABLE_LOSS, NOISE, BASE, MODES, CW, JT65A, nearestBand, SUN_FLUX, SUN_FLUX_DATES, sunFluxSfu, SUN_TB_MM, sunAntTemp, sunKeepDeg, sunKeepDefault, pathLossDb, dishGainDb, trFromNf, nfFromTr, moonTemp, systemTemp, noiseDbw, rxPowerDbw, snrDb, reqPowerDbw, lam };
+  const api = { Q65_ADVICE, MOON_PHASE_FIT, moonPhaseAmp, moonTempK, spatialOffsetDeg, polLossDb, R, D_MEAN, ETA, K, T_MOON, TABLE_LOSS,
+    NOISE, BASE, MODES, CW, JT65A, nearestBand, SUN_FLUX, SUN_FLUX_DATES, sunFluxSfu, SUN_TB_MM, sunAntTemp, sunKeepDeg, sunKeepDefault,
+      pathLossDb, dishGainDb, trFromNf, nfFromTr, moonTemp, systemTemp, noiseDbw, rxPowerDbw, snrDb, reqPowerDbw, lam };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Link = api;
 })(typeof window !== 'undefined' ? window : globalThis);

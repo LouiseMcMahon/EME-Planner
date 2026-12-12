@@ -132,12 +132,12 @@ function columnPreds(kind, model) {
     const thin = S.filter(s => s.state === 3 && s.loss > 0 && s.az < 180).length, dense = S.filter(s => s.state === 3 && s.loss > 0 && s.az >= 180).length;
     check('thin side passes at a 1 dB budget, dense side does not', thin > 0 && dense === 0, thin + ' vs ' + dense);
     const r = M.resampleHorizon(hz, 10), c = M.cloneHorizon(hz); check('resample/clone keep depth', r.dp && r.dp[0] === 2 && r.dp[35] === 30 && c.dp[40] === 30 && c.dp !== hz.dp);
-    const q = M.makeHorizon(5, 0); M.paintBlock(q, 10, 20, 20, true, 2, 8); check('paintBlock sets depth', q.dp.filter(v => v === 8).length === 2); }
+    const q = M.makeHorizon(5, 0); M.paintBlock(q, 10, 20, 20, { force: true, ty: 2, dp: 8 }); check('paintBlock sets depth', q.dp.filter(v => v === 8).length === 2); }
   // resample and clone keep types
   const h = M.makeHorizon(5, 0); h.ty = new Array(72).fill(0); h.ty[11] = 2; const r = M.resampleHorizon(h, 10), c = M.cloneHorizon(h);
   check('resample keeps types', r.ty && r.ty.length === 36 && r.ty[5] === 2 && r.ty[0] === 0);
   c.ty[11] = 0; check("clone is independent", h.ty[11] === 2);
-  M.paintBlock(h, 100, 120, 20, false, 1); check('paintBlock sets type', h.ty[Math.floor(110 / 5)] === 1);
+  M.paintBlock(h, 100, 120, 20, { force: false, ty: 1 }); check('paintBlock sets type', h.ty[Math.floor(110 / 5)] === 1);
 }
 
 // ---- foliage table against the saved text of ITU-R P.833-10 (extracted from the PDF with pdftotext, 2026-12-12) ----

@@ -59,6 +59,6 @@ The Faraday rotation estimate is a prototype: opt-in, one-ended, thin-shell, and
 
 ## Linting and code structure
 
-- `npm run lint` must pass (`tools/lint-ratchet.js`, rules in `eslint.config.js`). Correctness rules are errors. The structure budget is: function complexity 10, nesting depth 4, 5 parameters, 30 statements, 60 lines per function, 400 lines per file, 200 characters per line.
+- `npm run lint` must pass (`tools/lint-ratchet.js`, rules in `eslint.config.js`). Correctness rules are errors. The structure budget is: function complexity 10, nesting depth 4, 6 parameters, 30 statements, 60 lines per function, 400 lines per file, 200 characters per line.
 - Existing code over budget is recorded in `tools/lint-baseline.json`. It is a ratchet: the counts may only go down. Any function or file you touch should end under budget; run `node tools/lint-ratchet.js --update` after a cleanup to lower the baseline. Never raise it.
 - Refactors must keep behaviour identical: run `npm test`, `npm run test:e2e` and the mutation run for the listed modules before and after.

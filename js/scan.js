@@ -110,8 +110,8 @@
   }
 
   /* ---------- drawing ---------- */
-  function draw() {
-    const L = st.last; if (!L) return;
+  // The camera overlay: skyline, sensor horizon and crosshair.
+  function drawOverlay(L) {
     const cw = video.clientWidth, chh = video.clientHeight;
     if (ov.width !== cw || ov.height !== chh) { ov.width = cw; ov.height = chh; }
     const c = ov.getContext('2d'), sc = cw / L.W;
@@ -130,12 +130,18 @@
     // crosshair
     c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath();
     c.moveTo(cw / 2 - 14, chh / 2); c.lineTo(cw / 2 + 14, chh / 2); c.moveTo(cw / 2, chh / 2 - 14); c.lineTo(cw / 2, chh / 2 + 14); c.stroke();
-
+  }
+  // Heading, pitch and roll readout, tagging hint; returns the heading.
+  function updateHud(L) {
+    const b = L.basis;
     const ae = O.azEl(b.f), hdg = norm(ae.az + totalOffset()), roll = Math.asin(Math.max(-1, Math.min(1, b.r[2]))) / D2R;
     $('hud').innerHTML = 'Heading ' + hdg.toFixed(0) + '°  Pitch ' + ae.el.toFixed(0) + '°  Roll ' + roll.toFixed(0) + '°<br>' +
-      (calibrated() ? (st.manualOffset !== null ? 'compass: calibrated ✓' : st.absolute ? 'compass: absolute' : 'compass: auto (check it!)') : 'compass: NOT calibrated') + '  ·  ' + st.speed.toFixed(0) + '°/s';
+      (calibrated() ? (st.manualOffset !== null ? 'compass: calibrated ✓' : st.absolute ? 'compass: absolute' : 'compass: auto (check it!)') : 'compass: NOT calibrated')
+        + '  ·  ' + st.speed.toFixed(0) + '°/s';
     const bi = Math.floor(hdg / bin) % scanner.n, tf = scanner.typeFor(bi, clf);
-    $('hud').innerHTML += '<br>' + (tf ? (tf.source === 'tag' ? 'tagged: ' + T.NAMES[tf.ty] : 'looks like: ' + T.NAMES[tf.best] + ' ' + Math.round(tf.conf * 100) + '%' + (tf.ty !== tf.best ? ' (too unsure, will save as solid)' : '')) : 'type: not enough data yet');
+    $('hud').innerHTML += '<br>'
+      + (tf ? (tf.source === 'tag' ? 'tagged: ' + T.NAMES[tf.ty] : 'looks like: ' + T.NAMES[tf.best] + ' ' + Math.round(tf.conf * 100)
+        + '%' + (tf.ty !== tf.best ? ' (too unsure, will save as solid)' : '')) : 'type: not enough data yet');
     let hint = '';
     if (!calibrated()) hint = 'Hold the phone upright (portrait) so the compass can settle, or calibrate on Sun/Moon/landmark';
     else if (st.fovCal) hint = st.fovCal.text;
@@ -144,7 +150,10 @@
     else if (L.res && L.res.needUp > 0.1) hint = '⬆ Tilt up — the top of the obstruction is above the picture';
     else if (L.res && L.res.needDown > 0.1) hint = '⬇ Tilt down — keep the top of the obstructions in the picture';
     $('hint').textContent = hint;
-
+    return hdg;
+  }
+  // The coverage strip under the camera view.
+  function drawStrip(L, hdg) {
     // coverage strip
     const sw = strip.clientWidth, sh = strip.clientHeight, dpr = window.devicePixelRatio || 1;
     if (strip.width !== Math.round(sw * dpr)) { strip.width = Math.round(sw * dpr); strip.height = Math.round(sh * dpr); }
@@ -162,7 +171,8 @@
       if (t.source === 'tag') nTag++; else nAuto[t.ty]++;
       s.globalAlpha = t.source === 'tag' ? 1 : 0.55; s.fillStyle = TYC[t.ty]; s.fillRect(X(i * bin), 0, sw * bin / 360 - 0.5, 4); s.globalAlpha = 1;
     }
-    $('tagInfo').textContent = 'Tagged by you: ' + nTag + ' directions · suggested: ' + nAuto[2] + ' evergreen, ' + nAuto[1] + ' deciduous, ' + nAuto[0] + ' solid · the suggester has learned from ' + st.taught + ' tag samples this session (' + clf.n + ' in total).';
+    $('tagInfo').textContent = 'Tagged by you: ' + nTag + ' directions · suggested: ' + nAuto[2] + ' evergreen, ' + nAuto[1]
+      + ' deciduous, ' + nAuto[0] + ' solid · the suggester has learned from ' + st.taught + ' tag samples this session (' + clf.n + ' in total).';
     const hfov = 2 * Math.atan((L.W / 2) / L.fpx) / D2R;
     s.fillStyle = '#ffffff22'; s.fillRect(X(norm(hdg - hfov / 2)), 0, sw * hfov / 360, bot);
     if (norm(hdg - hfov / 2) + hfov > 360) s.fillRect(0, 0, X(norm(hdg - hfov / 2) + hfov - 360), bot);
@@ -170,9 +180,17 @@
     s.fillStyle = '#8b97a6'; s.font = '11px system-ui'; s.textAlign = 'center';
     for (const [a, t] of [[0, 'N'], [90, 'E'], [180, 'S'], [270, 'W']]) s.fillText(t, Math.min(sw - 6, Math.max(6, X(a))), sh - 3);
     const cv = scanner.coverage();
-    $('cover').textContent = 'Seen ' + Math.round(cv.any * 100) + '% of the circle · solid ' + Math.round(cv.ok * 100) + '% · needs tilting up in ' + cv.up + ' bins · ' + st.accepted + '/' + st.frames + ' frames used';
+    $('cover').textContent = 'Seen ' + Math.round(cv.any * 100) + '% of the circle · solid ' + Math.round(cv.ok * 100)
+      + '% · needs tilting up in ' + cv.up + ' bins · ' + st.accepted + '/' + st.frames + ' frames used';
+  }
+  function updateDiag() {
     $('diag').textContent = JSON.stringify({ alpha: +st.ori.a.toFixed(1), beta: +st.ori.b.toFixed(1), gamma: +st.ori.g.toFixed(1), webkitCompassHeading: st.wch, absolute: st.absolute,
-      autoOffset: st.autoOffset && +st.autoOffset.toFixed(1), manualOffset: st.manualOffset && +st.manualOffset.toFixed(1), decl: decl(), screenAngle: screenAngle(), video: video.videoWidth + 'x' + video.videoHeight, fov: $('fov').value }, null, 1);
+      autoOffset: st.autoOffset && +st.autoOffset.toFixed(1), manualOffset: st.manualOffset && +st.manualOffset.toFixed(1), decl: decl(),
+        screenAngle: screenAngle(), video: video.videoWidth + 'x' + video.videoHeight, fov: $('fov').value }, null, 1);
+  }
+  function draw() {
+    const L = st.last; if (!L) return;
+    drawOverlay(L); const hdg = updateHud(L); drawStrip(L, hdg); updateDiag();
   }
 
   /* ---------- field-of-view calibration ---------- */
@@ -181,12 +199,15 @@
   $('fov').addEventListener('change', () => { try { localStorage.setItem(FOV_KEY, $('fov').value); } catch (e) { /* ignore */ } });
   function finishFov(e) {
     st.fovCal = null; $('fovBtn').textContent = '📐 Measure FOV';
-    if (e.fovDeg < 35 || e.fovDeg > 115) { msg('Measured ' + e.fovDeg.toFixed(1) + '°, which is implausible for a phone camera. Try again on a scene with more texture, panning slowly.', true); return; }
+    if (e.fovDeg < 35 || e.fovDeg > 115) { msg('Measured ' + e.fovDeg.toFixed(1)
+      + '°, which is implausible for a phone camera. Try again on a scene with more texture, panning slowly.', true); return; }
     $('fov').value = e.fovDeg.toFixed(1); try { localStorage.setItem(FOV_KEY, $('fov').value); } catch (x) { /* ignore */ }
-    msg('Camera field of view measured: ' + e.fovDeg.toFixed(1) + '° (±' + e.spreadDeg.toFixed(1) + ', ' + e.n + ' samples over ' + e.spanDeg.toFixed(0) + '°). Applied and remembered on this phone. Re-measure if you change lens or zoom.');
+    msg('Camera field of view measured: ' + e.fovDeg.toFixed(1) + '° (±' + e.spreadDeg.toFixed(1) + ', ' + e.n + ' samples over '
+      + e.spanDeg.toFixed(0) + '°). Applied and remembered on this phone. Re-measure if you change lens or zoom.');
   }
   $('fovBtn').addEventListener('click', () => {
-    if (st.fovCal) { const e = st.fovCal.cal.estimate(360); st.fovCal = null; $('fovBtn').textContent = '📐 Measure FOV'; msg(e ? 'Stopped. Latest estimate was ' + e.fovDeg.toFixed(1) + '° (not applied).' : 'Stopped.'); return; }
+    if (st.fovCal) { const e = st.fovCal.cal.estimate(360); st.fovCal = null; $('fovBtn').textContent = '📐 Measure FOV';
+      msg(e ? 'Stopped. Latest estimate was ' + e.fovDeg.toFixed(1) + '° (not applied).' : 'Stopped.'); return; }
     st.fovCal = { cal: new window.FovCal.FovCalibrator(), text: '' }; $('fovBtn').textContent = '⏹ Stop measuring'; msg('');
   });
 
@@ -199,7 +220,8 @@
   function calibrateTo(trueAz, label, trueEl) {
     const p = currentPointing(); if (!p) return;
     st.manualOffset = norm(baseOffset() + (trueAz - p.az));
-    msg('Compass set so the crosshair reads ' + trueAz.toFixed(0) + '° (' + label + ')' + (trueEl != null ? '. Sensor elevation read ' + p.el.toFixed(1) + '° vs true ' + trueEl.toFixed(1) + '°.' : '.'));
+    msg('Compass set so the crosshair reads ' + trueAz.toFixed(0) + '° (' + label + ')'
+      + (trueEl != null ? '. Sensor elevation read ' + p.el.toFixed(1) + '° vs true ' + trueEl.toFixed(1) + '°.' : '.'));
   }
   function body(name) {
     const lat = planner.lat != null ? planner.lat : null, lon = planner.lon;
@@ -246,32 +268,38 @@
       const hz = { bin, el: scanner.toHorizon(null), ty: scanner.toTypes(clf, auto, null), tq: scanner.toConf(clf, auto, null) };
       if (photo) hz.photo = photo;
       cur.sites = (cur.sites || []).concat([{ id: newSite.id, name: newSite.name, lat: newSite.lat, lon: newSite.lon, horizon: hz }]);
-      cur.activeSite = newSite.id; cur.lat = newSite.lat; cur.lon = newSite.lon; cur.horizon = { bin, el: hz.el.slice(), ty: hz.ty.slice(), tq: hz.tq.slice() }; if (hz.photo) cur.horizon.photo = Object.assign({}, hz.photo); cur.tagModel = clf.toJSON();
+      cur.activeSite = newSite.id; cur.lat = newSite.lat; cur.lon = newSite.lon; cur.horizon = { bin, el: hz.el.slice(), ty: hz.ty.slice(), tq: hz.tq.slice() };
+      if (hz.photo) cur.horizon.photo = Object.assign({}, hz.photo); cur.tagModel = clf.toJSON();
       return cur;
     }
     const existing = cur.horizon && cur.horizon.bin === bin ? cur.horizon.el : null;
     const existingTy = cur.horizon && cur.horizon.bin === bin && Array.isArray(cur.horizon.ty) ? cur.horizon.ty : null;
     const existingTq = cur.horizon && cur.horizon.bin === bin && Array.isArray(cur.horizon.tq) ? cur.horizon.tq : null;
     const keepPhoto = photo || (cur.horizon && cur.horizon.photo) || null;   // a scan without a new picture keeps the old one
-    cur.horizon = { bin, el: scanner.toHorizon(existing), ty: scanner.toTypes(clf, auto, existingTy), tq: scanner.toConf(clf, auto, existingTq) }; if (keepPhoto) cur.horizon.photo = keepPhoto; cur.tagModel = clf.toJSON();
+    cur.horizon = { bin, el: scanner.toHorizon(existing), ty: scanner.toTypes(clf, auto, existingTy), tq: scanner.toConf(clf, auto, existingTq) };
+    if (keepPhoto) cur.horizon.photo = keepPhoto; cur.tagModel = clf.toJSON();
     if (st.gpsSet) { cur.lat = planner.lat; cur.lon = planner.lon; }
     const site = cur.activeSite && (cur.sites || []).find(s => s.id === cur.activeSite);
-    if (site) { site.horizon = { bin, el: cur.horizon.el.slice(), ty: cur.horizon.ty.slice(), tq: cur.horizon.tq.slice() }; if (cur.horizon.photo) site.horizon.photo = Object.assign({}, cur.horizon.photo); if (cur.lat != null) { site.lat = cur.lat; site.lon = cur.lon; } }
+    if (site) { site.horizon = { bin, el: cur.horizon.el.slice(), ty: cur.horizon.ty.slice(), tq: cur.horizon.tq.slice() };
+      if (cur.horizon.photo) site.horizon.photo = Object.assign({}, cur.horizon.photo); if (cur.lat != null) { site.lat = cur.lat; site.lon = cur.lon; } }
     return cur;
   }
   function fillTargets() {
     const cur = readState(), site = cur.activeSite && (cur.sites || []).find(s => s.id === cur.activeSite);
-    $('target').innerHTML = '<option value="current">' + (site ? 'Update site: ' + site.name.replace(/[<>&"]/g, '') : 'Update my working profile') + '</option><option value="new">➕ A new site (a different place)…</option>';
+    $('target').innerHTML = '<option value="current">'
+      + (site ? 'Update site: ' + site.name.replace(/[<>&"]/g, '') : 'Update my working profile') + '</option><option value="new">➕ A new site (a different place)…</option>';
   }
   function getLocation() {
     return new Promise(resolve => {
       if (st.gpsSet) return resolve({ lat: planner.lat, lon: planner.lon });
       const fallback = () => {
         const cur = readState();
-        if (cur.lat != null && confirm('Could not get a GPS fix. Use the planner\'s saved location (' + cur.lat.toFixed(4) + ', ' + cur.lon.toFixed(4) + ') for this new site?')) resolve({ lat: cur.lat, lon: cur.lon }); else resolve(null);
+        if (cur.lat != null && confirm('Could not get a GPS fix. Use the planner\'s saved location (' + cur.lat.toFixed(4) + ', '
+          + cur.lon.toFixed(4) + ') for this new site?')) resolve({ lat: cur.lat, lon: cur.lon }); else resolve(null);
       };
       if (!navigator.geolocation) return fallback();
-      navigator.geolocation.getCurrentPosition(p => { planner.lat = p.coords.latitude; planner.lon = p.coords.longitude; st.gpsSet = true; resolve({ lat: planner.lat, lon: planner.lon }); }, fallback, { enableHighAccuracy: true, timeout: 12000 });
+      navigator.geolocation.getCurrentPosition(p => { planner.lat = p.coords.latitude; planner.lon = p.coords.longitude; st.gpsSet = true;
+        resolve({ lat: planner.lat, lon: planner.lon }); }, fallback, { enableHighAccuracy: true, timeout: 12000 });
     });
   }
 
@@ -284,13 +312,17 @@
       [...$('tagBtns').children].forEach(x => x.classList.toggle('on', x === b));
     });
     $('resetBtn').addEventListener('click', () => { if (confirm('Throw away everything scanned so far?')) { scanner.reset(); st.accepted = 0; st.frames = 0; } });
-    $('markBtn').addEventListener('click', () => { const p = currentPointing(); if (!p) return; scanner.markExact(p.az, p.el, 10); msg('Marked: obstruction at ' + p.az.toFixed(0) + '° is ' + p.el.toFixed(1) + '° high (±5°).'); });
+    $('markBtn').addEventListener('click',
+      () => { const p = currentPointing(); if (!p) return; scanner.markExact(p.az, p.el, 10);
+        msg('Marked: obstruction at ' + p.az.toFixed(0) + '° is ' + p.el.toFixed(1) + '° high (±5°).'); });
     $('calSun').addEventListener('click', () => { const r = body('sun'); if (r) calibrateTo(r.az, 'Sun', r.el); });
     $('calMoon').addEventListener('click', () => { const r = body('moon'); if (r) calibrateTo(r.az, 'Moon', r.el); });
-    $('calLm').addEventListener('click', () => { const v = parseFloat(prompt('True compass bearing (°) of the thing the crosshair is on:')); if (!isNaN(v)) calibrateTo(norm(v), 'landmark'); });
+    $('calLm').addEventListener('click',
+      () => { const v = parseFloat(prompt('True compass bearing (°) of the thing the crosshair is on:')); if (!isNaN(v)) calibrateTo(norm(v), 'landmark'); });
     $('gpsBtn').addEventListener('click', () => {
       if (!navigator.geolocation) { msg('Geolocation not available.', true); return; }
-      navigator.geolocation.getCurrentPosition(p => { planner.lat = p.coords.latitude; planner.lon = p.coords.longitude; st.gpsSet = true; msg('Location set: ' + planner.lat.toFixed(4) + ', ' + planner.lon.toFixed(4) + ' (saved with the scan).'); },
+      navigator.geolocation.getCurrentPosition(p => { planner.lat = p.coords.latitude; planner.lon = p.coords.longitude; st.gpsSet = true;
+        msg('Location set: ' + planner.lat.toFixed(4) + ', ' + planner.lon.toFixed(4) + ' (saved with the scan).'); },
         e => msg('Could not get location: ' + e.message, true), { enableHighAccuracy: true, timeout: 15000 });
     });
     // Large, unmissable result card (the strip of text at the top of the page is easy to miss while you are down at the button)
@@ -327,7 +359,9 @@
       if (S_ && S_.ready()) {
         const label = 'Live scan ' + new Date().toLocaleString() + (newSite ? ' — ' + newSite.name : ''), cv = scanner.coverage();
         S_.noteChange();                                   // queue the planner-state push
-        const [, rec] = await Promise.all([S_.pushNow(), S_.scans.create({ label, source: 'scan', bin, el: m.horizon.el, ty: m.horizon.ty, tq: m.horizon.tq, photo: m.horizon.photo || null, lat: m.lat, lon: m.lon, meta: { coverage: +cv.any.toFixed(2), solid: +cv.ok.toFixed(2), fov: +$('fov').value } }).catch(() => ({ ok: false }))]);
+        const [, rec] = await Promise.all([S_.pushNow(),
+          S_.scans.create({ label, source: 'scan', bin, el: m.horizon.el, ty: m.horizon.ty, tq: m.horizon.tq, photo: m.horizon.photo || null,
+            lat: m.lat, lon: m.lon, meta: { coverage: +cv.any.toFixed(2), solid: +cv.ok.toFixed(2), fov: +$('fov').value } }).catch(() => ({ ok: false }))]);
         msg('');
         const site = m.activeSite && (m.sites || []).find(s => s.id === m.activeSite), where = site ? '<b>' + esc(site.name) + '</b>' : 'your working profile';
         const hz = m.horizon, deg = k => Math.round(hz.el.reduce((n, e, i) => n + (e > 0 && ((hz.ty && hz.ty[i]) || 0) === k ? 1 : 0), 0) * hz.bin);
@@ -335,7 +369,8 @@
           'Obstructions: ' + deg(0) + '° solid, ' + deg(1) + '° deciduous, ' + deg(2) + '° evergreen; highest ' + Math.max(0, ...hz.el).toFixed(0) + '°.'];
         const sug = hz.tq ? hz.tq.filter((q, i) => q >= 0 && q <= 100 && hz.el[i] > 0).length : 0;
         if (sug) lines.push(Math.round(sug * hz.bin) + '° were typed by the suggester; review them on the obstructions page.');
-        lines.push(photo ? 'Panorama picture uploaded (' + photo.kb + ' KB).' : ($('savePhoto').checked && pano.frames >= 3 ? '<b>Panorama picture was NOT uploaded</b>; the profile was saved without it.' : 'No panorama picture saved.'));
+        lines.push(photo ? 'Panorama picture uploaded (' + photo.kb
+          + ' KB).' : ($('savePhoto').checked && pano.frames >= 3 ? '<b>Panorama picture was NOT uploaded</b>; the profile was saved without it.' : 'No panorama picture saved.'));
         const synced = rec.ok && S_.status === 'synced';
         lines.push(synced ? 'Synced to your server and kept in saved profiles. The planner on your PC now has it.' : '<b>Not reached the server.</b> Saved on this phone only; it will sync when you are back online.');
         showResult(synced && (photo || !$('savePhoto').checked || pano.frames < 3) ? 'good' : 'warn', synced ? '✓ Saved' : '⚠ Saved on this phone only', lines);

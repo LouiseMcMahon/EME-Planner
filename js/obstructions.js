@@ -46,7 +46,7 @@
     g.pw = w - g.ml - g.mr; g.ph = h - g.mt - g.mb;
     ctx.fillStyle = '#0b0e13'; ctx.fillRect(0, 0, w, h);
     const showPh = bdrop && $('showPhoto').checked;
-    if (showPh) window.Backdrop.draw(ctx, bdrop, g.ml, g.mt, g.pw, g.ph, MAXEL, 1);
+    if (showPh) window.Backdrop.draw(ctx, bdrop, { x: g.ml, y: g.mt, w: g.pw, h: g.ph }, MAXEL, 1);
     ctx.font = '10px system-ui'; ctx.textAlign = 'right'; ctx.fillStyle = '#8aa'; ctx.strokeStyle = '#1d2736'; ctx.lineWidth = 1;
     for (let e = 0; e <= MAXEL; e += 10) { const y = gy(e); ctx.beginPath(); ctx.moveTo(g.ml, y); ctx.lineTo(w - g.mr, y); ctx.stroke(); ctx.fillText(e + '°', g.ml - 4, y + 3); }
     ctx.textAlign = 'center';
@@ -142,7 +142,7 @@
     $('blkAdd').addEventListener('click', () => {
       const a = ((+$('blkFrom').value % 360) + 360) % 360, b = ((+$('blkTo').value % 360) + 360) % 360, e = clamp(+$('blkEl').value, 0, 90);
       const ty = $('blkTy').value === 'keep' ? null : +$('blkTy').value, dp = ty === 1 || ty === 2 ? +$('blkDp').value : null;
-      mutate(S => { M.paintBlock(S.horizon, a, b, e, false, ty, dp); });
+      mutate(S => { M.paintBlock(S.horizon, a, b, e, { force: false, ty, dp }); });
     });
     $('hzFlat').addEventListener('click', () => { if (confirm('Clear all obstructions back to a flat 0° horizon?')) mutate(S => { S.horizon = M.makeHorizon(S.horizon.bin, 0); }); });
     $('hzExport').addEventListener('click', () => {

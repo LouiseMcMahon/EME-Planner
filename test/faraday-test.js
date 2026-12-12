@@ -15,11 +15,11 @@ check('rotation constant from CODATA values is the textbook 2.365e4 (SI)', Math.
 { const t = fx.latest, a = io.at(52, -2, t - 6 * 3600e3); const lo = io.at(52, -2, fx.maps[0].t), hi = io.at(52, -2, fx.maps[1].t); check('time interpolation lies between the two real maps', a.tecu >= Math.min(lo.tecu, hi.tecu) - 1e-9 && a.tecu <= Math.max(lo.tecu, hi.tecu) + 1e-9); }
 { const west = io.at(0, 179.9, fx.latest), east = io.at(0, -179.9, fx.latest); check('longitude wraps across the date line without a jump', Math.abs(west.tecu - east.tecu) < 6, west.tecu.toFixed(1) + ' / ' + east.tecu.toFixed(1)); }
 // real map, real Moon: plausible numbers (vertical TEC a few to a few tens of TECU, 144 MHz turns many times, 1296 MHz under a few tens of degrees)
-{ const t = fx.latest, jd = A.julian(t), gm = A.gmstDeg(jd), tm = A.topo(A.moonVec(jd), gm, 52.38, -2), r144 = F.rotation(io, 52.38, -2, tm.az, tm.el, t, 144), r432 = F.rotation(io, 52.38, -2, tm.az, tm.el, t, 432), r1296 = F.rotation(io, 52.38, -2, tm.az, tm.el, t, 1296);
+{ const t = fx.latest, jd = A.julian(t), gm = A.gmstDeg(jd), tm = A.topo(A.moonVec(jd), gm, 52.38, -2), r144 = F.rotation(io, { lat: 52.38, lon: -2, az: tm.az, el: tm.el }, t, 144), r432 = F.rotation(io, { lat: 52.38, lon: -2, az: tm.az, el: tm.el }, t, 432), r1296 = F.rotation(io, { lat: 52.38, lon: -2, az: tm.az, el: tm.el }, t, 1296);
   check('Moon is up for the real-map check', tm.el > 5, 'el ' + tm.el.toFixed(0));
   check('plausible magnitudes from the real map: 144 MHz a turn or more, 432 MHz tens of degrees, 1296 MHz a few degrees', Math.abs(r144.deg) > 200 && Math.abs(r144.deg) < 5000 && Math.abs(r432.deg) > 10 && Math.abs(r432.deg) < 600 && Math.abs(r1296.deg) < 100, [r144, r432, r1296].map(r => r.deg.toFixed(0)).join(' / ') + ' deg');
   check('rotation at 432 is one ninth of that at 144', Math.abs(r144.deg / r432.deg - 9) < 1e-6); }
-check('too-low ray returns no estimate', F.rotation(io, 52, -2, 180, 1, fx.latest, 432) === null);
+check('too-low ray returns no estimate', F.rotation(io, { lat: 52, lon: -2, az: 180, el: 1 }, fx.latest, 432) === null);
 // Against measurement: K1JT's echo polarisation, 2-3 January 2015, W2PU Princeton (Taylor, QEX Sep/Oct 2016, section 3.2):
 // at 144 MHz the angle changed by about 1080 deg over the five hours after local sunset and only slightly after 0400 UTC.
 // Ionosphere: a regional extract of the UPC-IonSAT 15-minute maps for that night (tools/taylor-faraday-check.js), single shell at 450 km.

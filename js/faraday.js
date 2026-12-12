@@ -14,7 +14,8 @@
   // geometry of the ray from a station toward the Moon (azimuth from north, elevation), thin shell at hKm
   function pierce(latDeg, lonDeg, azDeg, elDeg, hKm) {
     const f = latDeg * D2R, l = lonDeg * D2R, a = azDeg * D2R, e = elDeg * D2R;
-    const U = [Math.cos(f) * Math.cos(l), Math.cos(f) * Math.sin(l), Math.sin(f)], Ee = [-Math.sin(l), Math.cos(l), 0], N = [-Math.sin(f) * Math.cos(l), -Math.sin(f) * Math.sin(l), Math.cos(f)];
+    const U = [Math.cos(f) * Math.cos(l), Math.cos(f) * Math.sin(l), Math.sin(f)], Ee = [-Math.sin(l), Math.cos(l), 0],
+      N = [-Math.sin(f) * Math.cos(l), -Math.sin(f) * Math.sin(l), Math.cos(f)];
     const d = [0, 1, 2].map(i => Math.cos(e) * (Math.sin(a) * Ee[i] + Math.cos(a) * N[i]) + Math.sin(e) * U[i]);
     const t = -RE * Math.sin(e) + Math.sqrt((RE * Math.sin(e)) ** 2 + (RE + hKm) ** 2 - RE ** 2), p = [0, 1, 2].map(i => RE * U[i] + t * d[i]), pr = Math.hypot(p[0], p[1], p[2]);
     return { lat: Math.asin(p[2] / pr) * R2D, lon: Math.atan2(p[1], p[0]) * R2D, d, p, pr, cosChi: (p[0] * d[0] + p[1] * d[1] + p[2] * d[2]) / pr, pathKm: t };
@@ -22,7 +23,8 @@
   // B parallel to the ray (tesla, positive along the direction of travel) at the pierce point
   function bParallel(px, ms) {
     const f = WMM.field(px.lat, px.lon, px.pr - RE, WMM.decimalYear(ms)), la = px.lat * D2R, lo = px.lon * D2R;
-    const U = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)], Ee = [-Math.sin(lo), Math.cos(lo), 0], N = [-Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la)];
+    const U = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)], Ee = [-Math.sin(lo), Math.cos(lo), 0],
+      N = [-Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la)];
     const B = [0, 1, 2].map(i => (f.x * N[i] + f.y * Ee[i] - f.z * U[i]) * 1e-9);
     return { bpar: B[0] * px.d[0] + B[1] * px.d[1] + B[2] * px.d[2], total: f.f * 1e-9, incl: f.incl };
   }
@@ -48,7 +50,8 @@
     };
   }
   // Faraday rotation for a station: returns degrees (one way) and the ingredients. az/el: direction of the Moon.
-  function rotation(iono, latDeg, lonDeg, azDeg, elDeg, ms, fMHz) {
+  function rotation(iono, pos, ms, fMHz) {
+    const latDeg = pos.lat, lonDeg = pos.lon, azDeg = pos.az, elDeg = pos.el;
     if (elDeg <= 2) return null;                           // too low for a thin-shell estimate
     let hm = 350, px = pierce(latDeg, lonDeg, azDeg, elDeg, hm), io = iono.at(px.lat, px.lon, ms);
     hm = io.hmKm; px = pierce(latDeg, lonDeg, azDeg, elDeg, hm); io = iono.at(px.lat, px.lon, ms);
