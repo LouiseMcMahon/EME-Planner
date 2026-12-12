@@ -171,4 +171,4 @@
     NOISE, BASE, MODES, CW, JT65A, nearestBand, SUN_FLUX, SUN_FLUX_DATES, sunFluxSfu, SUN_TB_MM, sunAntTemp, sunKeepDeg, sunKeepDefault,
       pathLossDb, dishGainDb, trFromNf, nfFromTr, moonTemp, systemTemp, noiseDbw, rxPowerDbw, snrDb, reqPowerDbw, lam };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Link = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(globalThis);   // globalThis is window in a browser

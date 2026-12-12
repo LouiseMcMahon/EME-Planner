@@ -61,7 +61,10 @@ node test/sky-test.js        # Haslam map, scaling, beam smoothing
 node test/skyfeatures-test.js  # sky chart label positions against catalogue values and the map
 node test/link-test.js       # link budget: Handbook tables, other sources, measured echoes, spatial offset, new bands, ITU atmosphere vs Handbook, Sun above 15 GHz
 node test/echo-test.js       # Moon echo: brightness profile vs Taylor 2010, libration spread vs his table and Fig. 4, w50/w10 vs measured, W5LUA stations
-node test/prop-test.js       # ground gain vs OZ1RH, rain vs ITU P.838 Table 5, cloud, refraction vs P.834 Table 1, Q65 modes vs WSJT-X, polarisation
+node test/prop-test.js       # ground gain vs OZ1RH, rain vs ITU P.838 Table 5, cloud, refraction vs P.834 Table 1, Q65 modes vs WSJT-X, polarisation
+node test/linkcalc-test.js  # the link-budget numbers (logic moved out of app.js), band table, Faraday wiring, site statistics
+node test/scanview-test.js  # the scanner page's wording and how a scan is merged into the planner state
+node test/planview-test.js  # formatting, colours, verdict text and sky-feature positions for the planner page
 node test/horizons-test.js   # Moon position, distance and Doppler against JPL Horizons
 node test/wmm-test.js        # magnetic model against NOAA's official test values
 node test/faraday-test.js    # Faraday rotation physics, geometry, real-map plausibility, K1JT's measured night (2-3 Jan 2015)

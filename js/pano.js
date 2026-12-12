@@ -71,4 +71,4 @@
 
   const api = { Pano };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Pano = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(globalThis);   // globalThis is window in a browser

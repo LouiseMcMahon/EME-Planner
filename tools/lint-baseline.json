@@ -1,9 +1,9 @@
 {
  "js/app.js": {
-  "max-lines-per-function": 121,
-  "max-statements": 251,
-  "complexity": 175,
-  "max-lines": 410
+  "max-lines-per-function": 93,
+  "max-statements": 230,
+  "complexity": 136,
+  "max-lines": 289
  },
  "js/data.js": {
   "complexity": 3
@@ -29,8 +29,8 @@
   "max-statements": 3
  },
  "js/scan.js": {
-  "complexity": 63,
-  "max-statements": 30,
+  "complexity": 44,
+  "max-statements": 26,
   "max-lines-per-function": 20
  },
  "js/scanner.js": {

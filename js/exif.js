@@ -57,4 +57,4 @@
 
   const api = { readExif };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Exif = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(globalThis);   // globalThis is window in a browser

@@ -5,7 +5,6 @@
   const A = window.Astro, O = window.Orient, Sc = window.Scanner, T = window.Tagger, PanoM = window.Pano;
   const ENV = window.EME_ENV || { key: k => k };
   const KEY = ENV.key('eme-planner-v1');
-  const D2R = Math.PI / 180;
   const norm = O.norm360;
 
   let planner = {};
@@ -64,7 +63,7 @@
   }
 
   /* ---------- frame loop ---------- */
-  function fpxFor(W, H) { return (Math.max(W, H) / 2) / Math.tan((parseFloat($('fov').value) || 69) / 2 * D2R); }
+  const SV = window.ScanView, fpxFor = (W, H) => SV.focalPx(W, H, $('fov').value);
 
   function tick() {
     if (!st.running || video.readyState < 2 || !video.videoWidth) return;
@@ -134,22 +133,11 @@
   // Heading, pitch and roll readout, tagging hint; returns the heading.
   function updateHud(L) {
     const b = L.basis;
-    const ae = O.azEl(b.f), hdg = norm(ae.az + totalOffset()), roll = Math.asin(Math.max(-1, Math.min(1, b.r[2]))) / D2R;
-    $('hud').innerHTML = 'Heading ' + hdg.toFixed(0) + '°  Pitch ' + ae.el.toFixed(0) + '°  Roll ' + roll.toFixed(0) + '°<br>' +
-      (calibrated() ? (st.manualOffset !== null ? 'compass: calibrated ✓' : st.absolute ? 'compass: absolute' : 'compass: auto (check it!)') : 'compass: NOT calibrated')
-        + '  ·  ' + st.speed.toFixed(0) + '°/s';
-    const bi = Math.floor(hdg / bin) % scanner.n, tf = scanner.typeFor(bi, clf);
-    $('hud').innerHTML += '<br>'
-      + (tf ? (tf.source === 'tag' ? 'tagged: ' + T.NAMES[tf.ty] : 'looks like: ' + T.NAMES[tf.best] + ' ' + Math.round(tf.conf * 100)
-        + '%' + (tf.ty !== tf.best ? ' (too unsure, will save as solid)' : '')) : 'type: not enough data yet');
-    let hint = '';
-    if (!calibrated()) hint = 'Hold the phone upright (portrait) so the compass can settle, or calibrate on Sun/Moon/landmark';
-    else if (st.fovCal) hint = st.fovCal.text;
-    else if (st.paused) hint = 'Paused';
-    else if (!L.steady) hint = 'Slow down — turn more gently';
-    else if (L.res && L.res.needUp > 0.1) hint = '⬆ Tilt up — the top of the obstruction is above the picture';
-    else if (L.res && L.res.needDown > 0.1) hint = '⬇ Tilt down — keep the top of the obstructions in the picture';
-    $('hint').textContent = hint;
+    const ae = O.azEl(b.f), hdg = norm(ae.az + totalOffset());
+    $('hud').innerHTML = SV.headingText(hdg, ae.el, SV.rollDeg(b.r[2]), SV.compassText(calibrated(), st.manualOffset, st.absolute), st.speed)
+      + '<br>' + SV.typeText(scanner.typeFor(Math.floor(hdg / bin) % scanner.n, clf), T.NAMES);
+    $('hint').textContent = SV.hintFor({ calibrated: calibrated(), fovCal: !!st.fovCal, fovText: st.fovCal && st.fovCal.text, paused: st.paused, steady: L.steady,
+      needUp: L.res ? L.res.needUp : 0, needDown: L.res ? L.res.needDown : 0 });
     return hdg;
   }
   // The coverage strip under the camera view.
@@ -164,24 +152,18 @@
       const v = scanner.value(i), x0 = X(i * bin), w = sw * bin / 360;
       s.fillStyle = colour[v.status]; s.fillRect(x0, Y(v.el === null ? 0 : v.el), w - 0.5, v.el === null ? 3 : bot - Y(v.el));
     }
-    const TYC = ['#9aa4b2', '#8bd450', '#1f9d55'];
-    let nTag = 0; const nAuto = [0, 0, 0];
+    const TYC = ['#9aa4b2', '#8bd450', '#1f9d55'], types = [];
     for (let i = 0; i < scanner.n; i++) {
-      const t = scanner.typeFor(i, clf); if (!t) continue;
-      if (t.source === 'tag') nTag++; else nAuto[t.ty]++;
+      const t = scanner.typeFor(i, clf); types.push(t); if (!t) continue;
       s.globalAlpha = t.source === 'tag' ? 1 : 0.55; s.fillStyle = TYC[t.ty]; s.fillRect(X(i * bin), 0, sw * bin / 360 - 0.5, 4); s.globalAlpha = 1;
     }
-    $('tagInfo').textContent = 'Tagged by you: ' + nTag + ' directions · suggested: ' + nAuto[2] + ' evergreen, ' + nAuto[1]
-      + ' deciduous, ' + nAuto[0] + ' solid · the suggester has learned from ' + st.taught + ' tag samples this session (' + clf.n + ' in total).';
-    const hfov = 2 * Math.atan((L.W / 2) / L.fpx) / D2R;
-    s.fillStyle = '#ffffff22'; s.fillRect(X(norm(hdg - hfov / 2)), 0, sw * hfov / 360, bot);
-    if (norm(hdg - hfov / 2) + hfov > 360) s.fillRect(0, 0, X(norm(hdg - hfov / 2) + hfov - 360), bot);
+    $('tagInfo').textContent = SV.tagInfoText(SV.tagCounts(types), st.taught, clf.n);
+    s.fillStyle = '#ffffff22'; for (const sp of SV.viewSpans(hdg, L.W, L.fpx)) s.fillRect(X(sp.from), 0, sw * sp.width / 360, bot);
     s.strokeStyle = '#fff'; s.beginPath(); s.moveTo(X(hdg), 0); s.lineTo(X(hdg), bot); s.stroke();
     s.fillStyle = '#8b97a6'; s.font = '11px system-ui'; s.textAlign = 'center';
     for (const [a, t] of [[0, 'N'], [90, 'E'], [180, 'S'], [270, 'W']]) s.fillText(t, Math.min(sw - 6, Math.max(6, X(a))), sh - 3);
     const cv = scanner.coverage();
-    $('cover').textContent = 'Seen ' + Math.round(cv.any * 100) + '% of the circle · solid ' + Math.round(cv.ok * 100)
-      + '% · needs tilting up in ' + cv.up + ' bins · ' + st.accepted + '/' + st.frames + ' frames used';
+    $('cover').textContent = SV.coverText(cv, st.accepted, st.frames);
   }
   function updateDiag() {
     $('diag').textContent = JSON.stringify({ alpha: +st.ori.a.toFixed(1), beta: +st.ori.b.toFixed(1), gamma: +st.ori.g.toFixed(1), webkitCompassHeading: st.wch, absolute: st.absolute,
@@ -262,28 +244,7 @@
   /* ---------- storage ---------- */
   const readState = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
   // newSite = {id,name,lat,lon} to start a fresh site from this scan alone; otherwise update the active site / working profile
-  function mergedPlanner(newSite, photo) {
-    const cur = readState(), auto = $('applySug').checked;
-    if (newSite) {
-      const hz = { bin, el: scanner.toHorizon(null), ty: scanner.toTypes(clf, auto, null), tq: scanner.toConf(clf, auto, null) };
-      if (photo) hz.photo = photo;
-      cur.sites = (cur.sites || []).concat([{ id: newSite.id, name: newSite.name, lat: newSite.lat, lon: newSite.lon, horizon: hz }]);
-      cur.activeSite = newSite.id; cur.lat = newSite.lat; cur.lon = newSite.lon; cur.horizon = { bin, el: hz.el.slice(), ty: hz.ty.slice(), tq: hz.tq.slice() };
-      if (hz.photo) cur.horizon.photo = Object.assign({}, hz.photo); cur.tagModel = clf.toJSON();
-      return cur;
-    }
-    const existing = cur.horizon && cur.horizon.bin === bin ? cur.horizon.el : null;
-    const existingTy = cur.horizon && cur.horizon.bin === bin && Array.isArray(cur.horizon.ty) ? cur.horizon.ty : null;
-    const existingTq = cur.horizon && cur.horizon.bin === bin && Array.isArray(cur.horizon.tq) ? cur.horizon.tq : null;
-    const keepPhoto = photo || (cur.horizon && cur.horizon.photo) || null;   // a scan without a new picture keeps the old one
-    cur.horizon = { bin, el: scanner.toHorizon(existing), ty: scanner.toTypes(clf, auto, existingTy), tq: scanner.toConf(clf, auto, existingTq) };
-    if (keepPhoto) cur.horizon.photo = keepPhoto; cur.tagModel = clf.toJSON();
-    if (st.gpsSet) { cur.lat = planner.lat; cur.lon = planner.lon; }
-    const site = cur.activeSite && (cur.sites || []).find(s => s.id === cur.activeSite);
-    if (site) { site.horizon = { bin, el: cur.horizon.el.slice(), ty: cur.horizon.ty.slice(), tq: cur.horizon.tq.slice() };
-      if (cur.horizon.photo) site.horizon.photo = Object.assign({}, cur.horizon.photo); if (cur.lat != null) { site.lat = cur.lat; site.lon = cur.lon; } }
-    return cur;
-  }
+  const mergedPlanner = (newSite, photo) => SV.mergeScan(readState(), { bin, scanner, clf, auto: $('applySug').checked, gps: st.gpsSet ? { lat: planner.lat, lon: planner.lon } : null }, newSite, photo);
   function fillTargets() {
     const cur = readState(), site = cur.activeSite && (cur.sites || []).find(s => s.id === cur.activeSite);
     $('target').innerHTML = '<option value="current">'

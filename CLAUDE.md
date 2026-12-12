@@ -57,6 +57,16 @@ The Faraday rotation estimate is a prototype: opt-in, one-ended, thin-shell, and
 - E2E tests always run in sandbox mode on their own port (8815) with a throwaway data folder. Add an E2E test for any new visible input or readout.
 - Do not set up GitHub Actions yet (the user said later); keep everything runnable headless from `npm` scripts.
 
+## Logic is separate from the page
+
+Every decision, formula, number and piece of wording lives in a **logic module** that does not touch the page; the page scripts only read inputs, call logic, and draw or store the result. That is what lets mutation testing cover the logic.
+
+- Page scripts are listed in `tools/dom-modules.json` (today: app, scan, obstructions, sites, sync, data, backdrop, env). Only they may use `document`, `window`, `localStorage`, `fetch`, canvas, timers, `Image`, `Blob` and the like. `eslint.config.js` bans those globals in every other `js/*.js` file, so `npm run lint` fails if logic reaches for the page.
+- **That list may only shrink.** When you touch a page script, move any logic you meet out of it into a logic module (a pure function taking plain values and returning plain values; no reading of inputs, no writing of the page) and leave the page script thinner than you found it. New features put their logic in a logic module from the start and their page code in the page script.
+- Logic modules take what they need as arguments (`ctx = { S, dx, iono }` style), not from globals or the page. Output that is HTML text is still logic (wording, numbers); building DOM nodes, reading fields and drawing canvases is page code.
+- Every new logic module gets its own test file, goes in `tools/mutation-modules.json` `modules` once it has zero surviving mutants (or in `pending` until then), and a new visible readout also gets an E2E test. Examples: `js/linkcalc.js`, `js/scanview.js`, `js/planview.js` (all at zero survivors).
+- `tools/mutate.js` refuses to run if a page script is on the mutation lists or a logic module is on none of the lists.
+
 ## Linting and code structure
 
 - `npm run lint` must pass (`tools/lint-ratchet.js`, rules in `eslint.config.js`). Correctness rules are errors. The structure budget is: function complexity 10, nesting depth 4, 6 parameters, 30 statements, 60 lines per function, 400 lines per file, 200 characters per line.

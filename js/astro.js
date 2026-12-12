@@ -133,4 +133,4 @@
   const api = { refractionDeg, moonPhaseAfterFull, D2R, R2D, norm360, julian, gmstDeg, sunVec, moonVec, topo, angleBetween, vecToRaDec,
     horizToEq, eqToHoriz, eqToGal, galToEq, dopplerHz, moonIllum };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Astro = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(globalThis);   // globalThis is window in a browser

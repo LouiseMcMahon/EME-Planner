@@ -29,4 +29,4 @@
     { id: 'loop4', name: 'Loop IV (outline)', short: 'Loop IV', l: 315, b: 48.5, radius: 19.75, note: 'Centre (315 \u00b1 3, +48.5 \u00b1 1), diameter 39.5 \u00b1 2 deg. ' + BHS }];
   const api = { list, loops };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SkyFeatures = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(globalThis);   // globalThis is window in a browser

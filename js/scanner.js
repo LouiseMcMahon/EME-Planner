@@ -116,4 +116,4 @@
 
   const api = { SkylineScanner };
   if (isNode) module.exports = api; else root.Scanner = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(globalThis);   // globalThis is window in a browser

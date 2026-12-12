@@ -92,4 +92,4 @@
 
   const api = { NF, NC, FEATURES, NAMES, PRIOR, MIN_CONF, columnFeatures, TagModel, decide };
   if (isNode) module.exports = api; else root.Tagger = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(globalThis);   // globalThis is window in a browser

@@ -60,4 +60,4 @@
   }
   const api = { K, rotationRad, pierce, bParallel, Iono, rotation };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Faraday = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(globalThis);   // globalThis is window in a browser

@@ -62,4 +62,4 @@
 
   const api = { isSky, skylineRows, median3, columnElevations, toBins };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Photo = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(globalThis);   // globalThis is window in a browser

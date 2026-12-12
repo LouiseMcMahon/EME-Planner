@@ -311,4 +311,4 @@
     weissberger, AM_FITS, typeAt, depthAt, seasonAt, lossDb, paintBlock, horizonFromPoints, locToLatLon, latLonToLoc,
     parseLocation, t408, t408Analytic, tSky, tCold, skyRatio, haveSkyMap, coldSpots, hotSpots, SPEC, CMB, GRADE, gradeOf, analyze, windows };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Model = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(globalThis);   // globalThis is window in a browser

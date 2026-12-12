@@ -47,4 +47,4 @@
 
   const api = { rotMatrix, cameraBasis, azEl, pixelRay, angleBetween, norm360 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Orient = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(globalThis);   // globalThis is window in a browser

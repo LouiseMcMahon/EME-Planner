@@ -198,4 +198,4 @@
     P838, rainCoeffs, rainKAlpha, tauFor, RE_EFF, slantKm, rainDb, cloudKl, cloudKL, P840_A, cloudDb, T_MEDIUM, absorbNoiseK,
     POINT_K, pointingLossDb, gammaP, fadeAllowanceDb, looks, polMismatch, fold };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Prop = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(globalThis);   // globalThis is window in a browser

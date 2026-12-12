@@ -8,9 +8,7 @@
   const STEP = 2;                       // analysis step, minutes
   const DAY = 86400000;
   const MAXEL = 75;                     // sky chart top
-  const COL = { good: '#3ddc84', ok: '#f0b232', poor: '#ef5b5b', block: '#5b4a45', sunblk: '#9b6bff', sun: '#ffd34d', dx: '#4aa8ff' };
-  const GRADE_COL = [COL.good, COL.ok, COL.poor];
-  const GRADE_TXT = ['good', 'ok', 'poor'];
+  const PV = window.PlanView, { COL, GRADE_COL, GRADE_TXT, pad, fmtDur, fmtHz, azName, fmtBeam, heatColor, stateColor } = PV;
 
   /* ---------------- state ---------------- */
   const defaults = () => ({
@@ -42,11 +40,9 @@
   const tzOffset = () => (S.tz === 'local' ? -new Date().getTimezoneOffset() * 60000 : 0);
   const dayStartFor = t => Math.floor((t + tzOffset()) / DAY) * DAY - tzOffset();
   const perDay = () => 1440 / STEP;
-  const pad = n => String(n).padStart(2, '0');
   const fmtT = t => { const d = new Date(t + tzOffset()); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); };
   const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const fmtD = t => { const d = new Date(t + tzOffset()); return DOW[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MON[d.getUTCMonth()]; };
-  const fmtDur = ms => { const m = Math.round(ms / 60000); return Math.floor(m / 60) + 'h' + pad(m % 60); };
   const tzLabel = () => (S.tz === 'utc' ? 'UTC' : 'local');
   const dx = () => (S.dxSel >= 0 && S.stations[S.dxSel]) ? S.stations[S.dxSel] : null;
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -80,12 +76,6 @@
     const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     return { ctx, w, h };
   }
-  function stateColor(s) {
-    if (s.state === 3) return GRADE_COL[s.grade];
-    if (s.state === 2) return COL.sunblk;
-    if (s.state === 1) return COL.block;
-    return null;
-  }
   function hatch(ctx, x, y, w, h, colors) {
     const bg = colors[0], fg = colors[1];
     ctx.fillStyle = bg; ctx.fillRect(x, y, w, h);
@@ -94,11 +84,6 @@
     for (let k = -h; k < w; k += 6) { ctx.moveTo(x + k, y + h); ctx.lineTo(x + k + h, y); }
     ctx.stroke(); ctx.restore();
   }
-  function heatColor(r) {            // r = sky temp relative to cold sky
-    const v = clamp(Math.log(r) / Math.log(30), 0, 1);
-    return 'hsl(' + Math.round(225 - 225 * v) + ',65%,' + Math.round(17 + 15 * v) + '%)';
-  }
-
   /* ---------------- sky chart ---------------- */
   const sk = { ml: 38, mr: 10, mt: 8, mb: 22, w: 0, h: 0, pw: 0, ph: 0 };
   const skX = az => sk.ml + az / 360 * sk.pw;
@@ -244,32 +229,12 @@
 
   // Named hot sources and the coldest patches, placed where they are in the sky at the scrubbed time
   const SKYLAB_KEY = ENV.key('eme-skylabels');
-  function featurePositions(lst) {
-    const out = [];
-    for (const f of window.SkyFeatures.list) {
-      if (f.id === 'sgra') continue;                                  // already marked on the chart as "Gal. centre"
-      const eq = f.l !== undefined ? A.galToEq(f.l, f.b) : { ra: f.ra, dec: f.dec };
-      const p = A.eqToHoriz(eq.ra, eq.dec, S.lat, lst); if (p.el >= 0) out.push({ f, az: p.az, el: p.el, cold: false });
-    }
-    M.hotSpots(3, 14, 8).forEach((c, i) => { if (c.l > 20 && c.l < 40 && c.b > 12) return; const eq = A.galToEq(c.l, c.b),
-      p = A.eqToHoriz(eq.ra, eq.dec, S.lat, lst);
-      if (p.el >= 0) out.push({ f: { name: 'Bright patch ' + (i + 1) + ' (' + Math.round(c.t) + ' K at 408 MHz)', short: 'bright ' + (i + 1), note: '', inMap: true, kind: 'hot' },
-        az: p.az, el: p.el, cold: false }); });
-    M.coldSpots(3, 25).forEach((c, i) => { const eq = A.galToEq(c.l, c.b), p = A.eqToHoriz(eq.ra, eq.dec, S.lat, lst);
-      if (p.el >= 0) out.push({ f: { name: 'Cold patch ' + (i + 1) + ' (' + Math.round(c.t) + ' K at 408 MHz)', short: 'cold ' + (i + 1),
-        note: 'One of the three coldest patches in the map (galactic l ' + c.l.toFixed(0) + '\u00b0, b ' + c.b.toFixed(0) + '\u00b0). Unnamed; found from the data.', inMap: true },
-          az: p.az, el: p.el, cold: true }); });
-    return out;
-  }
   function featureHint(az, el, lst) {
-    if (!$('skyLabels').checked) return '';
-    let best = null, bd = 4;   // within 4 degrees of the pointer
-    for (const p of featurePositions(lst)) { const d = Math.hypot((p.az - az) * Math.cos(el * Math.PI / 180), p.el - el); if (d < bd) { bd = d; best = p; } }
-    return best ? '  \u00b7  ' + best.f.name + (best.f.kind === 'hot' && !best.f.inMap ? ' (not in map data)' : '') : '';
+    return $('skyLabels').checked ? PV.featureHint(PV.featurePositions(S.lat, lst), az, el) : '';
   }
   function drawSkyFeatures(ctx, lst) {
     ctx.save(); ctx.font = '11px system-ui'; ctx.textBaseline = 'middle'; const boxes = [];
-    for (const p of featurePositions(lst)) {
+    for (const p of PV.featurePositions(S.lat, lst)) {
       const x = skX(p.az), y = skY(p.el), left = x > sk.ml + sk.pw - 70, w = ctx.measureText(p.f.short).width, tx = left ? x - 8 - w : x + 8;
       const box = { x0: tx - 2, x1: tx + w + 2, y0: y - 7, y1: y + 7 }; if (boxes.some(b => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) continue;
       boxes.push(box);
@@ -385,8 +350,6 @@
 
   /* ---------------- tables ---------------- */
   function chip(g) { return '<span class="chip g' + g + '">' + GRADE_TXT[g] + '</span>'; }
-  function fmtHz(x) { return (x >= 0 ? '+' : '−') + Math.abs(Math.round(x)) + ' Hz'; }
-  function azName(az) { return ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][Math.round(az / 22.5) % 16]; }
   function table(el, list, mutual) {
     if (!list.length) { el.innerHTML = '<tbody><tr><td class="empty" style="cursor:default">'
       + (mutual ? 'No mutual windows in this period with the current rules.' : 'No usable windows in this period. Check the obstruction profile, minimum elevation and Sun keep-out.')
@@ -409,11 +372,11 @@
   /* ---------------- now card ---------------- */
   /* ---------------- antennas and link budget ---------------- */
   const antFor = () => { S.ants = S.ants || {}; return S.ants[S.freq] || (S.ants[S.freq] = {}); };
-  const antOk = a => a && Number.isFinite(a.gain) && a.pw > 0;
+  const LC = window.LinkCalc, antOk = LC.antOk, linkCtx = () => ({ S, dx: dx(), iono: ion.io });
   function renderAnt() {
     const a = (S.ants || {})[S.freq] || {}, set = (id, v) => { $(id).value = v === undefined || v === null ? '' : v; };
     $('antBand').textContent = '\u2014 ' + S.freq + ' MHz'; set('antGain', a.gain); set('antPw', a.pw); set('antTx', a.txLoss); set('antRx', a.rxLoss); set('antNf', a.nf);
-    $('dish').value = a.dish || ''; set('antH', a.hM); set('antPe', a.pointErr); $('antPol').value = polOf(a, S.freq);
+    $('dish').value = a.dish || ''; set('antH', a.hM); set('antPe', a.pointErr); $('antPol').value = LC.polOf(a, S.freq);
     const b = Link.BASE[Link.nearestBand(S.freq, Link.BASE)], nb = Link.nearestBand(S.freq, Link.BASE);
     const who = b.src === 'w5lua' ? 'from W5LUA\u2019s 2021 EME talk (gain and beam ours, see Data & sources)' : 'per the ARRL Handbook';
     $('antHint').textContent = (nb !== S.freq && Math.abs(Math.log(nb / S.freq)) > 0.1 ? 'No published typical station found for '
@@ -458,11 +421,9 @@
   function faradayHtml(cur, chip, f2) {
     if (!S.faraday) return '<div class="hint"><button id="faraBtn" type="button">Estimate Faraday rotation (prototype)</button> Fetches NOAA\u2019s public global ionosphere maps through your own backend; nothing about you or your location is sent.</div>';
     if (!ion.io) { setTimeout(loadIono, 0); return '<div class="hint">' + (ion.msg || 'Loading ionosphere maps\u2026') + '</div>'; }
-    const r = Faraday.rotation(ion.io, { lat: S.lat, lon: S.lon, az: cur.az, el: cur.el }, cur.t, S.freq);
+    const fr = LC.faradayRate(linkCtx(), cur), r = fr && fr.r;
     if (!r) return '<div class="hint">Faraday rotation: the Moon is too low for an estimate.</div>';
-    const r2 = Faraday.rotation(ion.io, { lat: S.lat, lon: S.lon, az: cur.az, el: cur.el }, cur.t + 1800000, S.freq),
-      r1 = Faraday.rotation(ion.io, { lat: S.lat, lon: S.lon, az: cur.az, el: cur.el }, cur.t - 1800000, S.freq), rate = r1 && r2 ? (r2.deg - r1.deg) : null;
-    const turns = Math.abs(r.deg) / 360, mins = rate && Math.abs(rate) > 0.5 ? Math.round(45 / Math.abs(rate) * 60) : null;
+    const rate = fr.rate, turns = fr.turns, mins = fr.mins;
     return '<div class="stats">' +
       chip('Faraday rotation (prototype)', Math.round(r.deg) + '\u00b0', (turns >= 1 ? turns.toFixed(1) + ' turns \u00b7 ' : '')
         + 'one way; your own echo is twice that. ' + (r.real ? 'From the latest NOAA map.' : 'Estimated from the same time of day in the last 24 h (persistence), not a forecast.'),
@@ -479,50 +440,14 @@
     $('lkMode').value = lk.mode; $('lkPartner').value = lk.partner; $('lkPGain').value = lk.pGain; $('lkPPw').value = lk.pPw; $('lkBw').value = lk.bw; $('lkSnr').value = lk.snr;
     $('lkCustomRow').style.display = lk.partner === 'custom' ? '' : 'none'; $('lkCustomMode').style.display = lk.mode === 'custom' ? '' : 'none';
     const mode = lk.mode === 'custom' ? { name: 'Custom', bw: lk.bw, snr: lk.snr } : Link.MODES.find(m => m.id === lk.mode), cur = sampleAt(scrubT), a = (S.ants || {})[S.freq];
-    const f2 = v => (v >= 0 ? '+' : '\u2212') + Math.abs(v).toFixed(1), cls = m => m >= 3 ? 'good' : m >= 0 ? 'ok' : 'poor';
+    const f2 = PV.signed, cls = PV.marginClass;
     const chip = (k, v, sub, c) => '<div class="stat"><div class="k">' + k + '</div><div class="v" style="' + (c ? 'color:var(--' + c + ')' : '')
       + '">' + v + '</div><div class="s">' + (sub || '&nbsp;') + '</div></div>';
     if (!antOk(a)) { out.innerHTML = '<div class="hint">Enter your antenna gain and transmit power for <b>' + S.freq
       + ' MHz</b> in &ldquo;My antenna &amp; radio&rdquo;, or press &ldquo;Fill with the Handbook&rsquo;s typical station&rdquo;. Nothing is calculated until you do, because no default would be your station.</div>';
       return; }
-    const ex = linkExtras(S.freq, cur, a), xs = ex.extraK;
-    const sysT = (f, ant,
-      skyK) => Link.systemTemp({ f, skyK, beam: ant.beam || 0, dKm: cur.d, nf: ant.nf || 0, rxLoss: ant.rxLoss || 0, el: Math.max(0, cur.el),
-        moonPhase: A.moonPhaseAfterFull(A.julian(cur.t)), extraK: xs });
-    // gas absorption (ITU-R P.676, js/atmos.js) on the way through the atmosphere: twice at your end for your own echo, once at each end for a QSO.
-    // The partner's Moon elevation is the DX station's when one is selected and the Moon is up there, otherwise 30 deg (ours).
-    const jdA = A.julian(cur.t), gmA = A.gmstDeg(jdA), dxTopo = dx() ? A.topo(A.moonVec(jdA), gmA, dx().lat, dx().lon) : null;
-    const dxEl = dxTopo ? dxTopo.el + A.refractionDeg(dxTopo.el, 0) : 30;
-    const aMe = Atmos.slantDb(S.freq, Math.max(0, cur.el)), aDx = Atmos.slantDb(S.freq, dxEl > 0 ? dxEl : 30);
-    const me = sysT(S.freq, a, cur.T), L = Link.pathLossDb(S.freq, cur.d), bw = mode.bw;
-    const nb = Link.nearestBand(S.freq, Link.BASE), pg = lk.partner === 'base' ? Link.BASE[nb].gain : lk.pGain,
-      pp = lk.partner === 'base' ? Link.BASE[nb].pw : lk.pPw, pTs = Link.NOISE[Link.nearestBand(S.freq)].ts;
-    // The rough, rotating Moon (js/echo.js): beams narrower than the Moon miss the echo from near the limb, and libration spreads
-    // the echo in frequency, so a receiver narrower than the spread collects only part of it.
-    const ec = echoLosses(S.freq, cur, a, lk.partner === 'base' ? null : pg, bw);
-    // Polarisation (js/prop.js polMismatch): fixed linear antennas at both ends (the partner is assumed to use the same kind as you) lose
-    // cos^2 of the net rotation, which differs by direction: spatial offset with the selected DX station plus Faraday rotation at both ends.
-    const pol = ex.pol, linFixed = pol === 'h' || pol === 'v';
-    let far = null;
-    if (S.faraday && ion.io) {
-      const rMe = Faraday.rotation(ion.io, { lat: S.lat, lon: S.lon, az: cur.az, el: cur.el }, cur.t, S.freq);
-      const rDx = dxTopo && rMe ? Faraday.rotation(ion.io, { lat: dx().lat, lon: dx().lon, az: dxTopo.az, el: dxEl }, cur.t, S.freq) : null;
-      far = { me: rMe ? rMe.deg : 0, dx: rDx ? rDx.deg : 0, meOk: !!rMe, dxOk: !!rDx };
-    }
-    const delta = dx() ? Link.spatialOffsetDeg(A.moonVec(jdA), gmA, S.lat, S.lon, dx().lat, dx().lon) : 0;
-    const mm = Prop.polMismatch(delta, far ? far.me : 0, far ? far.dx : 0);
-    const plE = linFixed ? Link.polLossDb(mm.echo) : 0, plOut = linFixed ? Link.polLossDb(mm.toPartner) : 0, plIn = linFixed ? Link.polLossDb(mm.fromPartner) : 0;
-    // your end only: ground reflection (+ is a gain), rain and cloud, pointing. Each counts twice for your own echo and once on a QSO path.
-    const mine = ex.gDb - ex.wxDb - ex.point;
-    const echo = Link.snrDb({ pt: a.pw, gt: a.gain, txLoss: a.txLoss, gr: a.gain, rxLoss: a.rxLoss, f: S.freq, dKm: cur.d }, me.ts, bw) - 2 * aMe - ec.beamE - ec.spreadE
-      + 2 * mine - plE, echoM = echo - mode.snr;
-    const iHear = Link.rxPowerDbw({ pt: pp, gt: pg, gr: a.gain, rxLoss: a.rxLoss, f: S.freq, dKm: cur.d }) - Link.noiseDbw(me.ts, bw) - aMe - aDx - ec.beamP - ec.spreadP
-      + mine - plIn, theyHear = Link.rxPowerDbw({ pt: a.pw, gt: a.gain, txLoss: a.txLoss, gr: pg, f: S.freq, dKm: cur.d }) - Link.noiseDbw(pTs, bw) - aMe - aDx - ec.beamP - ec.spreadP
-        + mine - plOut;
-    const mIn = iHear - mode.snr, mOut = theyHear - mode.snr, ok = mIn >= 0 && mOut >= 0;
-    const need = mode.snr + Link.noiseDbw(me.ts, bw) + L + aMe + aDx + ec.beamP + ec.spreadP - mine + plIn - (a.gain - (a.rxLoss || 0)), needW = 10 ** ((need - pg) / 10);
-    // fading of the libration-spread echo over one decode (js/prop.js): shown as an allowance, not taken off the margins
-    const fadeN = Prop.looks(ec.w50E * 2 * ec.f0E, mode.txS || 1), fade = Prop.fadeAllowanceDb(fadeN, 0.9);
+    const bg = LC.budget(linkCtx(), cur, a, lk, mode), { ex, geo, aMe, me, L, pg, pp, pTs, ec, far, pol, echo, echoM, mIn, mOut, need, needW, fadeN, fade } = bg;
+    const q = LC.qso(mIn, mOut), { linFixed, delta, mm, plE, plOut, plIn } = pol, dxTopo = geo.dxTopo, bw = mode.bw;
     let polChip = '';
     if (linFixed && (dx() || far)) {
       const why = [dx() ? 'spatial offset ' + Math.abs(delta).toFixed(0) + '° with ' + esc(dx().name)
@@ -580,9 +505,9 @@
           + ' + sidelobes ' + me.side + ' + atm ' + Math.round(me.atm) + (ex.groundK >= 0.5 ? ' + ground ' + Math.round(ex.groundK) : '')
             + (ex.wxK >= 0.5 ? ' + rain/cloud ' + Math.round(ex.wxK) : '') + ', receiver ' + Math.round(me.tr)) +
       chip('To copy you need', need.toFixed(1) + ' dBW EIRP', '= ' + (needW >= 1000 ? (needW / 1000).toFixed(1) + ' kW' : Math.round(needW) + ' W') + ' into ' + pg + ' dBi') +
-      '</div><div class="verdict ' + (ok ? 's3g0' : mIn >= 0 || mOut >= 0 ? 's3g1' : 's3g2') + '">'
-        + (ok ? 'QSO looks possible with this partner (' + mode.name
-          + ').' : mIn >= 0 ? 'One-way only: you can hear them but they would not hear you.' : mOut >= 0 ? 'One-way only: they would hear you but you could not hear them.' : 'Not possible with this partner in ' + mode.name + ' at this moment.')
+      '</div><div class="verdict ' + (q === 'both' ? 's3g0' : q === 'neither' ? 's3g2' : 's3g1') + '">'
+        + (q === 'both' ? 'QSO looks possible with this partner (' + mode.name
+          + ').' : q === 'hearThem' ? 'One-way only: you can hear them but they would not hear you.' : q === 'theyHearYou' ? 'One-way only: they would hear you but you could not hear them.' : 'Not possible with this partner in ' + mode.name + ' at this moment.')
             + '</div>' +
       faradayHtml(cur, chip, f2) +
       '<div class="hint">Margins are dB above the threshold (' + mode.snr.toFixed(1) + ' dB in ' + bw + ' Hz'
@@ -591,54 +516,10 @@
       'Included: gas absorption above 1 GHz, rain and cloud if you enter them, echo spreading and the part of the echo a narrow beam misses (Moon model from Hagfors’ radar data), polarisation for fixed linear antennas, ground reflection if you set it up, and pointing error. Not included: message averaging, Sun noise, and the partner’s own ground, weather and pointing. Treat a margin under about 3 dB as marginal. <a href="data.html#link">Data &amp; sources</a>.</div>'
         + bandTable(cur, mode);
   }
-  const GROUND_OPEN_DEG = Prop.GROUND_OPEN_DEG, RAIN_H_DEFAULT = Prop.RAIN_H_DEFAULT;
-  const polOf = (a, f) => (a && a.pol) || Prop.defaultPol(f);
-  // Your end's extra effects at frequency f (js/prop.js): ground reflection and ground noise, rain and cloud, pointing error.
-  function linkExtras(f, cur, a) {
-    const pol = polOf(a, f), el = Math.max(0, cur.el), nb = Link.nearestBand(f, Link.BASE), beam = (a && a.beam) || (f === S.freq && S.beam) || Link.BASE[nb].hpbw;
-    const r = { pol, beam, ground: null, groundBlocked: false, gDb: 0, groundK: 0, rainDb: 0, cloudDb: 0, wxDb: 0, wxK: 0, point: 0 };
-    if (S.ground && a && a.hM > 0 && cur.el > 0) {
-      if (cur.hz > GROUND_OPEN_DEG) r.groundBlocked = true;
-      else {
-        r.ground = Prop.groundGain({ f, el: cur.el, hM: a.hM, ground: S.ground, pol, beam, roughM: S.roughM || 0 });
-        r.gDb = r.ground ? r.ground.db : 0; r.groundK = Prop.groundNoiseK({ f, el: cur.el, ground: S.ground, pol, beam });
-      }
-    }
-    const wx = S.wx || {};
-    r.rainDb = Prop.rainDb(f, wx.rain, el, pol, wx.rainH || RAIN_H_DEFAULT, (S.altM || 0) / 1000); r.cloudDb = Prop.cloudDb(f, wx.cloud, el);
-    r.wxDb = r.rainDb + r.cloudDb; r.wxK = Prop.absorbNoiseK(r.wxDb);
-    r.point = Prop.pointingLossDb(a && a.pointErr, beam);
-    r.extraK = r.groundK + r.wxK;
-    return r;
-  }
-  const fmtBeam = b => (b >= 2 ? Math.round(b) : b.toFixed(2)) + '\u00b0';
-  // Beam and spreading losses (dB) for your own echo (E) and the path to a partner (P). Your beam is the one in My station,
-  // else the band's typical station; the partner's comes from their gain (G = 26300 / beam^2, the dish relations we use: ours).
-  function echoLosses(f, cur, a, pGain, bw, echoOnly) {
-    const nb = Link.nearestBand(f, Link.BASE), myBeam = (a && a.beam) || (f === S.freq && S.beam) || Link.BASE[nb].hpbw;
-    const pBeam = pGain > 0 ? Math.sqrt(26300 / 10 ** (pGain / 10)) : Link.BASE[nb].hpbw;
-    const me = { lat: S.lat, lon: S.lon }, d = dx(), f0E = Echo.dopplerHalfHz(f, cur.t, me);
-    const specE = Echo.spectrum(f, { beamA: myBeam, beamB: myBeam, dKm: cur.d });
-    const r = { myBeam, pBeam, f0E, moonR: Math.asin(Echo.R_MOON / cur.d) * 180 / Math.PI, dxKnown: !!d,
-      beamE: Echo.beamLossDb(f, myBeam, myBeam, cur.d), spreadE: Echo.spreadLossDb(specE, f0E, bw), w50E: Echo.acfWidths(specE).w50 };
-    if (echoOnly) return r;
-    const f0P = d ? Echo.dopplerHalfHz(f, cur.t, me, { lat: d.lat, lon: d.lon }) : f0E;
-    r.beamP = Echo.beamLossDb(f, myBeam, pBeam, cur.d);
-    r.spreadP = Echo.spreadLossDb(Echo.spectrum(f, { beamA: myBeam, beamB: pBeam, dKm: cur.d }), f0P, bw);
-    return r;
-  }
+  const GROUND_OPEN_DEG = Prop.GROUND_OPEN_DEG;
   function bandTable(cur, mode) {
-    const rows = Object.keys(S.ants || {}).map(Number).filter(f => antOk(S.ants[f])).sort((x, y) => x - y).map(f => {
-      const a = S.ants[f], el = Math.max(0, cur.el), ex = linkExtras(f, cur, a),
-        ts = Link.systemTemp({ f, skyK: M.tSky(cur.l, cur.b, f, a.beam || 0), beam: a.beam || 0, dKm: cur.d, nf: a.nf || 0,
-          rxLoss: a.rxLoss || 0, el, moonPhase: A.moonPhaseAfterFull(A.julian(cur.t)), extraK: ex.extraK }).ts;
-      const e = echoLosses(f, cur, a, null, mode.bw, true);
-      const m = Link.snrDb({ pt: a.pw, gt: a.gain, txLoss: a.txLoss, gr: a.gain, rxLoss: a.rxLoss, f, dKm: cur.d }, ts, mode.bw) - 2 * Atmos.slantDb(f, el) - e.beamE - e.spreadE
-        + 2 * (ex.gDb - ex.wxDb - ex.point) - mode.snr
-        - ((ex.pol === 'h' || ex.pol === 'v') && S.faraday && ion.io ? Link.polLossDb(2 * ((Faraday.rotation(ion.io, { lat: S.lat, lon: S.lon, az: cur.az, el: cur.el }, cur.t, f) || {}).deg || 0)) : 0);
-      return '<tr><td>' + f + ' MHz</td><td>' + a.gain + ' dBi</td><td>' + a.pw + ' W</td><td>' + Math.round(ts) + ' K</td><td style="color:var(--'
-        + (m >= 3 ? 'good' : m >= 0 ? 'ok' : 'poor') + ')">' + (m >= 0 ? '+' : '\u2212') + Math.abs(m).toFixed(1) + ' dB</td></tr>';
-    });
+    const rows = LC.bandRows(linkCtx(), cur, mode).map(r => '<tr><td>' + r.f + ' MHz</td><td>' + r.gain + ' dBi</td><td>' + r.pw + ' W</td><td>' + Math.round(r.ts)
+      + ' K</td><td style="color:var(--' + (r.margin >= 3 ? 'good' : r.margin >= 0 ? 'ok' : 'poor') + ')">' + (r.margin >= 0 ? '+' : '\u2212') + Math.abs(r.margin).toFixed(1) + ' dB</td></tr>');
     return rows.length > 1 ? '<table style="margin-top:8px"><tr><th>Band</th><th>Gain</th><th>Power</th><th>Sys noise</th><th>Your echo margin</th></tr>' + rows.join('') + '</table>' : '';
   }
 
@@ -659,15 +540,8 @@
     if (d) html += stat('Moon at ' + esc(d.name), s.dxEl.toFixed(1) + '°', 'az ' + s.dxAz.toFixed(0) + '° · min ' + S.dxMinEl + '°');
     $('nowGrid').innerHTML = html;
     const v = $('verdict');
-    let cls = 's0', msg;
-    if (s.state === 0) msg = 'Moon is below your true horizon';
-    else if (s.state === 1) { cls = 's1'; msg = 'Moon is up but blocked — ' + s.el.toFixed(1) + '° vs ' + s.ceiling.toFixed(1) + '° needed'; }
-    else if (s.state === 2) { cls = 's2'; msg = 'Clear of obstructions, but the Sun is only ' + s.sep.toFixed(0) + '° away (keep-out ' + S.sunKeep + '°)'; }
-    else { cls = 's3g' + s.grade; msg = 'Usable — sky noise ' + GRADE_TXT[s.grade] + ' (' + s.ratio.toFixed(1) + '× cold sky)'
-      + (s.loss > 0 ? ' · through ' + (s.ty === 2 ? 'evergreen' : 'deciduous') + ' foliage, about ' + s.loss.toFixed(1) + ' dB extra loss' : ''); }
-    if (d && s.mutual) msg += ' · mutual with ' + d.name;
-    else if (d && s.state === 3 && s.dxEl < S.dxMinEl) msg += ' · ' + d.name + ' cannot see it';
-    v.className = 'verdict ' + cls; v.textContent = msg;
+    const nv = PV.nowVerdict(s, d, S);
+    v.className = 'verdict ' + nv.cls; v.textContent = nv.msg;
   }
 
   function renderStatic() {
@@ -817,14 +691,7 @@
     S.activeSite = id; S.lat = s.lat; S.lon = s.lon; S.horizon = cloneHz(s.horizon);
     save(); recompute();
   }
-  function siteStats(site, days, dxStation) {
-    const step = 4, me = meFor(site.lat, site.lon, site.horizon);
-    const A_ = M.analyze({ start: startMs, days, stepMin: step, me, dx: dxStation ? { lat: dxStation.lat, lon: dxStation.lon, minEl: S.dxMinEl } : null, freq: S.freq, sunKeep: S.sunKeep });
-    const h = step / 60; let up = 0, usable = 0, good = 0, mutual = 0, foliage = 0;
-    for (const s of A_) { if (s.el >= 0) up += h; if (s.state === 3) { usable += h; if (s.grade === 0) good += h; if (s.loss > 0) foliage += h; } if (s.mutual) mutual += h; }
-    const W = M.windows(A_, step, s => s.state === 3, S.freq, me);
-    return { up, usable, good, mutual, foliage, n: W.length, longest: W.reduce((m, w) => Math.max(m, w.dur / 3600000), 0) };
-  }
+  const siteStats = (site, days, dxStation) => LC.siteStats(S, meFor, site, days, dxStation, startMs);
   function bindSites() {
     const dlg = $('siteDlg'), tbl = $('cmpTable'), hint = $('cmpHint');
     $('siteSel').addEventListener('change', () => switchSite($('siteSel').value));

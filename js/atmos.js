@@ -71,4 +71,4 @@
   const noiseK = (fMHz, elDeg, o) => TM * (1 - Math.pow(10, -slantDb(fMHz, elDeg, o) / 10));
   const api = { REF, TM, gammaO, gammaW, heightO, heightW, zenithDb, slantDb, noiseK };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Atmos = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(globalThis);   // globalThis is window in a browser

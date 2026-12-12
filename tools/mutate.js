@@ -9,8 +9,11 @@
 const { spawnSync } = require('child_process'), path = require('path'), fs = require('fs'), root = path.join(__dirname, '..');
 const CFG = require('./mutation-modules.json'), MODULES = CFG.modules;
 // Nothing may be skipped silently: every js/*.js file must be under mutation testing, or on the "pending" list (work still to do),
-// or "notExecutable" (data tables only). The pending list may only shrink.
-const fsx = require('fs'), known = new Set(Object.keys(MODULES).concat(CFG.pending, CFG.notExecutable));
+// or "notExecutable" (data tables only), or on tools/dom-modules.json (page code: its logic must move into a module that can be tested).
+// The pending list and the page-code list may only shrink.
+const fsx = require('fs'), DOM = require('./dom-modules.json').modules, known = new Set(Object.keys(MODULES).concat(CFG.pending, CFG.notExecutable, DOM));
+const misplaced = Object.keys(MODULES).concat(CFG.pending).filter(m => DOM.includes(m));
+if (misplaced.length) { console.error('These touch the page (tools/dom-modules.json) so they cannot be mutation tested; move their logic out first: ' + misplaced.join(', ')); process.exit(1); }
 const missing = fsx.readdirSync(path.join(__dirname, '..', 'js')).filter(f => f.endsWith('.js')).map(f => 'js/' + f).filter(f => !known.has(f));
 if (missing.length) { console.error('Not under mutation testing and not on the pending list: ' + missing.join(', ')); process.exit(1); }
 if (CFG.pending.length) console.log('Pending (not yet mutation tested): ' + CFG.pending.join(', '));

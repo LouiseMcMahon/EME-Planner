@@ -153,4 +153,4 @@
   const api = { R_MOON, PROFILE_F, PROFILE, SPIN, profile, radiusFor, beamFraction, beamLossDb, moonPoleJ2000, precess,
     librationVec, dopplerHalfHz, spectrum, inBandFraction, spreadLossDb, acfWidths };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Echo = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(globalThis);   // globalThis is window in a browser
