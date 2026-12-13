@@ -15,6 +15,8 @@ check('fromSaved moves a never-chosen CW comparison to JT65A', AS.fromSaved({ li
 check('fromSaved keeps CW when you chose it', AS.fromSaved({ link: { mode: 'cw', chosen: true } }).link.mode === 'cw');
 check('fromSaved leaves other modes alone', AS.fromSaved({ link: { mode: 'q65-60b' } }).link.mode === 'q65-60b');
 check('linkOf fills in missing fields without changing the saved object', (() => { const S = { link: { mode: 'cw' } }, l = AS.linkOf(S); return l.mode === 'cw' && l.bw === 50 && l.pPw === 500 && S.link.bw === undefined; })());
+check('modeOf: custom uses the entered bandwidth and SNR, otherwise the listed mode', (() => { const ms = [{ id: 'a', bw: 1 }, { id: 'b', bw: 2 }], c = AS.modeOf({ mode: 'custom', bw: 7, snr: -3 }, ms);
+  return c.name === 'Custom' && c.bw === 7 && c.snr === -3 && AS.modeOf({ mode: 'b', bw: 7 }, ms) === ms[1] && AS.modeOf({ mode: 'x' }, ms) === undefined; })());
 check('linkOf with no link settings is the defaults', AS.linkOf({}).partner === 'base' && AS.linkOf({}).snr === 3);
 
 // ---- the active site follows the working profile ----

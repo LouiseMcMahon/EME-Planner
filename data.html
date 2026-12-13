@@ -162,6 +162,16 @@
     <li><span class="tag t-assume">Our assumption</span> <b>Pointing error:</b> 12.04·(error/beamwidth)² dB per pass, the Gaussian-beam result (3 dB at half the beamwidth).</li>
     <li><span class="tag t-assume">Our assumption</span> <b>Fading:</b> the libration-spread echo fades like Rayleigh scatter; one decode averages about 1 + B·T independent fades (B = the width holding half the echo power, T = the mode's transmission time from WSJT-X Table 7, 1 s for CW). The card shows the allowance that covers 90 % of transmissions; it is <b>not</b> taken off the margins, because the thresholds may already include some of it.</li>
   </ul>
+  <h3>Best sked times: colouring the mutual bar</h3>
+  <p>On the timeline, the bar that marks when you and the selected DX station can both see the Moon is coloured by how much loss there is at each moment, so the best times stand out from the merely possible ones. Code in <code>js/skedloss.js</code>, tested in <code>test/skedloss-test.js</code>. The "Now" line also says how many dB the chosen moment is behind the best one.</p>
+  <ul>
+    <li><span class="tag t-method">Published method</span> <b>What is added up</b> for each mutual moment, in dB, on the path from your partner to you: path loss at the real Moon distance (<a href="https://wsjt.sourceforge.io/Hbk_2010_Ch30_EME.pdf">ARRL Handbook</a> equation 2); foliage loss at your end (<a href="https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.833-10-202109-I!!PDF-E.pdf">ITU-R P.833-10</a>, as in section 6); gas absorption at your elevation and the DX station's (<a href="https://www.itu.int/rec/R-REC-P.676-8-200910-S/en">ITU-R P.676-8</a>, 1 GHz and up, as above); your system noise as 10·log<sub>10</sub>(T<sub>s</sub>), with sky, Moon, atmosphere, sidelobes and receiver as in the link budget (your noise figure and feed loss if entered, else the Handbook's typical receiver for the band); and, for a fixed linear antenna, the spatial polarisation offset between the two stations (<a href="https://wsjt.sourceforge.io/Hbk_2010_Ch30_EME.pdf">ARRL Handbook</a> 30.11.1, cos² loss capped at 40 dB, as above).</li>
+    <li><span class="tag t-assume">Our assumption</span> <b>The colour scale</b> runs from the best mutual moment in the period shown (0 dB) to <b><span id="vSkedSpan">6</span> dB</b> worse; anything worse has the last colour. The scale is relative, so the best time of a poor week still looks bright: read the link-budget card for whether a contact is possible at all.</li>
+    <li><span class="tag t-assume">Our assumption</span> <b>Colours:</b> the planner's own green, amber and red (the same as the good / ok / poor sky grades), so green means best everywhere: green at the best moment, amber halfway, red at the end of the scale, blended in between. Red and green are hard to tell apart for the most common kind of colour blindness; the "Now" line gives the number in dB for any moment you click.</li>
+    <li><span class="tag t-assume">Our assumption</span> <b>Left out:</b> Faraday rotation (a prototype, off by default), the partner's own noise, ground, weather and pointing, ground reflection at your end, and fading. Your weather and pointing are left out because they do not change over the period. The sky behind the Moon is the same for both stations, so your sky noise stands for both directions.</li>
+    <li><span class="tag t-unver">Not verified</span> Never compared with real sked results. <b>Checked:</b> each part equals the link-budget function it comes from, and the path part changes by 2.3 dB between the closest and farthest Moon, matching the Handbook's ±1.1 dB (automatic, <code>test/skedloss-test.js</code>).</li>
+  </ul>
+
   <h3>Cross-checks against sources other than the Handbook</h3>
   <p>We deliberately compared the link budget with independent sources. Items marked "tested" are automatic checks in <code>test/link-test.js</code>.</p>
   <div class="scroll"><table>
@@ -300,6 +310,7 @@
     <tr><td>Moon temperature through the month (added 2026-12-12)</td><td>Fit to whole-disk measurements, 21 cm to 4 mm (compiled by Köppen); Linsky 1973 at 3 cm</td><td>The original papers; Linsky's smaller swing at 1 cm and 3 mm; disk centre against whole disk for narrow beams</td></tr>
     <tr><td>Narrow-beam loss and echo spreading (added 2026-12-12)</td><td>Echo brightness across the disk from Taylor (2010) after Hagfors (1970); Moon spin from the IAU via NAIF; spreads against Taylor's table and measurements</td><td>The profile above 8 GHz (extrapolated, ours); beam loss against any measurement; fading within the spread; physical libration</td></tr>
     <tr><td>Faraday rotation (prototype)</td><td>Constant equals the textbook value; 1/f² scaling; magnetic field reproduces NOAA's 12 test points; reproduces Taylor's measured 1080° change at 144 MHz on 2–3 Jan 2015 (1070°)</td><td>Only one measured night (Taylor 2015, matched within 1 % using 15-minute UPC maps); the planner itself uses 3-hourly maps and persistence, which smooth fast changes; the thin-shell approximation</td></tr>
+    <tr><td>Mutual-bar colours (best sked times, added 2026-12-13)</td><td>Each part against the link-budget function it uses; path change over the month against the Handbook's ±1.1 dB</td><td>Real sked results; Faraday rotation and the partner's end are not included</td></tr>
     <tr><td>Beam smoothing</td><td>Conserves the sky-averaged mean; lowers peaks</td><td>Measured antenna patterns</td></tr>
     <tr><td>ITU foliage table</td><td>All ten values checked against the P.833-10 PDF itself; formula reproduces them; short-path result agrees with the straight-line rule</td><td>Any measurement of a garden obstruction or of the Moon's path; our losses are several times below two other published models; elevation, polarisation and the Recommendation's single-obstruction methods above 1 GHz are not modelled</td></tr>
     <tr><td>Foliage depth and multipliers</td><td>Nothing</td><td>Everything: these are our assumptions</td></tr>
@@ -341,6 +352,11 @@
 <script src="js/locator.js"></script>
 <script src="js/skymap.js"></script>
 <script src="js/model.js"></script>
+<script src="js/groundprop.js"></script>
+<script src="js/rainprop.js"></script>
+<script src="js/prop.js"></script>
+<script src="js/planview.js"></script>
+<script src="js/skedloss.js"></script>
 <script src="js/tagger.js"></script>
 <script src="js/appstate.js"></script>
 <script src="js/planview.js"></script>

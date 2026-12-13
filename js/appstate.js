@@ -25,6 +25,8 @@
   }
   // The link settings with every field present.
   const linkOf = S => Object.assign({}, LINK, S.link);
+  // The mode the link card compares with: the custom bandwidth and SNR, or the chosen entry of modes (Link.MODES).
+  const modeOf = (lk, modes) => (lk.mode === 'custom' ? { name: 'Custom', bw: lk.bw, snr: lk.snr } : modes.find(m => m.id === lk.mode));
   // Keep the active site's stored copy in step with the working profile.
   function syncSite(S) {
     // Stryker disable next-line ArrayDeclaration: with no sites list the fallback array is searched for an id and finds none, whatever it holds
@@ -114,7 +116,7 @@
   // The text for why the ionosphere maps could not be loaded (r = the backend's answer).
   const ionMsg = r => 'Could not get ionosphere data' + (r.json && r.json.error ? ': ' + r.json.error : r.status === 401 ? ': sign in to the backend first' : '') + '.';
 
-  const api = { DAY, clamp, defaults, fromSaved, linkOf, syncSite, meFor, fieldValues, setBand, antFor, setBeam, setDish, setBase, time, stations, sites, clean, ionMsg };
+  const api = { DAY, clamp, defaults, fromSaved, linkOf, modeOf, syncSite, meFor, fieldValues, setBand, antFor, setBeam, setDish, setBase, time, stations, sites, clean, ionMsg };
   // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AppState = api;
 })(globalThis);   // globalThis is window in a browser

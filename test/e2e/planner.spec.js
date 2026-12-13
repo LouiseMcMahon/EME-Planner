@@ -115,6 +115,33 @@ test('DX stations: add by locator, select, remove; the mutual table appears with
   expect(errors).toEqual([]);
 });
 
+test('mutual bar is coloured by total loss: legend, best-time colour on the timeline, and the Now line', async ({ page }) => {
+  const errors = await openSandbox(page);
+  await choose(page, 'band', 432);
+  await page.locator('#dxName').fill('dl1abc'); await page.locator('#dxLoc').fill('JO50'); await page.locator('#dxAdd').click();
+  await expect(page.locator('#tlLegend')).toContainText('mutual: best time → 6 dB or more worse');
+  // the best moment is drawn in the planner's "good" green (61, 220, 132) on the mutual strip: 26 px into each 34 px day row (rows start 18 px down),
+  // where only the 8 px mutual bar reaches; with no station nothing is drawn there
+  const hasBest = () => page.locator('#timeline').evaluate(cv => {
+    const s = cv.width / cv.clientWidth, c = cv.getContext('2d'), days = Math.floor((cv.clientHeight - 22) / 34);
+    for (let day = 0; day < days; day++) {
+      const d = c.getImageData(0, Math.round((18 + day * 34 + 26) * s), cv.width, 1).data;
+      for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 61) < 3 && Math.abs(d[i + 1] - 220) < 3 && Math.abs(d[i + 2] - 132) < 3) return true;
+    }
+    return false;
+  });
+  expect(await hasBest()).toBe(true);
+  const row = page.locator('#mutualTable tr[data-t]').first();
+  await row.click();
+  await expect(page.locator('#verdict')).toContainText(/mutual with DL1ABC · (the best mutual time|\d+\.\d dB more loss than the best mutual time) in this period/);
+  await page.locator('#dxList li.sel .nm').click();                       // deselect: no mutual bar, no note
+  await expect(page.locator('#tlLegend')).not.toContainText('mutual');
+  expect(await hasBest()).toBe(false);
+  await expect(page.locator('#verdict')).not.toContainText('best mutual time');
+  await noBadText(page);
+  expect(errors).toEqual([]);
+});
+
 test('moving through time: timeline click, window row click, slider and sky read-out', async ({ page }) => {
   const errors = await openSandbox(page);
   await expect(page.locator('#passTable')).not.toBeEmpty();

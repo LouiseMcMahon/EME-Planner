@@ -75,13 +75,18 @@
     ctx.stroke(); ctx.restore();
   }
   // One sample's cell in a day row: the Moon's state (blocked, Sun in beam, usable by grade, foliage stripe) and the DX bar.
-  function cell(ctx, s, x, y, bw, d) {
+  function cell(ctx, i, x, y, bw, d) {
+    const s = d.samples[i];
     if (s.state === 1) hatch(ctx, x, y + 4, bw, 14, ['#2a2220', '#5b4a45']);
     else if (s.state === 2) { ctx.fillStyle = COL.sunblk; ctx.fillRect(x, y + 4, bw, 14); }
     else if (s.state === 3) { ctx.fillStyle = GRADE_COL[s.grade]; ctx.fillRect(x, y + 4, bw, 14); if (s.loss > 0) { ctx.fillStyle = '#1f6b3a'; ctx.fillRect(x, y + 4, bw, 4); } }
-    if (!d.hasDx) return;
-    ctx.fillStyle = s.mutual ? '#fff' : (s.dxEl >= d.dxMinEl ? COL.dx : '#1a212b');
-    ctx.fillRect(x, y + 20, bw, s.mutual ? 8 : 5);
+    if (d.hasDx) dxBar(ctx, i, { x, y, bw }, d);
+  }
+  // The DX bar under a cell: mutual (coloured by loss when d.mutualCol is given, else white), DX can see the Moon, or not.
+  function dxBar(ctx, i, at, d) {
+    const s = d.samples[i];
+    ctx.fillStyle = s.mutual ? (d.mutualCol && d.mutualCol[i]) || '#fff' : (s.dxEl >= d.dxMinEl ? COL.dx : '#1a212b');
+    ctx.fillRect(at.x, at.y + 20, at.bw, s.mutual ? 8 : 5);
   }
   function dayRow(ctx, f, d, day) {
     const y = TL.mt + day * TL.rowH, sel = day === d.selDay;
@@ -89,7 +94,7 @@
     ctx.fillStyle = sel ? '#fff' : '#aab6c5'; ctx.textAlign = 'left'; ctx.font = '12px system-ui';
     ctx.fillText(d.dayLabel(day), 8, y + 20);
     const bw = f.pw / d.cnt + 0.6;
-    for (let k = 0; k < d.cnt; k++) cell(ctx, d.samples[day * d.cnt + k], f.X(k / d.cnt), y, bw, d);
+    for (let k = 0; k < d.cnt; k++) cell(ctx, day * d.cnt + k, f.X(k / d.cnt), y, bw, d);
     ctx.strokeStyle = '#ffffff12'; ctx.beginPath(); ctx.moveTo(0, y + TL.rowH); ctx.lineTo(f.w, y + TL.rowH); ctx.stroke();
   }
   // Marks for the scrubbed time (white bar in its row) and for now (blue triangle on its day).
@@ -104,7 +109,8 @@
   }
   // The canvas height the timeline needs for a number of days.
   const timelineHeight = days => TL.mt + days * TL.rowH + 4;
-  /* d = { samples, days, cnt, selDay, scrubFrac (through the selected day), nowFrac (days since the start), hasDx, dxMinEl, dayLabel(day) } */
+  /* d = { samples, days, cnt, selDay, scrubFrac (through the selected day), nowFrac (days since the start), hasDx, dxMinEl, dayLabel(day),
+   *   mutualCol (optional: a colour per sample for the mutual bar) } */
   function timeline(ctx, w, h, d) {
     const f = { w, h, pw: w - TL.ml - TL.mr }; f.X = fr => TL.ml + fr * f.pw;
     ctx.fillStyle = BG; ctx.fillRect(0, 0, w, h);

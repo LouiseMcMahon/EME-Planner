@@ -94,6 +94,7 @@ timeline('now on the last day', 900, tl({ nowFrac: 1.99 }));
 timeline('one day', 500, tl({ days: 1, selDay: 0, nowFrac: 0.1 }));
 timeline('cells exactly four pixels wide', 136, tl({ days: 2, cnt: 10, selDay: 0 }));
 timeline('DX minimum 10', 900, tl({ dxMinEl: 10, selDay: 0 }));
+timeline('mutual bar coloured by loss', 900, tl({ mutualCol: samples.map((s, i) => (s.mutual ? 'rgb(' + (i % 256) + ',0,0)' : null)) }));
 snap('timeline height and frame', [DD.timelineHeight(1), DD.timelineHeight(14), DD.TL, SD.MAXEL, g1.X(90), g1.Y(30), g1.Az(200), g1.El(100)]);
 
 if (fail) { console.log(fail + ' check(s) failed'); process.exit(1); }

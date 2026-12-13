@@ -4,7 +4,9 @@
   'use strict';
   const dep = (name, file) => root[name] || require(file);
   // Stryker disable next-line StringLiteral: the global name is only looked up in the browser; in Node the require path decides
-  const Link = dep('Link', './link.js'), M = dep('Model', './model.js'), PV = dep('PlanView', './planview.js'), A = dep('Astro', './astro.js');
+  const Link = dep('Link', './link.js'), M = dep('Model', './model.js'), PV = dep('PlanView', './planview.js'), A = dep('Astro', './astro.js'),
+    // Stryker disable next-line StringLiteral: as above
+    SL = dep('SkedLoss', './skedloss.js');
   const { COL, GRADE_TXT, fmtDur, fmtHz, azName, heatColor } = PV;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const chip = g => '<span class="chip g' + g + '">' + GRADE_TXT[g] + '</span>';
@@ -80,7 +82,7 @@
   const lg = (c, t, hatchy) => '<span><i style="background:' + (hatchy ? 'repeating-linear-gradient(135deg,#2a2220 0 3px,#5b4a45 3px 4px)' : c) + '"></i>' + t + '</span>';
   const legend = {
     timeline: hasDx => lg(COL.good, 'usable · good sky') + lg(COL.ok, 'usable · ok sky') + lg(COL.poor, 'usable · hot sky') + lg(null, 'Moon up but blocked by obstructions', true)
-      + lg('#1f6b3a', 'usable through foliage (loss shown)') + lg(COL.sunblk, 'Sun in beam') + (hasDx ? lg(COL.dx, 'DX can see Moon') + lg('#fff', 'mutual') : ''),
+      + lg('#1f6b3a', 'usable through foliage (loss shown)') + lg(COL.sunblk, 'Sun in beam') + (hasDx ? lg(COL.dx, 'DX can see Moon') + SL.legend() : ''),
     sky: () => '<span><i style="background:linear-gradient(90deg,' + heatColor(1) + ',' + heatColor(5) + ',' + heatColor(30) + ')"></i>'
       + 'sky noise vs cold sky (1× → 30×)</span><span><i style="background:#ff7ad9"></i>galactic plane</span><span><i style="background:' + COL.sun + '"></i>Sun</span>'
       + '<span><i style="background:#ff9a3c"></i>your obstructions (dark = solid, green = foliage)</span>' + lg(COL.good, 'Moon track'),
