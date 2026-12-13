@@ -99,3 +99,5 @@ tr.activesite td { background: #12263a; }
 .tbtn:hover span { border-color: #4a5a70; color: #e9edf2; }
 .tbtn input:checked + span { background: #1d4f8f; border-color: #3b82f6; color: #fff; }
 .tbtn input:focus-visible + span { outline: 2px solid #3b82f6; outline-offset: 2px; }
+canvas.clickable { cursor: crosshair; }
+.maprd { min-height: 2.6em; }

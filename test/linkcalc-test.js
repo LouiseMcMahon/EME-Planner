@@ -171,4 +171,10 @@ check('qso: both, one way each, or neither; exactly zero is enough', LC.qso(0, 0
   E_.spectrum = realSpec;
   check('the band table works out only your own echo (one spectrum, not two)', spectra === 1, spectra);
 }
+{
+  const rows = [{ id: 'a', u: 1, m: 5 }, { id: 'b', u: 3, m: 2 }, { id: 'c', u: 2, m: 9 }], stats = r => ({ usable: r.u, mutual: r.m });
+  check('rankSites: by usable hours without a DX station, statistics merged into the rows', LC.rankSites(rows.map(r => Object.assign({}, r)), stats, false).map(r => r.id).join('') === 'bca'
+    && LC.rankSites([Object.assign({}, rows[0])], stats, false)[0].usable === 1);
+  check('rankSites: by mutual hours with one', LC.rankSites(rows.map(r => Object.assign({}, r)), stats, true).map(r => r.id).join('') === 'cab');
+}
 process.exit(fails ? 1 : 0);

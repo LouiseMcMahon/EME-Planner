@@ -38,6 +38,27 @@
     lat, lon, horizon, margin: S.margin, minEl: S.minEl, maxLoss: S.maxLoss, beam: S.beam || 0, season: S.season, lossTable: S.lossTable, altKm: (S.altM || 0) / 1000,
   });
 
+  // What each settings field on the planner page shows: [element id, value]. Empty optional fields stay empty.
+  function fieldValues(S) {
+    const wx = S.wx || {};
+    return [['loc', M.latLonToLoc(S.lat, S.lon)], ['lat', +S.lat.toFixed(4)], ['lon', +S.lon.toFixed(4)], ['band', S.freq], ['minEl', S.minEl], ['margin', S.margin], ['sunKeep', S.sunKeep],
+      ['beam', S.beam || 0], ['altM', S.altM || ''], ['ground', S.ground || ''], ['roughM', S.roughM || ''], ['wxRain', wx.rain || ''], ['wxCloud', wx.cloud || ''], ['wxRainH', wx.rainH || ''],
+      ['maxLoss', S.maxLoss], ['season', S.season], ['days', S.days], ['tz', S.tz], ['dxMinEl', S.dxMinEl]];
+  }
+  // Switching band: that band's saved beamwidth, and the Sun keep-out goes back to its default for the band (keepOut = Link.sunKeepDefault).
+  function setBand(S, freq, keepOut) {
+    S.freq = freq; S.beam = (S.ants[freq] && S.ants[freq].beam) || 0; S.sunKeepUser = false; S.sunKeep = keepOut(freq, S.beam);
+  }
+
+  // This band's antenna settings (created empty the first time).
+  const antFor = S => { S.ants = S.ants || {}; return S.ants[S.freq] || (S.ants[S.freq] = {}); };
+  // A new beamwidth: stored for this band, and the Sun keep-out follows it unless you set the keep-out yourself.
+  function setBeam(S, beam, keepOut) { S.beam = beam; antFor(S).beam = beam; if (!S.sunKeepUser) S.sunKeep = keepOut(S.freq, beam); }
+  // A dish diameter D with the beamwidth and gain it implies (d = PageView.dishSettings).
+  function setDish(S, D, d) { const a = antFor(S); S.beam = d.beam; a.beam = d.beam; a.dish = D; a.gain = d.gain; }
+  // The Handbook's typical station for this band (b = PageView.baseStation): its antenna figures and beamwidth, and no dish size.
+  function setBase(S, b) { const a = antFor(S); Object.assign(a, b.ant); delete a.dish; S.beam = b.beam; }
+
   // Times shown in UTC or the browser's local time (tz = 'utc' | 'local').
   const time = {
     offset: tz => (tz === 'local' ? -new Date().getTimezoneOffset() * 60000 : 0),
@@ -56,13 +77,16 @@
       if (S.dxSel === i) S.dxSel = -1; else if (S.dxSel > i) S.dxSel--;
     },
     toggle(S, i) { S.dxSel = S.dxSel === i ? -1 : i; },
+    // A click in the list: on a delete button (del = its index), else on a row (row = its index). Returns whether anything changed.
+    click(S, del, row) {
+      if (typeof del === 'number') stations.remove(S, del); else if (typeof row === 'number') stations.toggle(S, row); else return false;
+      return true;
+    },
     add(S, name, p, src) { S.stations.push({ name: name.toUpperCase(), lat: p.lat, lon: p.lon, src }); S.dxSel = S.stations.length - 1; },
   };
 
   // Sites: save the working profile under a name, switch to one (or back to the working profile), delete one.
   const sites = {
-    // The site comparison's order: most mutual hours first when a DX station is chosen, else most usable hours.
-    rank: (out, hasDx) => out.sort((a, b) => b[hasDx ? 'mutual' : 'usable'] - a[hasDx ? 'mutual' : 'usable']),
     add(S, name, id) {
       S.sites.push({ id, name: name.slice(0, 60), lat: S.lat, lon: S.lon, horizon: M.cloneHorizon(S.horizon) });
       S.activeSite = id;
@@ -92,7 +116,7 @@
   // The text for why the ionosphere maps could not be loaded (r = the backend's answer).
   const ionMsg = r => 'Could not get ionosphere data' + (r.json && r.json.error ? ': ' + r.json.error : r.status === 401 ? ': sign in to the backend first' : '') + '.';
 
-  const api = { DAY, clamp, defaults, fromSaved, linkOf, modeOf, syncSite, meFor, time, stations, sites, clean, ionMsg };
+  const api = { DAY, clamp, defaults, fromSaved, linkOf, modeOf, syncSite, meFor, fieldValues, setBand, antFor, setBeam, setDish, setBase, time, stations, sites, clean, ionMsg };
   // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AppState = api;
 })(globalThis);   // globalThis is window in a browser

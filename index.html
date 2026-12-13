@@ -11,7 +11,8 @@
   <h1>EME Planner</h1>
   <span class="sub">Moon windows through your actual horizon, with Sun &amp; Milky Way noise</span>
   <span class="clock" id="clock"></span>
-  <a class="linkbtn" href="data.html" style="margin-left:auto">ℹ Data &amp; sources</a>
+  <a class="linkbtn" href="qsomap.html" style="margin-left:auto">🌍 QSO map</a>
+  <a class="linkbtn" href="data.html">ℹ Data &amp; sources</a>
   <button id="syncBtn" class="syncbtn" hidden></button>
 </header>
 
@@ -180,7 +181,7 @@
     <canvas id="timeline"></canvas>
   </section>
 
-  <section class="card">
+  <section class="card" id="passCard">
     <h2>My usable windows</h2>
     <div class="tablewrap"><table id="passTable"></table></div>
   </section>
@@ -239,7 +240,7 @@
 <script src="js/daydraw.js"></script>
 <script src="js/linkchips.js"></script>
 <script src="js/linkview.js"></script>
-<script src="js/pageview.js"></script>
+<script src="js/planpage.js"></script>
 <script src="js/appstate.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/backdrop.js"></script>

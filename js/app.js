@@ -19,9 +19,7 @@
   const idxAt = t => clamp(Math.round((t - run.startMs) / (STEP * 60000)), 0, run.samples.length - 1), sampleAt = t => run.samples[idxAt(t)];
   // How much loss each mutual moment has compared with the best one (SkedLoss), recomputed only when the samples or your antenna change.
   const skedCache = SL.cache(), sked = () => (dx() ? skedCache.get(run.samples, SL.options(S, (S.ants || {})[S.freq], dx())) : null);
-  const val = (id, v) => { $(id).value = v === undefined || v === null ? '' : v; };
-  const antFor = () => { S.ants = S.ants || {}; return S.ants[S.freq] || (S.ants[S.freq] = {}); };
-  const wire = list => list.forEach(([id, ev, fn]) => $(id).addEventListener(ev, fn));
+  const val = (id, v) => { $(id).value = v === undefined || v === null ? '' : v; }, wire = list => list.forEach(([id, ev, fn]) => $(id).addEventListener(ev, fn));
   const edit = fn => () => { fn(); save(); recompute(); };
 
   function recompute() {
@@ -97,18 +95,12 @@
       $('nowGrid').innerHTML = PG.nowGrid(s, d, S, A.dopplerHz(run.scrubT, S.lat, S.lon, S.freq), A.moonIllum(A.julian(run.scrubT)));
       v.className = 'verdict ' + nv.cls; v.textContent = nv.msg + (sked() ? SL.note(sked().excess[idxAt(run.scrubT)]) : '');
     },
-    fields() {
-      val('loc', M.latLonToLoc(S.lat, S.lon)); val('lat', +S.lat.toFixed(4)); val('lon', +S.lon.toFixed(4));
-      val('band', S.freq); val('minEl', S.minEl); val('margin', S.margin); val('sunKeep', S.sunKeep); val('beam', S.beam || 0);
-      val('altM', S.altM || ''); val('ground', S.ground || ''); val('roughM', S.roughM || '');
-      const wx = S.wx || {}; val('wxRain', wx.rain || ''); val('wxCloud', wx.cloud || ''); val('wxRainH', wx.rainH || '');
-      val('maxLoss', S.maxLoss); val('season', S.season); val('days', S.days); val('tz', S.tz); val('dxMinEl', S.dxMinEl);
-      $('beamHint').textContent = PG.beamHint(S); this.ant();
-    },
+    fields() { AS.fieldValues(S).forEach(([id, v]) => val(id, v)); $('beamHint').textContent = PG.beamHint(S); this.ant(); },
     lists() {
       $('siteSel').innerHTML = PG.siteOptions(S); $('siteSel').value = S.activeSite || '';
       $('dxList').innerHTML = PG.dxListHtml(S);
-      $('mutualCard').style.display = dx() ? '' : 'none'; $('mutualName').textContent = dx() ? dx().name : '—';
+      // with a sked partner picked, only the mutual windows are shown
+      $('mutualCard').style.display = dx() ? '' : 'none'; $('passCard').style.display = dx() ? 'none' : ''; $('mutualName').textContent = dx() ? dx().name : '—';
       $('tlLegend').innerHTML = PG.legend.timeline(!!dx()); $('skyLegend').innerHTML = PG.legend.sky();
       $('locHint').textContent = 'Maidenhead: ' + M.latLonToLoc(S.lat, S.lon);
     },
@@ -141,26 +133,19 @@
     num: (id, key, after) => () => { const v = AS.clean.num(parseFloat($(id).value)); if (v !== undefined) { S[key] = v; save(); (after || recompute)(); } },
     sunKeep() { S.sunKeepUser = true; recompute(); },
     beamSet() {
-      antFor().beam = S.beam;
-      if (!S.sunKeepUser) { S.sunKeep = Link.sunKeepDefault(S.freq, S.beam); $('sunKeep').value = S.sunKeep; }
-      save(); $('beamHint').textContent = PG.beamHint(S); chart.sky(); recompute();
+      AS.setBeam(S, S.beam, Link.sunKeepDefault); $('sunKeep').value = S.sunKeep; save(); $('beamHint').textContent = PG.beamHint(S); chart.sky(); recompute();
     },
     // dish diameter -> beamwidth and gain, about 70 x wavelength / diameter (a rule of thumb for a typical illuminated dish)
     dish() {
       const D = parseFloat($('dish').value); if (!(D > 0)) return;
-      const d = PG.dishSettings(D, S.freq), a = antFor();
-      S.beam = d.beam; $('beam').value = S.beam; a.beam = S.beam; a.dish = D; a.gain = d.gain;
-      save(); render.ant(); $('beamHint').textContent = PG.beamHint(S); chart.sky(); recompute();
+      AS.setDish(S, D, PG.dishSettings(D, S.freq)); $('beam').value = S.beam; save(); render.ant(); $('beamHint').textContent = PG.beamHint(S); chart.sky(); recompute();
     },
     pick(key, clean, after) { const v = clean(parseFloat($(key.id).value)); if (v !== undefined) { S[key.k] = v; save(); (after || recompute)(); } },
     loc() {
       const p = M.parseLocation($('loc').value), h = $('locHint');
       if (p) { S.lat = p.lat; S.lon = p.lon; save(); h.className = 'hint'; recompute(); } else { h.className = 'hint err'; h.textContent = 'Not a valid locator or "lat, lon"'; }
     },
-    band() {
-      S.freq = +$('band').value; S.beam = (S.ants[S.freq] && S.ants[S.freq].beam) || 0; S.sunKeepUser = false;
-      S.sunKeep = Link.sunKeepDefault(S.freq, S.beam); save(); $('beamHint').textContent = PG.beamHint(S); recompute();
-    },
+    band() { AS.setBand(S, +$('band').value, Link.sunKeepDefault); save(); $('beamHint').textContent = PG.beamHint(S); recompute(); },
     text: (id, key) => edit(() => { S[key] = $(id).value; }),
     count: (id, key) => edit(() => { S[key] = +$(id).value; }),
     bind() {
@@ -173,12 +158,9 @@
 
   // Antenna fields, weather, ground and the link-budget controls
   const linkInputs = {
-    ant: (id, key) => () => { const v = AS.clean.field(parseFloat($(id).value)), a = antFor(); if (v === undefined) delete a[key]; else a[key] = v; save(); render.fast(); },
+    ant: (id, key) => () => { const v = AS.clean.field(parseFloat($(id).value)), a = AS.antFor(S); if (v === undefined) delete a[key]; else a[key] = v; save(); render.fast(); },
     wx: (id, key) => () => { const v = AS.clean.field(parseFloat($(id).value), true); S.wx = S.wx || {}; if (v === undefined) delete S.wx[key]; else S.wx[key] = v; save(); render.link(); },
-    base() {
-      const b = PG.baseStation(S.freq), a = antFor();
-      Object.assign(a, b.ant); delete a.dish; S.beam = b.beam; save(); render.fields(); recompute();
-    },
+    base() { AS.setBase(S, PG.baseStation(S.freq)); save(); render.fields(); recompute(); },
     lk() { S.link = AS.linkOf(S); return S.link; },
     pick: (id, key) => () => { const v = parseFloat($(id).value); if (!isNaN(v)) { linkInputs.lk()[key] = v; save(); render.link(); } },
     chosen: id => () => { linkInputs.lk()[id === 'lkMode' ? 'mode' : 'partner'] = $(id).value; if (id === 'lkMode') linkInputs.lk().chosen = true; save(); render.link(); },
@@ -189,7 +171,7 @@
       for (const [id, key] of [['lkPGain', 'pGain'], ['lkPPw', 'pPw'], ['lkBw', 'bw'], ['lkSnr', 'snr']]) $(id).addEventListener('change', linkInputs.pick(id, key));
       $('lkMode').innerHTML = Link.MODES.map(m => '<option value="' + m.id + '">' + m.name + '</option>').join('');
       // station height changes refraction, so the Moon track is recomputed; ground type and roughness only change the link budget
-      wire([['antPol', 'change', () => { antFor().pol = $('antPol').value; save(); render.fast(); }], ['antBase', 'click', linkInputs.base],
+      wire([['antPol', 'change', () => { AS.antFor(S).pol = $('antPol').value; save(); render.fast(); }], ['antBase', 'click', linkInputs.base],
         ['altM', 'change', edit(() => { S.altM = AS.clean.altitude(parseFloat($('altM').value)); })], ['ground', 'change', () => { S.ground = $('ground').value; save(); render.link(); }],
         ['roughM', 'change', () => { S.roughM = AS.clean.roughness(parseFloat($('roughM').value)); save(); render.link(); }],
         ['lkMode', 'change', linkInputs.chosen('lkMode')], ['lkPartner', 'change', linkInputs.chosen('lkPartner')]]);
@@ -225,8 +207,7 @@
     },
     click(e) {
       const del = e.target.closest('[data-del]'), li = e.target.closest('li[data-i]');
-      if (del) AS.stations.remove(S, +del.dataset.del); else if (li) AS.stations.toggle(S, +li.dataset.i); else return;
-      save(); recompute();
+      if (AS.stations.click(S, del && +del.dataset.del, li && +li.dataset.i)) { save(); recompute(); }
     },
     bind() { wire([['dxLoc', 'input', () => { qrz.auto = false; }], ['dxName', 'change', () => { qrz.busy = qrz.fill(); }], ['dxAdd', 'click', () => qrz.add()],
     ['dxLoc', 'keydown', e => { if (e.key === 'Enter') $('dxAdd').click(); }], ['dxList', 'click', e => qrz.click(e)],
@@ -250,7 +231,7 @@
     clock: () => { $('clock').textContent = new Date().toISOString().slice(0, 19).replace('T', ' ') + ' UTC'; },
     bind() {
       wire([['scrub', 'input', timeInputs.scrub], ['timeline', 'click', timeInputs.timeline], ['passTable', 'click', timeInputs.row], ['mutualTable', 'click', timeInputs.row], ['sky', 'pointermove', timeInputs.pointer]]);
-      let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => chart.all(), 100); });
+      let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { chart.all(); }, 100); });
       setInterval(timeInputs.clock, 1000); timeInputs.clock();
     },
   };
@@ -268,7 +249,7 @@
       if (!list.length) { tbl.innerHTML = PG.compare.empty(); hint.textContent = ''; return; }
       hint.textContent = 'Computing…';
       setTimeout(() => {
-        const out = AS.sites.rank(list.map(r => Object.assign(r, LC.siteStats(S, (la, lo, hz) => AS.meFor(S, la, lo, hz), r.site, days, d, run.startMs))), !!d);
+        const out = LC.rankSites(list, r => LC.siteStats(S, (la, lo, hz) => AS.meFor(S, la, lo, hz), r.site, days, d, run.startMs), !!d);
         hint.textContent = PG.compare.hint(out.length, d, days); tbl.innerHTML = PG.compare.table(out, d, S.activeSite);
       }, 30);
     },
@@ -288,6 +269,7 @@
       $(id).addEventListener('change', () => { localStorage.setItem(key, $(id).checked ? '1' : '0'); chart.sky(); });
     }
     recompute();
+    if (location.hash === '#mutualCard' && dx()) $('mutualCard').scrollIntoView();   // arriving from a click on the QSO map
     if (window.Sync) { window.Sync.mountButton($('syncBtn')); window.Sync.start().then(r => { if (r && r.changed) location.reload(); else { chart.photo.id = null; chart.sky(); } }); }
     // keep the day rollover honest if the page is left open
     setInterval(() => { if (T.dayStart(Date.now(), S.tz) !== run.startMs) recompute(); }, 60000);

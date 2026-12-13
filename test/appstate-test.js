@@ -63,11 +63,6 @@ check('selection out of range is no station', (() => { const S = AS.defaults(); 
 
 // ---- sites ----
 const S5 = AS.defaults(); S5.lat = 53; S5.lon = -2; S5.horizon.el[0] = 9;
-check('sites.rank: most mutual hours first with a DX station, most usable without', (() => {
-  const rows = () => [{ n: 'a', usable: 1, mutual: 3 }, { n: 'b', usable: 5, mutual: 2 }, { n: 'c', usable: 3, mutual: 4 }], key = l => l.map(r => r.n).join('');
-  const list = rows(), out = AS.sites.rank(list, true);
-  return key(out) === 'cab' && out === list && key(AS.sites.rank(rows(), false)) === 'bca';
-})());
 AS.sites.add(S5, 'x'.repeat(80), 'id1');
 check('add stores a copy under a name cut to 60 characters and makes it active', S5.sites.length === 1 && S5.sites[0].name.length === 60 && S5.activeSite === 'id1' && S5.sites[0].lat === 53 && S5.sites[0].horizon.el[0] === 9 && S5.sites[0].horizon !== S5.horizon);
 S5.lat = 10; S5.horizon.el[0] = 0;
@@ -86,6 +81,41 @@ check('roughness: empty or negative is 0', c.roughness(NaN) === 0 && c.roughness
 check('latitude and longitude limits', c.latitude(90) === 90 && c.latitude(-90.1) === undefined && c.latitude(NaN) === undefined && c.longitude(180) === 180 && c.longitude(181) === undefined && c.longitude(NaN) === undefined);
 check('field: empty clears; negatives only when allowed', c.field(NaN) === undefined && c.field(-3) === -3 && c.field(-3, true) === undefined && c.field(0, true) === 0 && c.field(4, true) === 4);
 check('ionosphere message: error text, sign-in, or plain', AS.ionMsg({ json: { error: 'busy' } }) === 'Could not get ionosphere data: busy.' && AS.ionMsg({ status: 401 }) === 'Could not get ionosphere data: sign in to the backend first.' && AS.ionMsg({ status: 500, json: {} }) === 'Could not get ionosphere data.');
+
+// ---- settings fields, band, beam, dish and Handbook station (moved out of app.js) ----
+{
+  const S = AS.defaults(); S.lat = 51.523456; S.lon = -0.123456; S.wx = { rain: 5, cloud: 0, rainH: 3.5 }; S.altM = 120; S.ground = 'wet'; S.roughM = 0.2; S.beam = 12;
+  const f = Object.fromEntries(AS.fieldValues(S));
+  check('fieldValues: every planner field and its value', JSON.stringify(AS.fieldValues(S).map(x => x[0])) === JSON.stringify(['loc', 'lat', 'lon', 'band', 'minEl', 'margin', 'sunKeep', 'beam', 'altM', 'ground', 'roughM', 'wxRain', 'wxCloud', 'wxRainH', 'maxLoss', 'season', 'days', 'tz', 'dxMinEl']));
+  check('fieldValues: locator, lat/lon to 4 places, settings as stored', f.loc === M.latLonToLoc(S.lat, S.lon) && f.lat === 51.5235 && f.lon === -0.1235 && f.band === 144 && f.minEl === 0 && f.margin === 1 && f.sunKeep === 15
+    && f.beam === 12 && f.altM === 120 && f.ground === 'wet' && f.roughM === 0.2 && f.wxRain === 5 && f.wxCloud === '' && f.wxRainH === 3.5 && f.maxLoss === 3 && f.season === 'auto' && f.days === 14 && f.tz === 'utc' && f.dxMinEl === 0);
+  const e = Object.fromEntries(AS.fieldValues(AS.defaults()));
+  check('fieldValues: empty optional fields are empty, no beam is 0', e.beam === 0 && e.altM === '' && e.ground === '' && e.roughM === '' && e.wxRain === '' && e.wxCloud === '' && e.wxRainH === '');
+}
+{
+  const S = AS.defaults(), keep = (f, b) => f + b / 10; S.ants = { 432: { beam: 20 } }; S.sunKeepUser = true;
+  AS.setBand(S, 432, keep);
+  check('setBand: the band, its saved beamwidth, keep-out back to its default', S.freq === 432 && S.beam === 20 && S.sunKeepUser === false && S.sunKeep === 434);
+  AS.setBand(S, 1296, keep); check('setBand: a band with no antenna saved has no beamwidth', S.beam === 0 && S.sunKeep === 1296);
+}
+{
+  const S = { freq: 432 }; const a = AS.antFor(S);
+  check('antFor: creates this band\'s settings once and returns the same object', S.ants[432] === a && AS.antFor(S) === a && Object.keys(a).length === 0);
+  const S2 = { freq: 50, ants: { 50: { gain: 9 } } }; check('antFor: returns saved settings', AS.antFor(S2).gain === 9);
+  const keep = (f, b) => f + b; const B = { freq: 144, ants: {}, sunKeep: 3, sunKeepUser: false };
+  AS.setBeam(B, 7, keep); check('setBeam: stored for the band, keep-out follows', B.beam === 7 && B.ants[144].beam === 7 && B.sunKeep === 151);
+  B.sunKeepUser = true; AS.setBeam(B, 9, keep); check('setBeam: your own keep-out is kept', B.beam === 9 && B.ants[144].beam === 9 && B.sunKeep === 151);
+  const D = { freq: 1296, ants: {} }; AS.setDish(D, 3, { beam: 5.4, gain: 30 });
+  check('setDish: beamwidth, dish size and gain', D.beam === 5.4 && JSON.stringify(D.ants[1296]) === '{"beam":5.4,"dish":3,"gain":30}');
+  AS.setBase(D, { ant: { gain: 25, pw: 500 }, beam: 8 });
+  check('setBase: Handbook figures replace the dish', D.beam === 8 && JSON.stringify(D.ants[1296]) === '{"beam":5.4,"gain":25,"pw":500}');
+}
+{
+  const S = AS.defaults(); AS.stations.add(S, 'a', { lat: 1, lon: 1 }, 'manual'); AS.stations.add(S, 'b', { lat: 2, lon: 2 }, 'manual');
+  check('stations.click: nothing hit changes nothing', AS.stations.click(S, null, null) === false && S.stations.length === 2 && S.dxSel === 1);
+  check('stations.click: a row toggles it (index 0 counts)', AS.stations.click(S, null, 0) === true && S.dxSel === 0);
+  check('stations.click: the delete button wins over its row', AS.stations.click(S, 0, 0) === true && S.stations.length === 1 && S.stations[0].name === 'B' && S.dxSel === -1);
+}
 
 if (fail) { console.log(fail + ' check(s) failed'); process.exit(1); }
 console.log('All appstate tests passed');

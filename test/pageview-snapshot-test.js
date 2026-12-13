@@ -1,6 +1,6 @@
-// Exact wording of the planner page's tables, hints, legends and lists (js/pageview.js), compared with stored snapshots (see test/snap.js).
+// Exact wording of the planner page's tables, hints, legends and lists (js/planpage.js), compared with stored snapshots (see test/snap.js).
 // Run: node test/pageview-snapshot-test.js
-const PG = require('../js/pageview.js'), Link = require('../js/link.js'), M = require('../js/model.js'), AS = require('../js/appstate.js');
+const PG = require('../js/planpage.js'), Link = require('../js/link.js'), M = require('../js/model.js'), AS = require('../js/appstate.js');
 let fail = 0;
 const check = (name, ok, extra) => { if (!ok) fail++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? ': ' + extra : '')); };
 const snap = require('./snap.js')(check);

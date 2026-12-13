@@ -1,6 +1,6 @@
 // Exact wording of the link-budget chips and card (js/linkchips.js, js/linkview.js), compared with stored snapshots (see test/snap.js).
 // Inputs sit on both sides of every threshold, and exactly on it. Run: node test/chips-snapshot-test.js
-const LCH = require('../js/linkchips.js'), LV = require('../js/linkview.js'), LC = require('../js/linkcalc.js'), Link = require('../js/link.js'), M = require('../js/model.js'), AS = require('../js/appstate.js'), PG = require('../js/pageview.js');
+const LCH = require('../js/linkchips.js'), LV = require('../js/linkview.js'), LC = require('../js/linkcalc.js'), Link = require('../js/link.js'), M = require('../js/model.js'), AS = require('../js/appstate.js'), PG = require('../js/planpage.js');
 let fail = 0;
 const check = (name, ok, extra) => { if (!ok) fail++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? ': ' + extra : '')); };
 const snap = require('./snap.js')(check);

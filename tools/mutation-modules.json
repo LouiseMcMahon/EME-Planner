@@ -32,7 +32,7 @@
    "test/pageview-test.js",
    "test/chips-snapshot-test.js"
   ],
-  "js/pageview.js": [
+  "js/planpage.js": [
    "test/pageview-test.js",
    "test/pageview-snapshot-test.js"
   ],
@@ -128,12 +128,16 @@
   "js/skymap.js": [
    "test/skymap-snapshot-test.js"
   ],
+  "js/qsomap.js": [
+   "test/qsomap-test.js"
+  ],
   "js/skedloss.js": [
    "test/skedloss-test.js"
   ]
  },
  "pending": [],
  "notExecutable": [
-  "js/skymap-data.js"
+  "js/skymap-data.js",
+  "js/worldmap-data.js"
  ]
 }

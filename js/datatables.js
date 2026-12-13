@@ -1,5 +1,5 @@
 /* The numbers and tables on data.html, built from the model so the page cannot disagree with what the planner uses.
- * build(w) takes the loaded models ({ Model, Tagger, Link, SkyFeatures, Astro, Atmos, Echo, SkedLoss }) and returns { text: { id: string }, html: { id: html } },
+ * build(w) takes the loaded models ({ Model, Tagger, Link, SkyFeatures, Astro, Atmos, Echo, QsoMap, SkedLoss }) and returns { text: { id: string }, html: { id: html } },
  * keyed by the id of the element each result belongs in. The page script (js/data.js) only writes them into the page. */
 (function (root) {
   'use strict';
@@ -14,6 +14,7 @@
     out.text.vTmoon = Lk.T_MOON; out.text.vTmoon2 = Lk.T_MOON; out.text.vMoonA = F.a; out.text.vMoonB = String(F.b).replace('-', '\u2212');
     out.text.vG0 = M.GRADE[0];
     out.text.vG1 = M.GRADE[1];
+    out.text.vMapCell = w.QsoMap.CELL; out.text.vMapEvery = w.QsoMap.EVERY;
     out.text.mBare = M.DEF_LOSS.decid_bare;
     out.text.mLeaf = M.DEF_LOSS.decid_leaf;
     out.text.mEver = M.DEF_LOSS.evergreen;

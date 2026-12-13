@@ -275,12 +275,27 @@
     <li><b>Camera frames</b> are analysed on the phone. Only the small stitched panorama is uploaded, and only to your own backend, only if the box is ticked when you press Save.</li>
     <li><b>Ionosphere maps</b> (only if you ask for the Faraday prototype): your backend downloads NOAA's public global maps and keeps a compact copy; the request contains nothing about you. See section 5.</li>
     <li><b>Callsign lookups (QRZ):</b> if you configure it, your backend logs in to QRZ with your account and sends <b>only the callsign</b> you typed. Your QRZ password stays on your computer and is never sent to the browser. The result is cached for 24 hours. QRZ only returns a grid or coordinates to accounts that include them.</li>
-    <li><b>Sky map and ITU table</b> ship with the page; nothing is fetched at run time.</li>
+    <li><b>Sky map, ITU table and coastlines</b> ship with the page; nothing is fetched at run time.</li>
+    <li><b>QSO map</b> is worked out in your browser from your own settings; nothing is sent anywhere. A spot you click becomes a DX station stored with your other settings.</li>
+  </ul>
+</section>
+
+<section class="card" id="qsomap">
+  <h2>10. QSO map: where a station shares the Moon with you</h2>
+  <p>The map, on its own page (<a href="qsomap.html">qsomap.html</a>, linked from the planner's header), shades the world by how long a station there could see the Moon at the same time as you can use it, over the planner's period (Days ahead). Clicking a spot makes it the DX station of the sked planner, which then lists the exact mutual windows. A colour key under the map shows the shades: they are the share of your own usable Moon time (10, 25, 50, 75, 100%) that a station in that square would also have the Moon up, as in the formula below.</p>
+  <ul>
+    <li><span class="tag t-method">Published method</span> <b>Moon position from each spot:</b> the same ephemeris, topocentric parallax and radio refraction as section 1 (<a href="https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.834-9-201712-I!!PDF-E.pdf">ITU-R P.834-9</a>, DX station at sea level). <code>test/qsomap-test.js</code> checks every cell against that calculation done separately.</li>
+    <li><span class="tag t-assume">Our assumption</span> <b>Your end</b> counts only the moments your own planner says are usable: Moon above your obstruction profile plus margin and minimum elevation, and outside the Sun keep-out. Foliage you allow through counts as usable, as in the planner.</li>
+    <li><span class="tag t-assume">Our assumption</span> <b>The other end</b> has a flat horizon at the "DX min elevation" setting, no obstructions, no Sun keep-out and no sky-noise limit. A real station there will have less time than the map shows.</li>
+    <li><span class="tag t-assume">Our assumption</span> <b>Resolution:</b> the world is split into cells of <span id="vMapCell"></span>° of latitude and longitude, judged at each cell's centre, and only every <span id="vMapEvery"></span>th planner sample (every 10 minutes with the planner's 2-minute step) is used, each counted for its full spacing. So map hours are approximate, by up to about the sample spacing at each window's ends; the sked planner's own table, worked out every 2 minutes for the exact spot, is the one to use. At your own location the map shows all of your usable time as mutual (tested).</li>
+    <li><span class="tag t-assume">Our assumption</span> <b>Whether a QSO is possible at all</b> is not on the map: it shows geometry only. The link budget (section 4) depends on both stations' equipment, which the map does not know. The grid lines are Maidenhead fields (20° by 10°).</li>
+    <li><span class="tag t-data">Published data</span> <b>Coastlines:</b> <a href="https://www.naturalearthdata.com/downloads/110m-physical-vectors/">Natural Earth</a> 1:110 million land polygons (<code>ne_110m_land</code>, <a href="https://www.naturalearthdata.com/about/terms-of-use/">public domain</a>), taken from the project's <a href="https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson">GitHub repository</a> on 2026-12-13 and rounded to 0.1° by <code>tools/build-worldmap.js</code> into <code>js/worldmap-data.js</code>. Outer outlines only: the one hole in the data at this scale is not drawn, and lakes are not shown. The map is for finding your way; at this scale coastlines can be tens of kilometres off, far less than a 5° cell. <code>test/qsomap-test.js</code> checks that seven cities fall on land and five mid-ocean points do not.</li>
+    <li><span class="tag t-unver">Not verified</span> Not compared with another EME planning tool's mutual-window map, or with real contacts.</li>
   </ul>
 </section>
 
 <section class="card" id="status">
-  <h2>10. Verification status at a glance</h2>
+  <h2>11. Verification status at a glance</h2>
   <table>
     <tr><th>Item</th><th>Checked against</th><th>Not checked against</th></tr>
     <tr><td>Sun position</td><td>Meeus example 25.a</td><td>A modern ephemeris</td></tr>
@@ -298,6 +313,7 @@
     <tr><td>ITU foliage table</td><td>All ten values checked against the P.833-10 PDF itself; formula reproduces them; short-path result agrees with the straight-line rule</td><td>Any measurement of a garden obstruction or of the Moon's path; our losses are several times below two other published models; elevation, polarisation and the Recommendation's single-obstruction methods above 1 GHz are not modelled</td></tr>
     <tr><td>Foliage depth and multipliers</td><td>Nothing</td><td>Everything: these are our assumptions</td></tr>
     <tr><td>Obstruction type suggester</td><td>Synthetic images only</td><td>Real photographs</td></tr>
+    <tr><td>QSO map (added 2026-12-13)</td><td>Every cell against the planner's own Moon calculation; your own spot shares all your usable time</td><td>Another planning tool; real contacts; obstructions at the other end (assumed none). Coastlines: placement checked at 12 known points only</td></tr>
     <tr><td>Whole planner</td><td>Automated tests</td><td>Real EME contacts</td></tr>
   </table>
 </section>
@@ -309,6 +325,7 @@
     <li>ITU-R Recommendation P.833, <i>Attenuation in vegetation</i> (revision 10, 2021). <a href="https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.833-10-202109-I!!PDF-E.pdf">PDF</a>.</li>
     <li>J. Meeus, <i>Astronomical Algorithms</i> (Sun, chapter 25; Moon, example 47.a; chapter 14, parallactic angle; chapter 21, precession): a printed book with no free online copy, so there is no link; our checks use its worked examples. <i>The Astronomical Almanac</i> (low-precision lunar series): also print.</li>
     <li>W3C, <i>DeviceOrientation Event Specification</i> (sensor frame convention).</li>
+    <li>Natural Earth, <i>1:110m Physical Vectors: Land</i> (public domain). <a href="https://www.naturalearthdata.com/downloads/110m-physical-vectors/">naturalearthdata.com</a>; file <a href="https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson">ne_110m_land.geojson</a>. Used for the QSO map's coastlines.</li>
     <li>J. H. Taylor (K1JT), <i>Frequency-Dependent Characteristics of the EME Path</i> (2010). <a href="https://wsjt.sourceforge.io/EME2010_K1JT.pdf">PDF</a> (echo brightness across the disk, libration spread, measured spectral widths).</li>
     <li>J. L. Linsky, <i>A recalibration of the quiet Sun millimeter spectrum based on the Moon as an absolute radiometric standard</i>, Solar Physics 28, 409 (1973). <a href="https://articles.adsabs.harvard.edu/pdf/1973SoPh...28..409L">ADS scan</a>.</li>
     <li>J. Köppen (DF3GJ), <a href="https://portia.astrophysik.uni-kiel.de/~koeppen/JS/LunarTemps.html">Lunar Radio Temperatures</a> (Kiel, 2020): compilation of measured lunar temperatures against phase, with references.</li>
@@ -339,6 +356,9 @@
 <script src="js/planview.js"></script>
 <script src="js/skedloss.js"></script>
 <script src="js/tagger.js"></script>
+<script src="js/appstate.js"></script>
+<script src="js/planview.js"></script>
+<script src="js/qsomap.js"></script>
 <script src="js/datatables.js"></script>
 <script src="js/data.js"></script>
 </body>

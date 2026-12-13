@@ -1,5 +1,5 @@
-// The planner page's wording and tables, and the link-budget card: js/pageview.js, js/linkchips.js, js/linkview.js. Run: node test/pageview-test.js
-const PG = require('../js/pageview.js'), LV = require('../js/linkview.js'), LCH = require('../js/linkchips.js'), M = require('../js/model.js'), Link = require('../js/link.js'), AS = require('../js/appstate.js');
+// The planner page's wording and tables, and the link-budget card: js/planpage.js, js/linkchips.js, js/linkview.js. Run: node test/pageview-test.js
+const PG = require('../js/planpage.js'), LV = require('../js/linkview.js'), LCH = require('../js/linkchips.js'), M = require('../js/model.js'), Link = require('../js/link.js'), AS = require('../js/appstate.js');
 let fail = 0;
 const check = (name, ok, extra) => { if (!ok) fail++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? ': ' + extra : '')); };
 const has = (s, ...parts) => parts.every(p => s.includes(p));

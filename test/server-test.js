@@ -99,7 +99,7 @@ async function part3() {
   check('scan gone', r.json.length === 0);
   const big = await fetch(BASE + '/api/state', { method: 'PUT', headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ ifRev: 2, data: { pad: 'x'.repeat(1.2 * 1024 * 1024) } }) }).then(x => x.status, () => 'reset');
   check('oversize body refused', big === 413 || big === 'reset', String(big));
-  for (const [p, want] of [['/', 200], ['/index.html', 200], ['/scan.html', 200], ['/sites.html', 200], ['/obstructions.html', 200], ['/js/astro.js', 200], ['/style.css', 200]]) {
+  for (const [p, want] of [['/', 200], ['/index.html', 200], ['/scan.html', 200], ['/sites.html', 200], ['/qsomap.html', 200], ['/obstructions.html', 200], ['/js/astro.js', 200], ['/style.css', 200]]) {
     const s = await fetch(BASE + p).then(x => x.status); check('static ' + p, s === want, String(s));
   }
   for (const p of ['/server/server.js', '/data/state.json', '/data/token.txt', '/test/test.js', '/README.md', '/js/../server/server.js', '/%2e%2e/server/server.js', '/js/%2e%2e/%2e%2e/server/server.js', '/.claude/launch.json']) {
@@ -145,6 +145,7 @@ async function part5() {
   await bad('antenna with negative power rejected', { ants: { 432: { gain: 20, pw: -5 } } });
   await bad('antenna keyed by a non-numeric band rejected', { ants: { abc: { gain: 20, pw: 5 } } });
   await bad('link with unknown mode rejected', { link: { mode: 'x', partner: 'base' } });
+  { const x = await sb('PUT', '/api/state', { ifRev: 1, data: { lat: 1, lon: 1, link: { mode: 'q65-60b', partner: 'base' } } }); check('link with a Q65 mode accepted', x.status !== 400, String(x.status)); }
   await bad('unknown season rejected', { season: 'monsoon' });
   await bad('negative loss table value rejected', { lossTable: { evergreen: -4 } });
   await bad('tag model with wrong shape rejected', { tagModel: { w: [[1, 2]], n: 1 } });
