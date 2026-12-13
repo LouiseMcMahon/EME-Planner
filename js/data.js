@@ -1,7 +1,8 @@
 /* Fills the numbers on data.html straight from the model (js/datatables.js builds them), so the page cannot disagree with what the planner uses. */
 (function () {
   'use strict';
-  const w = window, built = w.DataTables.build({ Model: w.Model, Tagger: w.Tagger, Link: w.Link, SkyFeatures: w.SkyFeatures, Astro: w.Astro, Atmos: w.Atmos, Echo: w.Echo, QsoMap: w.QsoMap });
+  const w = window, built = w.DataTables.build({ Model: w.Model, Tagger: w.Tagger, Link: w.Link, SkyFeatures: w.SkyFeatures, Astro: w.Astro, Atmos: w.Atmos, Echo: w.Echo,
+    QsoMap: w.QsoMap, RainProp: w.RainProp });
   const put = (values, prop) => { for (const [id, v] of Object.entries(values)) { const el = document.getElementById(id); if (el) el[prop] = v; } };
   put(built.text, 'textContent'); put(built.html, 'innerHTML');
 })();

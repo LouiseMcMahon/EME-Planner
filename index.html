@@ -66,8 +66,8 @@
     <div class="hint" id="beamHint"></div>
     <div class="row3">
       <label>Height above sea (m)<input id="altM" type="number" step="1" min="-400" max="6000" placeholder="0"></label>
-      <label>Ground in front<select id="ground"><option value="">Not modelled</option><option value="wet">Wet ground</option><option value="medium">Medium dry ground</option><option value="dry">Very dry ground</option><option value="sea">Sea water</option></select></label>
-      <label>Ground roughness (m rms)<input id="roughM" type="number" step="0.01" min="0" max="5" placeholder="0"></label>
+      <label id="groundLbl">Ground in front<select id="ground"><option value="">Not modelled</option><option value="wet">Wet ground</option><option value="medium">Medium dry ground</option><option value="dry">Very dry ground</option><option value="sea">Sea water</option></select></label>
+      <label id="roughLbl">Ground roughness (m rms)<input id="roughM" type="number" step="0.01" min="0" max="5" placeholder="0"></label>
     </div>
     <div class="hint">Height above sea sets the radio refraction. Ground in front adds ground reflection (&ldquo;ground gain&rdquo;) for a low Moon where your obstruction profile is open; set your antenna&rsquo;s height in My antenna below.</div>
   </section>
@@ -85,9 +85,9 @@
       <label>Rx noise figure (dB)<input id="antNf" type="number" step="0.05" min="0" placeholder="0.5"></label>
     </div>
     <div class="row3">
-      <label>Height above ground (m)<input id="antH" type="number" step="0.1" min="0" placeholder="e.g. 6"></label>
+      <label id="antHLbl">Height above ground (m)<input id="antH" type="number" step="0.1" min="0" placeholder="e.g. 6"></label>
       <label>Polarisation<select id="antPol"><option value="h">Linear, fixed horizontal</option><option value="v">Linear, fixed vertical</option><option value="adj">Linear, rotatable or dual (adaptive)</option><option value="c">Circular</option></select></label>
-      <label>Pointing error (°)<input id="antPe" type="number" step="0.1" min="0" placeholder="0"></label>
+      <label id="antPeLbl">Pointing error (°)<input id="antPe" type="number" step="0.1" min="0" placeholder="0"></label>
     </div>
     <button id="antBase" type="button">Fill with the Handbook&rsquo;s typical station</button>
     <div class="hint" id="antHint"></div>
@@ -145,7 +145,7 @@
       <label id="lkCustomRow" style="display:none">Partner gain dBi / power W<span style="display:flex;gap:6px"><input id="lkPGain" type="number" step="0.1" placeholder="dBi"><input id="lkPPw" type="number" step="1" min="0" placeholder="W"></span></label>
     </div>
     <div class="row2" id="lkCustomMode" style="display:none"><label>Bandwidth (Hz)<input id="lkBw" type="number" step="0.1" min="0.1"></label><label>Needed SNR in that bandwidth (dB)<input id="lkSnr" type="number" step="0.1"></label></div>
-    <div class="row3">
+    <div class="row3" id="wxRow">
       <label>Rain at your end (mm/h)<input id="wxRain" type="number" step="0.5" min="0" max="200" placeholder="0"></label>
       <label>Cloud liquid water (mm)<input id="wxCloud" type="number" step="0.1" min="0" max="10" placeholder="0"></label>
       <label>Rain height (km)<input id="wxRainH" type="number" step="0.1" min="0.5" max="7" placeholder="3"></label>
@@ -240,6 +240,7 @@
 <script src="js/wmm.js"></script>
 <script src="js/faraday.js"></script>
 <script src="js/linkcalc.js"></script>
+<script src="js/showrules.js"></script>
 <script src="js/planview.js"></script>
 <script src="js/skydraw.js"></script>
 <script src="js/daydraw.js"></script>

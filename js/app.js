@@ -1,7 +1,7 @@
 /* EME Planner page script: reads the inputs, calls the logic modules (AppState, PageView, LinkView, SkyDraw, DayDraw, ...) and draws or stores what they return. */
 (function () {
   'use strict';
-  const A = window.Astro, M = window.Model, Link = window.Link, PV = window.PlanView, PG = window.PageView, LV = window.LinkView, LC = window.LinkCalc;
+  const A = window.Astro, M = window.Model, Link = window.Link, PV = window.PlanView, PG = window.PageView, LV = window.LinkView, LC = window.LinkCalc, SR = window.ShowRules;
   const AS = window.AppState, QM = window.QsoMap, SD = window.SkyDraw, DD = window.DayDraw, T = AS.time, clamp = AS.clamp, DAY = AS.DAY;
   const $ = id => document.getElementById(id), ENV = window.EME_ENV || { key: k => k };
   const STORE_KEY = ENV.key('eme-planner-v1'), SKYPH_KEY = ENV.key('eme-skyphoto'), SKYLAB_KEY = ENV.key('eme-skylabels'), STEP = 2, perDay = () => 1440 / STEP;
@@ -78,11 +78,16 @@
       for (const [id, key] of [['antGain', 'gain'], ['antPw', 'pw'], ['antTx', 'txLoss'], ['antRx', 'rxLoss'], ['antNf', 'nf'], ['antH', 'hM'], ['antPe', 'pointErr']]) val(id, a[key]);
       $('dish').value = a.dish || ''; $('antPol').value = LC.polOf(a, S.freq); $('antHint').textContent = PG.antHint(S, a);
     },
+    shown() {
+      const a = (S.ants || {})[S.freq], vis = (id, on) => { $(id).style.display = on ? '' : 'none'; }, ground = SR.groundShown(S, a);
+      vis('wxRow', SR.weatherShown(S)); vis('groundLbl', ground); vis('roughLbl', ground); vis('antHLbl', ground); vis('antPeLbl', SR.pointingShown(S, a));
+    },
     link() {
       if (!run.samples.length) return;
       const lk = AS.linkOf(S);
       $('lkMode').value = lk.mode; $('lkPartner').value = lk.partner; $('lkPGain').value = lk.pGain; $('lkPPw').value = lk.pPw; $('lkBw').value = lk.bw; $('lkSnr').value = lk.snr;
       $('lkCustomRow').style.display = lk.partner === 'custom' ? '' : 'none'; $('lkCustomMode').style.display = lk.mode === 'custom' ? '' : 'none';
+      this.shown();
       const mode = lk.mode === 'custom' ? { name: 'Custom', bw: lk.bw, snr: lk.snr } : Link.MODES.find(m => m.id === lk.mode);
       const r = LV.card(linkCtx(), sampleAt(run.scrubT), (S.ants || {})[S.freq], lk, mode, ion.msg);
       $('linkOut').innerHTML = r.html;
