@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EME Planner · QSO map</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { padding: 14px; max-width: 1200px; margin: 0 auto; display: block; }
+  .bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .bar h1 { font-size: 20px; margin: 0; } .bar a.back { margin-left: auto; color: var(--accent); }
+  #qsomap { width: 100%; display: block; }
+</style>
+</head>
+<body>
+<div class="bar"><h1>🌍 QSO map</h1><span class="hint" style="margin:0">where a station shares the Moon with you</span><button id="syncBtn" class="syncbtn" hidden></button><a class="back" href="index.html">← Planner</a></div>
+<section class="card" id="mapCard">
+  <canvas id="qsomap" class="clickable"></canvas>
+  <div class="hint maprd" id="mapReadout">Hover for mutual time · click to plan a sked</div>
+  <div id="mapKey"></div>
+  <div class="hint" id="mapHint">Working out the map…</div>
+  <div class="hint">Uses your station, band, usable-window rules, days ahead and DX min elevation from the <a href="index.html">planner</a>. <a href="data.html#qsomap">How this is calculated</a>.</div>
+</section>
+
+<script src="js/env.js"></script>
+<script src="js/astro.js"></script>
+<script src="js/echo.js"></script>
+<script src="js/skymap-data.js"></script>
+<script src="js/skyfeatures.js"></script>
+<script src="js/horizon.js"></script>
+<script src="js/foliage.js"></script>
+<script src="js/locator.js"></script>
+<script src="js/skymap.js"></script>
+<script src="js/model.js"></script>
+<script src="js/atmos.js"></script>
+<script src="js/linktables.js"></script>
+<script src="js/wsjtmodes.js"></script>
+<script src="js/sunnoise.js"></script>
+<script src="js/link.js"></script>
+<script src="js/groundprop.js"></script>
+<script src="js/rainprop.js"></script>
+<script src="js/prop.js"></script>
+<script src="js/wmm.js"></script>
+<script src="js/faraday.js"></script>
+<script src="js/linkcalc.js"></script>
+<script src="js/planview.js"></script>
+<script src="js/appstate.js"></script>
+<script src="js/worldmap-data.js"></script>
+<script src="js/qsomap.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/qsomap-page.js"></script>
+</body>
+</html>

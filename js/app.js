@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const A = window.Astro, M = window.Model, Link = window.Link, PV = window.PlanView, PG = window.PageView, LV = window.LinkView, LC = window.LinkCalc;
-  const AS = window.AppState, QM = window.QsoMap, SD = window.SkyDraw, DD = window.DayDraw, T = AS.time, clamp = AS.clamp, DAY = AS.DAY;
+  const AS = window.AppState, SD = window.SkyDraw, DD = window.DayDraw, T = AS.time, clamp = AS.clamp, DAY = AS.DAY;
   const $ = id => document.getElementById(id), ENV = window.EME_ENV || { key: k => k };
   const STORE_KEY = ENV.key('eme-planner-v1'), SKYPH_KEY = ENV.key('eme-skyphoto'), SKYLAB_KEY = ENV.key('eme-skylabels'), STEP = 2, perDay = () => 1440 / STEP;
   const S = AS.fromSaved((() => { try { return JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { return null; } })());
@@ -28,7 +28,7 @@
     run.passes = M.windows(run.samples, STEP, s => s.state === 3, S.freq, me);
     run.mutuals = d ? M.windows(run.samples, STEP, s => s.mutual, S.freq, me) : [];
     run.scrubT = clamp(run.scrubT, run.startMs, run.startMs + S.days * DAY - 1);
-    render.all(); qmap.update();
+    render.all();
   }
 
   /* ---------------- charts ---------------- */
@@ -99,7 +99,8 @@
     lists() {
       $('siteSel').innerHTML = PG.siteOptions(S); $('siteSel').value = S.activeSite || '';
       $('dxList').innerHTML = PG.dxListHtml(S);
-      $('mutualCard').style.display = dx() ? '' : 'none'; $('mutualName').textContent = dx() ? dx().name : '—';
+      // with a sked partner picked, only the mutual windows are shown
+      $('mutualCard').style.display = dx() ? '' : 'none'; $('passCard').style.display = dx() ? 'none' : ''; $('mutualName').textContent = dx() ? dx().name : '—';
       $('tlLegend').innerHTML = PG.legend.timeline(!!dx()); $('skyLegend').innerHTML = PG.legend.sky();
       $('locHint').textContent = 'Maidenhead: ' + M.latLonToLoc(S.lat, S.lon);
     },
@@ -177,25 +178,6 @@
     },
   };
 
-  // QSO map: worked out after the rest of the page, and only again when your usable moments or the DX min elevation change. A click makes that spot the DX station.
-  const qmap = {
-    key: '', cov: null, geo: null, timer: 0,
-    update() {
-      const k = QM.key(run.samples, S.dxMinEl); clearTimeout(this.timer);
-      if (k === this.key) { this.draw(); return; }
-      $('mapHint').textContent = 'Working out the map…';
-      this.timer = setTimeout(() => { this.cov = QM.coverage(run.samples, { stepMin: STEP, dxMinEl: S.dxMinEl }); this.key = k; this.draw(); }, 30);
-    },
-    draw() {
-      if (!this.cov) return;
-      const cv = $('qsomap'), { ctx, w, h } = chart.setup(cv, Math.round((cv.clientWidth || 600) / 2));
-      this.geo = QM.geometry(w, h); QM.draw(ctx, this.geo, { cov: this.cov, land: WorldMapData.rings, me: S, stations: S.stations, sel: S.dxSel }); $('mapHint').textContent = QM.summary(this.cov, S.days, S.dxMinEl);
-    },
-    at(e, fn) { const r = $('qsomap').getBoundingClientRect(); if (this.cov) fn(this.geo.Lat(e.clientY - r.top), this.geo.Lon(e.clientX - r.left)); },
-    bind() { wire([['qsomap', 'pointermove', e => qmap.at(e, (la, lo) => { $('mapReadout').textContent = QM.readout(qmap.cov, la, lo, S.days); })],
-      ['qsomap', 'click', e => qmap.at(e, (la, lo) => { QM.place(S, la, lo); save(); recompute(); $('mutualCard').scrollIntoView({ behavior: 'smooth' }); })]]); },
-  };
-
   // DX station add, with optional QRZ lookup (the locator box is always editable and never overwritten once you type in it)
   const qrz = {
     auto: false, busy: null,
@@ -249,7 +231,7 @@
     clock: () => { $('clock').textContent = new Date().toISOString().slice(0, 19).replace('T', ' ') + ' UTC'; },
     bind() {
       wire([['scrub', 'input', timeInputs.scrub], ['timeline', 'click', timeInputs.timeline], ['passTable', 'click', timeInputs.row], ['mutualTable', 'click', timeInputs.row], ['sky', 'pointermove', timeInputs.pointer]]);
-      let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { chart.all(); qmap.draw(); }, 100); });
+      let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { chart.all(); }, 100); });
       setInterval(timeInputs.clock, 1000); timeInputs.clock();
     },
   };
@@ -281,12 +263,13 @@
   };
 
   function init() {
-    [settings, linkInputs, qrz, timeInputs, sites, qmap].forEach(o => o.bind());
+    [settings, linkInputs, qrz, timeInputs, sites].forEach(o => o.bind());
     for (const [id, key] of [['skyLabels', SKYLAB_KEY], ['skyPhoto', SKYPH_KEY]]) {
       $(id).checked = localStorage.getItem(key) !== '0';   // on by default; your choice to hide it is remembered
       $(id).addEventListener('change', () => { localStorage.setItem(key, $(id).checked ? '1' : '0'); chart.sky(); });
     }
     recompute();
+    if (location.hash === '#mutualCard' && dx()) $('mutualCard').scrollIntoView();   // arriving from a click on the QSO map
     if (window.Sync) { window.Sync.mountButton($('syncBtn')); window.Sync.start().then(r => { if (r && r.changed) location.reload(); else { chart.photo.id = null; chart.sky(); } }); }
     // keep the day rollover honest if the page is left open
     setInterval(() => { if (T.dayStart(Date.now(), S.tz) !== run.startMs) recompute(); }, 60000);

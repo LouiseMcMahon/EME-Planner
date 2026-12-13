@@ -272,7 +272,7 @@
 
 <section class="card" id="qsomap">
   <h2>10. QSO map: where a station shares the Moon with you</h2>
-  <p>The map on the planner shades the world by how long a station there could see the Moon at the same time as you can use it, over the planner's period (Days ahead). Clicking a spot makes it the DX station of the sked planner, which then lists the exact mutual windows.</p>
+  <p>The map, on its own page (<a href="qsomap.html">qsomap.html</a>, linked from the planner's header), shades the world by how long a station there could see the Moon at the same time as you can use it, over the planner's period (Days ahead). Clicking a spot makes it the DX station of the sked planner, which then lists the exact mutual windows. A colour key under the map shows the shades: they are the share of your own usable Moon time (10, 25, 50, 75, 100%) that a station in that square would also have the Moon up, as in the formula below.</p>
   <ul>
     <li><span class="tag t-method">Published method</span> <b>Moon position from each spot:</b> the same ephemeris, topocentric parallax and radio refraction as section 1 (<a href="https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.834-9-201712-I!!PDF-E.pdf">ITU-R P.834-9</a>, DX station at sea level). <code>test/qsomap-test.js</code> checks every cell against that calculation done separately.</li>
     <li><span class="tag t-assume">Our assumption</span> <b>Your end</b> counts only the moments your own planner says are usable: Moon above your obstruction profile plus margin and minimum elevation, and outside the Sun keep-out. Foliage you allow through counts as usable, as in the planner.</li>

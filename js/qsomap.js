@@ -47,6 +47,19 @@
     return 'hsl(' + Math.round(200 - 60 * f) + ',60%,' + Math.round(16 + 36 * f) + '%)';
   }
 
+  // The colour key under the map: the shades at a few shares of your usable time (the same shade() the cells use), then what the markers mean.
+  const SHARES = [0.1, 0.25, 0.5, 0.75, 1];
+  const swatch = (color, label, extra) => '<span><i style="background:' + color + (extra || '') + '"></i>' + label + '</span>';
+  function legendHtml(mine) {
+    if (!(mine > 0)) return '';
+    const shades = [swatch(shade(0, mine), 'no mutual Moon time')].concat(SHARES.map(f => swatch(shade(f * mine, mine), f === 1 ? 'all of it (100%)' : 'about ' + Math.round(f * 100) + '%'))).join('');
+    const round = ';border-radius:50%';
+    return '<div class="hint" style="margin:6px 0 0">Colour = the share of <b>your</b> usable Moon time that a station in that square would also have the Moon up:</div>'
+      + '<div class="legend">' + shades + '</div>'
+      + '<div class="legend">' + swatch(PV.COL.sun, 'You', round) + swatch(PV.COL.dx, 'a DX station in your list', round) + swatch(PV.COL.dx, 'the selected DX station', round + ';border:2px solid #fff;box-sizing:border-box')
+      + swatch('#ffffff17', 'land', ';border:1px solid #dce6f0b0;box-sizing:border-box') + '<span>faint lines = Maidenhead fields (two letters)</span></div>';
+  }
+
   // Equirectangular frame: longitude -180..180 across, latitude 90..-90 down; and back from pixels.
   function geometry(w, h) {
     return { w, h, X: lon => (lon + 180) / 360 * w, Y: lat => (90 - lat) / 180 * h,
@@ -107,7 +120,7 @@
       + dxMinEl + '° up (DX min elevation) and has a clear horizon. Click anywhere to plan a sked with that spot.';
   }
 
-  const api = { CELL, EVERY, coverage, key, at, shade, geometry, land, fields, draw, place, readout, summary };
+  const api = { CELL, EVERY, coverage, key, at, shade, SHARES, legendHtml, geometry, land, fields, draw, place, readout, summary };
   // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.QsoMap = api;
 })(globalThis);   // globalThis is window in a browser
