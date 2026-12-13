@@ -7,6 +7,7 @@ const inRange = (v, lo, hi) => finite(v) && v >= lo && v <= hi;
 const absAtMost = (v, m) => finite(v) && Math.abs(v) <= m;
 const optional = (v, ok) => v === undefined || v === null || ok(v);
 const arrayOf = (len, ok) => v => Array.isArray(v) && v.length === len && v.every(ok);
+const MODE_IDS = require('../js/wsjtmodes.js').MODES.map(m => m.id);   // the modes the page offers
 const PHOTO_ID = /^[a-z0-9]{1,40}$/;
 
 // photo: reference to a stored panorama image and the elevation range its rows cover
@@ -29,7 +30,7 @@ const validSite = s => isObj(s) && typeof s.id === 'string' && /^[a-z0-9]{1,30}$
   absAtMost(s.lat, 90) && absAtMost(s.lon, 180) && validHorizon(s.horizon);
 const validAntenna = ([k, a]) => /^\d{2,6}$/.test(k) && isObj(a) && num(a.gain, -10, 80) && num(a.pw, 0, 100000) && num(a.txLoss, 0, 30) &&
   num(a.rxLoss, 0, 30) && num(a.nf, 0, 20) && num(a.beam, 0, 90) && num(a.dish, 0, 100);
-const validLink = l => isObj(l) && ['cw', 'jt65a', 'custom'].includes(l.mode) && ['base', 'custom'].includes(l.partner) && num(l.bw, 0.1, 10000) &&
+const validLink = l => isObj(l) && MODE_IDS.includes(l.mode) && ['base', 'custom'].includes(l.partner) && num(l.bw, 0.1, 10000) &&
   num(l.snr, -60, 60) && num(l.pGain, -10, 80) && num(l.pPw, 0, 100000);
 const validTagModel = m => isObj(m) && Array.isArray(m.w) && m.w.length === 3 && m.w.every(r => Array.isArray(r) && r.length === 8 && r.every(v => absAtMost(v, 50)));
 const validStation = s => isObj(s) && typeof s.name === 'string' && s.name.length < 80 && finite(s.lat) && finite(s.lon);

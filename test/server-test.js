@@ -145,6 +145,7 @@ async function part5() {
   await bad('antenna with negative power rejected', { ants: { 432: { gain: 20, pw: -5 } } });
   await bad('antenna keyed by a non-numeric band rejected', { ants: { abc: { gain: 20, pw: 5 } } });
   await bad('link with unknown mode rejected', { link: { mode: 'x', partner: 'base' } });
+  { const x = await sb('PUT', '/api/state', { ifRev: 1, data: { lat: 1, lon: 1, link: { mode: 'q65-60b', partner: 'base' } } }); check('link with a Q65 mode accepted', x.status !== 400, String(x.status)); }
   await bad('unknown season rejected', { season: 'monsoon' });
   await bad('negative loss table value rejected', { lossTable: { evergreen: -4 } });
   await bad('tag model with wrong shape rejected', { tagModel: { w: [[1, 2]], n: 1 } });
