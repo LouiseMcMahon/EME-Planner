@@ -26,6 +26,7 @@ Settings, your obstruction profile and DX stations are stored in the browser (lo
 - **Spatial polarisation offset** (`Link.spatialOffsetDeg`): with a DX station selected, the link card shows the polarisation angle difference between the two ends and its loss for linear antennas.
 - **Faraday rotation (prototype, opt-in)** (`js/faraday.js`, `js/wmm.js`, `server/iono.js`): press "Estimate Faraday rotation" on the link card. Your backend downloads NOAA's public global ionosphere maps (GloTEC); nothing about you is sent. Uses WMM2025 for the magnetic field. One-ended, thin-shell, not verified against measurements: see data page, section 5.
 - **DX / sked planner**: add any Maidenhead locator or lat, lon; shows when you both can see the Moon.
+- **QSO map** (`js/qsomap.js`): a world map shaded by how many of your usable Moon hours a station in each 5° cell would share (flat horizon at the DX min elevation; geometry only, not the link budget). Hover for the hours; click a spot and it becomes the sked planner's DX station (named by its locator, replacing the previous map pick), with its mutual windows listed. Coastlines are Natural Earth's 1:110m land outlines (public domain), stored in `js/worldmap-data.js` (rebuild with `node tools/build-worldmap.js <ne_110m_land.geojson>`). See the data page, section 10.
 
 ## Backend (saving your data)
 
@@ -68,6 +69,7 @@ node test/obstructview-test.js  # wording, painting and import rules behind the 
 node test/scanview-test.js  # the scanner page's wording and how a scan is merged into the planner state
 node test/planview-test.js  # formatting, colours, verdict text and sky-feature positions for the planner page
 node test/pageview-test.js  # the planner page's tables, hints, site comparison and link-budget card wording
+node test/qsomap-test.js    # QSO map: every cell against the Moon calculation, drawing, click to DX station, wording
 node test/appstate-test.js  # saved settings, time formatting, DX station and site lists, input cleaning
 node test/draw-test.js       # sky chart, day-detail chart and timeline drawing (against a recording canvas)
 node test/<module>-snapshot-test.js  # one per logic module: its exact output for many inputs (boundaries, fake models) against a stored fingerprint in test/snapshots.json (see test/snap.js)

@@ -141,7 +141,13 @@
     return { up, usable, good, mutual, foliage, n: W.length, longest: W.reduce((m, w) => Math.max(m, w.dur / 3600000), 0) };
   }
 
-  const api = { antOk, polOf, isLinear, linkExtras, echoLosses, faradayAt, faradayRate, partnerGeometry, partnerSetup, polarisation, budget, bandRow, bandRows, siteStats, qso };
+  // Site comparison rows with their statistics (stats(row) = siteStats for that row), best first: by mutual hours with a DX station, else by usable hours.
+  function rankSites(rows, stats, byMutual) {
+    const k = byMutual ? 'mutual' : 'usable';
+    return rows.map(r => Object.assign(r, stats(r))).sort((a, b) => b[k] - a[k]);
+  }
+
+  const api = { rankSites, antOk, polOf, isLinear, linkExtras, echoLosses, faradayAt, faradayRate, partnerGeometry, partnerSetup, polarisation, budget, bandRow, bandRows, siteStats, qso };
   // Stryker disable next-line all: module wrapper (Node exports, browser global); both ends are exercised by the tests and the E2E suite
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LinkCalc = api;
 })(globalThis);
