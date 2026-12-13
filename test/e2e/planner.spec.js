@@ -148,11 +148,13 @@ test('Faraday button asks for the maps, and the weather, antenna and ground fiel
   expect(errors.filter(e => !/status of (401|429)/.test(e))).toEqual([]);
 });
 
-test('QSO map: drawn with a summary, hover reads out mutual time, a click plans a sked with that spot', async ({ page }) => {
-  const errors = await openSandbox(page);
+test('QSO map page: drawn with a summary and a colour key, hover reads out mutual time, a click plans a sked with that spot', async ({ page }) => {
+  const errors = await openSandbox(page, 'qsomap.html');
   await expect(page.locator('#mapHint')).toContainText('Your usable Moon time in the next 14 days');
-  await page.locator('#qsomap').scrollIntoViewIfNeeded();
-  let box = await page.locator('#qsomap').boundingBox();
+  await expect(page.locator('#mapKey')).toContainText('no mutual Moon time');
+  await expect(page.locator('#mapKey')).toContainText('all of it (100%)');
+  await expect(page.locator('#mapKey')).toContainText('the selected DX station');
+  const box = await page.locator('#qsomap').boundingBox();
   expect(box.height).toBeGreaterThan(100);
   // the middle of square FN30 (New York area): lon -73, lat 40.5 on the equirectangular map
   const x = box.x + (-73 + 180) / 360 * box.width, y = box.y + (90 - 40.5) / 180 * box.height;
@@ -160,16 +162,29 @@ test('QSO map: drawn with a summary, hover reads out mutual time, a click plans 
   await expect(page.locator('#mapReadout')).toContainText(/^FN\d\d \(/);
   const square = (await page.locator('#mapReadout').innerText()).slice(0, 4);
   await page.mouse.click(x, y);
-  // the station lands in the square the read-out named (the read-out must not move the map under the pointer)
+  // the click takes you to the planner with the station in the square the read-out named; only the mutual windows are shown
+  await expect(page).toHaveURL(/index\.html/);
   await expect(page.locator('#dxList li.sel .nm')).toHaveText(new RegExp('^' + square + '[A-X]{2}$'));
   await expect(page.locator('#mutualCard')).toBeVisible();
+  await expect(page.locator('#passCard')).toBeHidden();
   await expect(page.locator('#mutualName')).toHaveText(/^FN\d\d[A-X]{2}$/);
   await expect(page.locator('#mutualTable')).not.toBeEmpty();
-  // a second click replaces the map station instead of adding another
-  await page.locator('#qsomap').scrollIntoViewIfNeeded(); box = await page.locator('#qsomap').boundingBox();
-  await page.mouse.click(box.x + (151 + 180) / 360 * box.width, box.y + (90 + 34) / 180 * box.height);
+  // a second click on the map replaces the map station instead of adding another
+  await page.goto('/qsomap.html');
+  await expect(page.locator('#mapHint')).toContainText('Your usable Moon time');
+  const b2 = await page.locator('#qsomap').boundingBox();
+  await page.mouse.click(b2.x + (151 + 180) / 360 * b2.width, b2.y + (90 + 34) / 180 * b2.height);
   await expect(page.locator('#dxList li')).toHaveCount(1);
   await expect(page.locator('#dxList li.sel .nm')).toHaveText(/^QF\d\d[A-X]{2}$/);
   await noBadText(page);
   expect(errors).toEqual([]);
+});
+
+test('planner: usable windows show without a sked partner, mutual windows replace them with one', async ({ page }) => {
+  await openSandbox(page);
+  await expect(page.locator('#passCard')).toBeVisible();
+  await expect(page.locator('#mutualCard')).toBeHidden();
+  await fill(page, 'dxName', 'W1AW'); await fill(page, 'dxLoc', 'FN31pr'); await page.locator('#dxAdd').click();
+  await expect(page.locator('#mutualCard')).toBeVisible();
+  await expect(page.locator('#passCard')).toBeHidden();
 });

@@ -157,5 +157,17 @@ check('geometry: back from pixels, kept on the map', g.Lon(360) === 0 && g.Lat(1
   check('projection: ' + pts.length + ' coastline points read back where they were drawn, in the field label and shading cell drawn there', pts.length > 4000 && bad.length === 0, bad.slice(0, 3).join(' | '));
 }
 
+// ---- the colour key ----
+{
+  const h = Q.legendHtml(600), swatches = h.match(/<i style="background:[^"]*"><\/i>[^<]*/g) || [];
+  check('key: nothing without usable time', Q.legendHtml(0) === '' && Q.legendHtml(NaN) === '');
+  check('key: shares are 10, 25, 50, 75 and 100 per cent', JSON.stringify(Q.SHARES) === '[0.1,0.25,0.5,0.75,1]');
+  check('key: one swatch per shade, in the same colours the cells use', [0, ...Q.SHARES].every((f, i) => swatches[i].startsWith('<i style="background:' + Q.shade(f * 600, 600) + '"></i>')), swatches.slice(0, 6).join(' | '));
+  check('key: shade wording', ['no mutual Moon time', 'about 10%', 'about 25%', 'about 50%', 'about 75%', 'all of it (100%)'].every((t, i) => swatches[i].endsWith('</i>' + t)));
+  check('key: markers use the colours of the markers drawn', h.includes('background:' + PV.COL.sun + ';border-radius:50%"></i>You') && h.includes('background:' + PV.COL.dx + ';border-radius:50%"></i>a DX station in your list')
+    && h.includes('border:2px solid #fff') && h.includes('the selected DX station') && h.includes('land') && h.includes('Maidenhead fields'));
+  check('key: explains what the colour means', h.includes('share of <b>your</b> usable Moon time'));
+}
+
 if (fail) { console.log(fail + ' check(s) failed'); process.exit(1); }
 console.log('All qsomap tests passed');
