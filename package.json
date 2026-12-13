@@ -9,7 +9,10 @@
     "test:mutation": "node tools/mutate.js",
     "test:e2e": "playwright test",
     "lint": "node tools/lint-ratchet.js",
-    "lint:report": "eslint ."
+    "lint:report": "eslint .",
+    "lint:infra": "node tools/infra.js lint",
+    "deploy:staging": "node tools/infra.js deploy staging",
+    "deploy:prod": "node tools/infra.js deploy prod"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
