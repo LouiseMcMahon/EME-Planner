@@ -21,5 +21,8 @@ const cloud = [];
 for (const f of [144, 999, 1000, 1296, 10368, 47088]) for (const L of [0, 0.1, 1, 5]) for (const el of [-5, 0, 2, 4.99, 5, 5.01, 10, 30, 90]) cloud.push(R.cloudDb(f, L, el));
 snap('cloud attenuation', cloud.concat([R.cloudDb(1296, -1, 30), R.cloudDb(1296, NaN, 30), R.cloudDb(1296, 0.0001, 30), R.cloudDb(1296, 1, NaN)]));
 snap('absorber noise', [-10, -3, -1, 0, 0.0001, 0.1, 0.5, 1, 3, 10, 30, 100, NaN].map(R.absorbNoiseK));
+snap('weather matters', [R.WX_MATTERS, [50, 144, 432, 902, 1000, 1296, 1500, 1800, 2000, 2200, 2304, 2320, 2400, 3400, 5760, 10368, 24048].map(f => [f, R.weatherMatters(f)])]);
+const wm = f => R.weatherMatters(f);
+check('weather matters: no on the low bands, yes from 2.3 GHz up', !wm(144) && !wm(432) && !wm(1296) && wm(2320) && wm(10368));
 if (fail) { console.log(fail + ' check(s) failed'); process.exit(1); }
 console.log('All rain and cloud snapshot tests passed');

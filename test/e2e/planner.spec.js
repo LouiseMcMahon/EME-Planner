@@ -71,6 +71,18 @@ test('rain and cloud only show above 1 GHz and only when entered', async ({ page
   await expect(chip(page, /^rain and cloud$/i)).toHaveCount(0);
 });
 
+test('the rain and cloud inputs are hidden on bands where weather cannot matter', async ({ page }) => {
+  await openSandbox(page);
+  await choose(page, 'band', 432); await page.locator('#antBase').click();
+  await expect(page.locator('#wxRow')).toBeHidden();
+  await choose(page, 'band', 10368);
+  await expect(page.locator('#wxRow')).toBeVisible();
+  await expect(page.locator('#groundLbl')).toBeHidden(); await expect(page.locator('#antHLbl')).toBeHidden(); await expect(page.locator('#antPeLbl')).toBeVisible();
+  await choose(page, 'band', 432);
+  await expect(page.locator('#groundLbl')).toBeVisible(); await expect(page.locator('#antHLbl')).toBeVisible();
+  await expect(page.locator('#wxRow')).toBeHidden();
+});
+
 test('adding and selecting a DX station shows the polarisation chip for fixed linear antennas', async ({ page }) => {
   await openSandbox(page);
   await choose(page, 'band', 432); await page.locator('#antBase').click();
@@ -162,12 +174,12 @@ test('sites: save the working profile, compare, use and delete', async ({ page }
   expect(errors).toEqual([]);
 });
 
-test('Faraday button asks for the maps, and the weather, antenna and ground fields reach the link card', async ({ page }) => {
+test('Faraday button asks for the maps, and the antenna and ground fields reach the link card', async ({ page }) => {
   const errors = await openSandbox(page);
   await choose(page, 'band', 432); await page.locator('#antBase').click();
   await page.locator('#faraBtn').click();
   await expect(page.locator('#linkOut')).toContainText(/ionosphere|backend|Faraday/i);
-  await fill(page, 'wxRain', 8); await fill(page, 'antPe', 2); await choose(page, 'antPol', 'h');
+  await fill(page, 'antPe', 2); await choose(page, 'antPol', 'h');
   await expect(page.locator('#linkOut')).toContainText('Your echo');
   await page.locator('#dish').fill('3'); await page.locator('#dish').blur();
   await expect(page.locator('#beam')).not.toHaveValue('0');

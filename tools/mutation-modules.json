@@ -3,6 +3,9 @@
   "js/wmm.js": [
    "test/wmm-test.js"
   ],
+  "js/showrules.js": [
+   "test/showrules-test.js"
+  ],
   "js/linkcalc.js": [
    "test/linkcalc-test.js"
   ],
