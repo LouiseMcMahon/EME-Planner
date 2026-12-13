@@ -15,6 +15,7 @@
   function skylineRows(data, W, H, vmin) {
     const run = Math.max(4, Math.round(H * 0.012));
     const ys = new Float32Array(W);
+    // Stryker disable next-line EqualityOperator: a write one past the end of a typed array does nothing
     for (let x = 0; x < W; x++) {
       let streak = 0, start = H;
       let found = H;
@@ -31,6 +32,7 @@
   // 3-point median to knock out single-column noise (wires, birds, speckle)
   function median3(a) {
     const o = new Float32Array(a.length);
+    // Stryker disable next-line EqualityOperator: a write one past the end of a typed array does nothing
     for (let i = 0; i < a.length; i++) {
       const p = a[Math.max(0, i - 1)], q = a[i], r = a[Math.min(a.length - 1, i + 1)];
       o[i] = Math.max(Math.min(p, q), Math.min(Math.max(p, q), r));
@@ -42,6 +44,7 @@
   // pxPerDeg comes from the horizontal span; horizonPx is the y of the true horizon.
   function columnElevations(ys, W, spanDeg, horizonPx) {
     const ppd = W / spanDeg, el = new Float32Array(ys.length);
+    // Stryker disable next-line EqualityOperator: a write one past the end of a typed array does nothing
     for (let x = 0; x < ys.length; x++) el[x] = Math.max(0, Math.min(90, (horizonPx - ys[x]) / ppd));
     return el;
   }
@@ -55,11 +58,13 @@
       const az = (((leftAz + (x + 0.5) / W * spanDeg) % 360) + 360) % 360;
       const b = Math.floor(az / bin) % n;
       covered[b] = true;
+      // Stryker disable next-line EqualityOperator: replacing a bin's value with an equal one changes nothing
       if (colEl[x] > el[b]) el[b] = colEl[x];
     }
     return { el: el.map(v => Math.round(v * 2) / 2), covered };
   }
 
   const api = { isSky, skylineRows, median3, columnElevations, toBins };
+  // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Photo = api;
 })(globalThis);   // globalThis is window in a browser

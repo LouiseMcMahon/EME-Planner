@@ -7,6 +7,7 @@
  * Data are only available for roughly the last day, so any other time uses the map from the same UT time of day: PERSISTENCE, flagged as such. */
 (function (root) {
   'use strict';
+  // Stryker disable next-line all: module wrapper (Node require, browser global)
   const WMM = (typeof require !== 'undefined') ? require('./wmm.js') : root.WMM;
   const E = 1.602176634e-19, ME = 9.1093837015e-31, EPS0 = 8.8541878128e-12, C = 299792458, RE = 6371;   // CODATA 2018 values; mean Earth radius (km)
   const K = E ** 3 / (8 * Math.PI ** 2 * EPS0 * ME ** 2 * C);       // about 2.36e4 (SI)
@@ -41,7 +42,10 @@
     this.latest = data.latest; this.fetched = data.fetched; this.stale = !!data.stale;
     this.at = (lat, lon, ms) => {
       const tod = ((ms % day) + day) % day;
-      let hi = maps.findIndex(m => m.tod > tod); if (hi < 0) hi = 0;
+      // Stryker disable EqualityOperator: a map exactly at this time gives the same value whichever neighbour is chosen (weight 0 or 1)
+      let hi = maps.findIndex(m => m.tod > tod);
+      if (hi < 0) hi = 0;
+      // Stryker restore EqualityOperator
       const lo = (hi - 1 + maps.length) % maps.length, A = maps[lo], B = maps[hi];
       let span = ((B.tod - A.tod) + day) % day || day, off = ((tod - A.tod) + day) % day, w = Math.min(1, Math.max(0, off / span));
       const tec = ((1 - w) * spatial(A.tec, lat, lon) + w * spatial(B.tec, lat, lon)) / S, hm = (1 - w) * spatial(A.hm, lat, lon) + w * spatial(B.hm, lat, lon);
@@ -51,6 +55,7 @@
   }
   // Faraday rotation for a station: returns degrees (one way) and the ingredients. az/el: direction of the Moon.
   function rotation(iono, pos, ms, fMHz) {
+    if (!pos || typeof pos !== 'object') throw new TypeError('rotation: pos must be { lat, lon, az, el }');
     const latDeg = pos.lat, lonDeg = pos.lon, azDeg = pos.az, elDeg = pos.el;
     if (elDeg <= 2) return null;                           // too low for a thin-shell estimate
     let hm = 350, px = pierce(latDeg, lonDeg, azDeg, elDeg, hm), io = iono.at(px.lat, px.lon, ms);
@@ -59,5 +64,6 @@
     return { deg, vTecu: io.tecu, slantTecu: slant, bparUT: b.bpar * 1e6, btotUT: b.total * 1e6, pierceLat: px.lat, pierceLon: px.lon, hmKm: hm, real: io.real };
   }
   const api = { K, rotationRad, pierce, bParallel, Iono, rotation };
+  // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Faraday = api;
 })(globalThis);   // globalThis is window in a browser

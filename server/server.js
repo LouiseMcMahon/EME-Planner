@@ -96,46 +96,8 @@ function maybeSnapshot() {
 }
 
 /* ---------- validation ---------- */
-const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
-const PHOTO_ID = /^[a-z0-9]{1,40}$/, MAX_PHOTO = 4 * 1024 * 1024, MAX_PHOTOS = 300;
-function validHorizon(h) {
-  if (!isObj(h)) return false;
-  const { bin, el } = h;
-  const ty = h.ty;      // optional obstruction type per bin: 0 solid, 1 deciduous foliage, 2 evergreen foliage
-  return Number.isInteger(bin) && bin >= 1 && bin <= 30 && 360 % bin === 0 && Array.isArray(el) && el.length === 360 / bin &&
-    el.every(v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 90) &&
-    (ty === undefined || ty === null || (Array.isArray(ty) && ty.length === el.length && ty.every(v => v === 0 || v === 1 || v === 2))) &&
-    // dp: foliage depth in metres per bin (0 = use the default depth setting)
-    (h.dp === undefined || h.dp === null || (Array.isArray(h.dp) && h.dp.length === el.length && h.dp.every(v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 60))) &&
-    // tq: how sure each type is. -1 = not assessed, 0..100 = automatic guess confidence %, 101 = confirmed by the user
-    (h.tq === undefined || h.tq === null || (Array.isArray(h.tq) && h.tq.length === el.length && h.tq.every(v => Number.isInteger(v) && v >= -1 && v <= 101))) &&
-    // photo: reference to a stored panorama image and the elevation range its rows cover
-    (h.photo === undefined || h.photo === null || (isObj(h.photo) && typeof h.photo.id === 'string' && PHOTO_ID.test(h.photo.id) && finite(h.photo.elMin) && finite(h.photo.elMax) && h.photo.elMin >= -90 && h.photo.elMax <= 90 && h.photo.elMin < h.photo.elMax));
-}
-const finite = v => typeof v === 'number' && Number.isFinite(v);
-function validState(d) {
-  if (!isObj(d)) return 'data must be an object';
-  if (d.horizon !== undefined && !validHorizon(d.horizon)) return 'bad horizon';
-  if (d.lat !== undefined && !(finite(d.lat) && Math.abs(d.lat) <= 90)) return 'bad lat';
-  if (d.lon !== undefined && !(finite(d.lon) && Math.abs(d.lon) <= 180)) return 'bad lon';
-  if (d.sites !== undefined && !(Array.isArray(d.sites) && d.sites.length <= 50 && d.sites.every(s => isObj(s) && typeof s.id === 'string' && /^[a-z0-9]{1,30}$/.test(s.id) &&
-    typeof s.name === 'string' && s.name.length < 80 && finite(s.lat) && Math.abs(s.lat) <= 90 && finite(s.lon) && Math.abs(s.lon) <= 180 && validHorizon(s.horizon)))) return 'bad sites';
-  if (d.activeSite != null && typeof d.activeSite !== 'string') return 'bad activeSite';
-  if (d.beam !== undefined && !(finite(d.beam) && d.beam >= 0 && d.beam <= 90)) return 'bad beam';
-  const num = (v, lo, hi) => v === undefined || v === null || (finite(v) && v >= lo && v <= hi);
-  if (d.ants !== undefined && !(isObj(d.ants) && Object.keys(d.ants).length <= 20 && Object.entries(d.ants).every(([k, a]) => /^\d{2,6}$/.test(k) && isObj(a) &&
-    num(a.gain, -10, 80) && num(a.pw, 0, 100000) && num(a.txLoss, 0, 30) && num(a.rxLoss, 0, 30) && num(a.nf, 0, 20) && num(a.beam, 0, 90) && num(a.dish, 0, 100)))) return 'bad ants';
-  if (d.link !== undefined && !(isObj(d.link) && ['cw', 'jt65a', 'custom'].includes(d.link.mode) && ['base', 'custom'].includes(d.link.partner) && num(d.link.bw, 0.1, 10000) && num(d.link.snr, -60, 60) && num(d.link.pGain, -10, 80) && num(d.link.pPw, 0, 100000))) return 'bad link';
-  if (d.faraday !== undefined && typeof d.faraday !== 'boolean') return 'bad faraday';
-  if (d.maxLoss !== undefined && !(finite(d.maxLoss) && d.maxLoss >= 0 && d.maxLoss <= 40)) return 'bad maxLoss';
-  if (d.season !== undefined && !['auto', 'leaf', 'bare'].includes(d.season)) return 'bad season';
-  if (d.lossTable !== undefined && !(isObj(d.lossTable) && Object.values(d.lossTable).every(v => finite(v) && v >= 0 && v <= 60))) return 'bad lossTable';
-  if (d.tagModel !== undefined && d.tagModel !== null && !(isObj(d.tagModel) && Array.isArray(d.tagModel.w) && d.tagModel.w.length === 3 &&
-    d.tagModel.w.every(r => Array.isArray(r) && r.length === 8 && r.every(v => finite(v) && Math.abs(v) <= 50)))) return 'bad tagModel';
-  if (d.stations !== undefined && !(Array.isArray(d.stations) && d.stations.length <= 200 &&
-    d.stations.every(s => isObj(s) && typeof s.name === 'string' && s.name.length < 80 && finite(s.lat) && finite(s.lon)))) return 'bad stations';
-  return null;
-}
+const { validHorizon, validState, isObj, finite } = require('./validate.js');
+const MAX_PHOTO = 4 * 1024 * 1024, MAX_PHOTOS = 300;
 
 /* ---------- QRZ callsign lookup (server side, so your QRZ password never reaches a browser) ----------
  * Credentials: env EME_QRZ_USER / EME_QRZ_PASS, or data/qrz.json {"username":"...","password":"..."}.
@@ -160,19 +122,26 @@ async function qrzLogin() {
   if (!key) throw err(502, 'QRZ login failed' + (xmlTag(x, 'Error') ? ': ' + xmlTag(x, 'Error').slice(0, 80) : ''));
   qrz.key = key; return key;
 }
+// The reply we keep from a QRZ callsign page; throws 404 when it has no location at all.
+function qrzRecord(x, call) {
+  const lat = parseFloat(xmlTag(x, 'lat')), lon = parseFloat(xmlTag(x, 'lon')), grid = xmlTag(x, 'grid');
+  if (!Number.isFinite(lat) && !grid) throw err(404, 'QRZ has no location for this callsign (the XML subscription is needed for grid and lat/lon)');
+  const name = [xmlTag(x, 'fname'), xmlTag(x, 'name')].filter(Boolean).join(' ');
+  return { call: (xmlTag(x, 'call') || call).toUpperCase(), name, grid: grid || null, lat: Number.isFinite(lat) ? lat : null, lon: Number.isFinite(lon) ? lon : null,
+    geoloc: xmlTag(x, 'geoloc'), country: xmlTag(x, 'country') };
+}
+const qrzExpired = e => /session|invalid/i.test(e) && !/not found/i.test(e);
+function qrzRemember(call, v) { qrz.cache.set(call, { t: Date.now(), v }); if (qrz.cache.size > 500) qrz.cache.delete(qrz.cache.keys().next().value); }
 async function qrzLookup(call) {
   const hit = qrz.cache.get(call); if (hit && Date.now() - hit.t < 24 * 3600 * 1000) return hit.v;
   for (let attempt = 0; attempt < 2; attempt++) {
     const key = qrz.key || await qrzLogin();
     const x = await qrzGet('s=' + encodeURIComponent(key) + '&callsign=' + encodeURIComponent(call));
     const e = xmlTag(x, 'Error');
-    if (e && /session|invalid/i.test(e) && !/not found/i.test(e)) { qrz.key = null; continue; }     // expired key: log in again once
+    if (e && qrzExpired(e)) { qrz.key = null; continue; }     // expired key: log in again once
     if (e) throw err(/not found/i.test(e) ? 404 : 502, /not found/i.test(e) ? 'Callsign not found on QRZ' : 'QRZ error: ' + e.slice(0, 80));
-    const lat = parseFloat(xmlTag(x, 'lat')), lon = parseFloat(xmlTag(x, 'lon')), grid = xmlTag(x, 'grid');
-    if (!Number.isFinite(lat) && !grid) throw err(404, 'QRZ has no location for this callsign (the XML subscription is needed for grid and lat/lon)');
-    const name = [xmlTag(x, 'fname'), xmlTag(x, 'name')].filter(Boolean).join(' ');
-    const v = { call: (xmlTag(x, 'call') || call).toUpperCase(), name, grid: grid || null, lat: Number.isFinite(lat) ? lat : null, lon: Number.isFinite(lon) ? lon : null, geoloc: xmlTag(x, 'geoloc'), country: xmlTag(x, 'country') };
-    qrz.cache.set(call, { t: Date.now(), v }); if (qrz.cache.size > 500) qrz.cache.delete(qrz.cache.keys().next().value);
+    const v = qrzRecord(x, call);
+    qrzRemember(call, v);
     return v;
   }
   throw err(502, 'QRZ session problem, try again');
@@ -216,103 +185,121 @@ function readRaw(req, limit) {
 }
 
 /* ---------- API ---------- */
-async function api(req, res, url) {
-  // Behind a tunnel/proxy every request arrives from 127.0.0.1; only then trust the forwarded client address.
+// Who is calling: the client address (the forwarded one only behind a trusted tunnel/proxy; there every request arrives from 127.0.0.1).
+function clientIp(req) {
   const fwd = process.env.EME_TRUST_PROXY ? String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() : '';
-  const p = url.pathname, ip = fwd || req.socket.remoteAddress || '?';
-  if (p === '/api/ping' && req.method === 'GET') return send(res, 200, { ok: true, service: 'eme-planner' });
-
-  if (limited(ip)) return send(res, 429, { error: 'too many failed attempts, try later' });
+  return fwd || req.socket.remoteAddress || '?';
+}
+// Throws unless the request carries the right bearer token; repeated failures lock the address out for a while.
+function authorise(req) {
+  const ip = clientIp(req);
+  if (limited(ip)) throw err(429, 'too many failed attempts, try later');
   const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
-  if (!m || !tokenOk(m[1])) { noteFail(ip); return send(res, 401, { error: 'unauthorised' }); }
+  if (!m || !tokenOk(m[1])) { noteFail(ip); throw err(401, 'unauthorised'); }
   fails.delete(ip);
-
+}
+// Runs the handler for the request's method; any other method is refused.
+const byMethod = (ctx, handlers) => {
+  if (!Object.hasOwn(handlers, ctx.req.method)) throw err(405, 'method not allowed');
+  return handlers[ctx.req.method](ctx);
+};
+async function routeIonosphere({ res }) {
+  // global public maps only: nothing about you is sent to NOAA. Cached for 6 h in DATA (shared by the sandbox: it is not your data).
+  try { return send(res, 200, await require('./iono.js').get(DATA)); } catch (e) { throw err(502, 'ionosphere data unavailable: ' + (e.message || e)); }
+}
+async function routeQrz({ res, url }) {
+  const call = (url.searchParams.get('call') || '').trim().toUpperCase();
+  if (!call) return send(res, 200, { configured: !!qrzCreds() });
+  if (!/^[A-Z0-9]{1,4}\/?[A-Z0-9]{1,8}(\/[A-Z0-9]{1,4})?$/.test(call) || call.length > 15) throw err(400, 'not a valid callsign');
+  return send(res, 200, await qrzLookup(call));
+}
+function routeSandboxReset({ res, D }) {
+  if (!D.sandbox) throw err(400, 'only valid with the sandbox header');
+  for (const d of [D.SCANS, D.BACKUPS, D.TRASH, D.PHOTOS]) { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); }
+  fs.rmSync(D.STATE, { force: true });
+  return send(res, 200, { ok: true });
+}
+async function putState({ req, res, D }) {
+  const body = await readBody(req), cur = getState(D);
+  if (!Number.isInteger(body.ifRev)) throw err(400, 'ifRev (integer) required');
+  const bad = validState(body.data); if (bad) throw err(400, bad);
+  if (body.ifRev !== cur.rev) return send(res, 409, { error: 'revision conflict', current: cur });
+  if (cur.data) { fs.writeFileSync(path.join(D.BACKUPS, 'state-' + String(cur.rev).padStart(6, '0') + '-' + Date.now() + '.json'), JSON.stringify(cur)); pruneDir(D.BACKUPS, KEEP_BACKUPS); }
+  const next = { rev: cur.rev + 1, updatedAt: new Date().toISOString(), data: body.data };
+  writeJSON(D.STATE, next);
+  return send(res, 200, { rev: next.rev, updatedAt: next.updatedAt });
+}
+const routeState = ctx => byMethod(ctx, { GET: ({ res, D }) => send(res, 200, getState(D)), PUT: putState });
+function listScans({ res, D }) {
+  const list = fs.readdirSync(D.SCANS).filter(f => f.endsWith('.json')).map(f => readJSON(path.join(D.SCANS, f), null)).filter(Boolean)
+    .map(s => ({ id: s.id, createdAt: s.createdAt, label: s.label, source: s.source, bin: s.bin, maxEl: Math.max(0, ...s.el), lat: s.lat, lon: s.lon }))
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  return send(res, 200, list);
+}
+const arrOrNull = v => (Array.isArray(v) ? v : null);
+const objOrNull = v => (isObj(v) ? v : null);
+const numOrNull = v => (finite(v) ? v : null);
+// The stored form of an uploaded scan: only known fields, with anything of the wrong type replaced by null.
+function scanRecord(id, b) {
+  return { id, createdAt: new Date().toISOString(), label: String(b.label || 'Untitled').slice(0, 80),
+    source: ['scan', 'photo', 'manual'].includes(b.source) ? b.source : 'manual', bin: b.bin, el: b.el,
+    ty: arrOrNull(b.ty), dp: arrOrNull(b.dp), tq: arrOrNull(b.tq), photo: objOrNull(b.photo), lat: numOrNull(b.lat), lon: numOrNull(b.lon), meta: objOrNull(b.meta) };
+}
+async function postScan({ req, res, D }) {
+  const b = await readBody(req);
+  if (!validHorizon({ bin: b.bin, el: b.el, ty: b.ty, dp: b.dp, tq: b.tq, photo: b.photo })) throw err(400, 'bad horizon');
+  if (fs.readdirSync(D.SCANS).length >= MAX_SCANS) throw err(409, 'too many saved scans, delete some');
+  const id = Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), scan = scanRecord(id, b);
+  writeJSON(path.join(D.SCANS, id + '.json'), scan);
+  return send(res, 201, { id, createdAt: scan.createdAt });
+}
+const routeScans = ctx => byMethod(ctx, { GET: listScans, POST: postScan });
+// Panorama photos taken during a live scan: raw JPEG bytes, stored beside the scans. Only valid JPEGs are accepted.
+async function putPhoto({ req, res, D, m }) {
+  const file = path.join(D.PHOTOS, m[1] + '.jpg');
+  if (!fs.existsSync(file) && fs.readdirSync(D.PHOTOS).length >= MAX_PHOTOS) throw err(409, 'too many stored photos');
+  const buf = await readRaw(req, MAX_PHOTO);
+  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) throw err(400, 'not a JPEG');
+  fs.writeFileSync(file + '.tmp', buf); fs.renameSync(file + '.tmp', file);
+  return send(res, 200, { ok: true, bytes: buf.length });
+}
+const getPhoto = ({ res, D, m }) => send(res, 200, fs.readFileSync(path.join(D.PHOTOS, m[1] + '.jpg')), { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600' });
+function deletePhoto({ res, D, m }) {
+  fs.renameSync(path.join(D.PHOTOS, m[1] + '.jpg'), path.join(D.TRASH, Date.now() + '-photo-' + m[1] + '.jpg')); pruneDir(D.TRASH, KEEP_TRASH);
+  return send(res, 200, { ok: true });
+}
+function routePhoto(ctx) {
+  if (ctx.req.method !== 'PUT' && !fs.existsSync(path.join(ctx.D.PHOTOS, ctx.m[1] + '.jpg'))) throw err(404, 'not found');
+  return byMethod(ctx, { PUT: putPhoto, GET: getPhoto, DELETE: deletePhoto });
+}
+// soft delete: move to trash, never lose a scan by accident
+function deleteScan({ res, D, m }) {
+  fs.renameSync(path.join(D.SCANS, m[1] + '.json'), path.join(D.TRASH, Date.now() + '-' + m[1] + '.json')); pruneDir(D.TRASH, KEEP_TRASH);
+  return send(res, 200, { ok: true });
+}
+function routeScan(ctx) {
+  const file = path.join(ctx.D.SCANS, ctx.m[1] + '.json');
+  if (!fs.existsSync(file)) throw err(404, 'not found');
+  return byMethod(ctx, { GET: ({ res }) => send(res, 200, readJSON(file, null)), DELETE: deleteScan });
+}
+// [method or null for any, path pattern, handler]; the first match wins. A path with a method nobody handles is "not found".
+const ROUTES = [
+  ['GET', /^\/api\/ionosphere$/, routeIonosphere], ['GET', /^\/api\/qrz$/, routeQrz], ['DELETE', /^\/api\/sandbox$/, routeSandboxReset],
+  [null, /^\/api\/state$/, routeState], [null, /^\/api\/scans$/, routeScans],
+  [null, /^\/api\/photos\/([a-z0-9]{1,40})$/, routePhoto], [null, /^\/api\/scans\/([a-z0-9]{1,40})$/, routeScan]
+];
+async function api(req, res, url) {
+  if (url.pathname === '/api/ping' && req.method === 'GET') return send(res, 200, { ok: true, service: 'eme-planner' });
+  authorise(req);
   // Requests marked as sandbox work on a completely separate dataset: they cannot read or change the real one.
   const D = dataset(req.headers['x-eme-sandbox'] === '1');
-
-  if (p === '/api/ionosphere' && req.method === 'GET') {
-    // global public maps only: nothing about you is sent to NOAA. Cached for 6 h in DATA (shared by the sandbox: it is not your data).
-    try { return send(res, 200, await require('./iono.js').get(DATA)); } catch (e) { throw err(502, 'ionosphere data unavailable: ' + (e.message || e)); }
-  }
-  if (p === '/api/qrz' && req.method === 'GET') {
-    const call = (url.searchParams.get('call') || '').trim().toUpperCase();
-    if (!call) return send(res, 200, { configured: !!qrzCreds() });
-    if (!/^[A-Z0-9]{1,4}\/?[A-Z0-9]{1,8}(\/[A-Z0-9]{1,4})?$/.test(call) || call.length > 15) throw err(400, 'not a valid callsign');
-    return send(res, 200, await qrzLookup(call));
-  }
-
-  if (p === '/api/sandbox' && req.method === 'DELETE') {
-    if (!D.sandbox) throw err(400, 'only valid with the sandbox header');
-    for (const d of [D.SCANS, D.BACKUPS, D.TRASH, D.PHOTOS]) { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); }
-    fs.rmSync(D.STATE, { force: true });
-    return send(res, 200, { ok: true });
-  }
-
-  if (p === '/api/state') {
-    if (req.method === 'GET') return send(res, 200, getState(D));
-    if (req.method === 'PUT') {
-      const body = await readBody(req), cur = getState(D);
-      if (!Number.isInteger(body.ifRev)) throw err(400, 'ifRev (integer) required');
-      const bad = validState(body.data); if (bad) throw err(400, bad);
-      if (body.ifRev !== cur.rev) return send(res, 409, { error: 'revision conflict', current: cur });
-      if (cur.data) { fs.writeFileSync(path.join(D.BACKUPS, 'state-' + String(cur.rev).padStart(6, '0') + '-' + Date.now() + '.json'), JSON.stringify(cur)); pruneDir(D.BACKUPS, KEEP_BACKUPS); }
-      const next = { rev: cur.rev + 1, updatedAt: new Date().toISOString(), data: body.data };
-      writeJSON(D.STATE, next);
-      return send(res, 200, { rev: next.rev, updatedAt: next.updatedAt });
-    }
-    throw err(405, 'method not allowed');
-  }
-
-  if (p === '/api/scans') {
-    if (req.method === 'GET') {
-      const list = fs.readdirSync(D.SCANS).filter(f => f.endsWith('.json')).map(f => readJSON(path.join(D.SCANS, f), null)).filter(Boolean)
-        .map(s => ({ id: s.id, createdAt: s.createdAt, label: s.label, source: s.source, bin: s.bin, maxEl: Math.max(0, ...s.el), lat: s.lat, lon: s.lon }))
-        .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-      return send(res, 200, list);
-    }
-    if (req.method === 'POST') {
-      const b = await readBody(req);
-      if (!validHorizon({ bin: b.bin, el: b.el, ty: b.ty, dp: b.dp, tq: b.tq, photo: b.photo })) throw err(400, 'bad horizon');
-      if (fs.readdirSync(D.SCANS).length >= MAX_SCANS) throw err(409, 'too many saved scans, delete some');
-      const id = Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
-      const scan = { id, createdAt: new Date().toISOString(), label: String(b.label || 'Untitled').slice(0, 80), source: ['scan', 'photo', 'manual'].includes(b.source) ? b.source : 'manual',
-        bin: b.bin, el: b.el, ty: Array.isArray(b.ty) ? b.ty : null, dp: Array.isArray(b.dp) ? b.dp : null, tq: Array.isArray(b.tq) ? b.tq : null, photo: isObj(b.photo) ? b.photo : null, lat: finite(b.lat) ? b.lat : null, lon: finite(b.lon) ? b.lon : null, meta: isObj(b.meta) ? b.meta : null };
-      writeJSON(path.join(D.SCANS, id + '.json'), scan);
-      return send(res, 201, { id, createdAt: scan.createdAt });
-    }
-    throw err(405, 'method not allowed');
-  }
-
-  // Panorama photos taken during a live scan: raw JPEG bytes, stored beside the scans. Only valid JPEGs are accepted.
-  const pm = /^\/api\/photos\/([a-z0-9]{1,40})$/.exec(p);
-  if (pm) {
-    const file = path.join(D.PHOTOS, pm[1] + '.jpg');
-    if (req.method === 'PUT') {
-      if (!fs.existsSync(file) && fs.readdirSync(D.PHOTOS).length >= MAX_PHOTOS) throw err(409, 'too many stored photos');
-      const buf = await readRaw(req, MAX_PHOTO);
-      if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) throw err(400, 'not a JPEG');
-      fs.writeFileSync(file + '.tmp', buf); fs.renameSync(file + '.tmp', file);
-      return send(res, 200, { ok: true, bytes: buf.length });
-    }
-    if (!fs.existsSync(file)) throw err(404, 'not found');
-    if (req.method === 'GET') return send(res, 200, fs.readFileSync(file), { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600' });
-    if (req.method === 'DELETE') { fs.renameSync(file, path.join(D.TRASH, Date.now() + '-photo-' + pm[1] + '.jpg')); pruneDir(D.TRASH, KEEP_TRASH); return send(res, 200, { ok: true }); }
-    throw err(405, 'method not allowed');
-  }
-
-  const sm = /^\/api\/scans\/([a-z0-9]{1,40})$/.exec(p);
-  if (sm) {
-    const file = path.join(D.SCANS, sm[1] + '.json');
-    if (!fs.existsSync(file)) throw err(404, 'not found');
-    if (req.method === 'GET') return send(res, 200, readJSON(file, null));
-    if (req.method === 'DELETE') {            // soft delete: move to trash, never lose a scan by accident
-      fs.renameSync(file, path.join(D.TRASH, Date.now() + '-' + sm[1] + '.json')); pruneDir(D.TRASH, KEEP_TRASH);
-      return send(res, 200, { ok: true });
-    }
-    throw err(405, 'method not allowed');
+  for (const [method, pattern, handler] of ROUTES) {
+    const m = pattern.exec(url.pathname);
+    if (m && (method === null || method === req.method)) return handler({ req, res, url, D, m });
   }
   throw err(404, 'not found');
 }
+
 
 /* ---------- static files (strict allowlist: never the server, data or tests) ---------- */
 const ALLOWED = /^\/(index\.html|scan\.html|sites\.html|obstructions\.html|data\.html|style\.css|js\/[A-Za-z0-9_.-]+\.js)$/;

@@ -127,10 +127,12 @@
   // Moon's phase as degrees after Full Moon (0 = full, 180 = new): difference of ecliptic longitudes minus 180.
   function moonPhaseAfterFull(JD) {
     const eps = obliq((JD - 2451545) / 36525), lon = v => { const ce = cosd(eps), se = sind(eps); return Math.atan2(v[1] * ce + v[2] * se, v[0]) * R2D; };
+    // Stryker disable next-line ArithmeticOperator: subtracting or adding 180 gives the same angle modulo 360
     return norm360(lon(moonVec(JD)) - lon(sunVec(JD)) - 180);
   }
 
   const api = { refractionDeg, moonPhaseAfterFull, D2R, R2D, norm360, julian, gmstDeg, sunVec, moonVec, topo, angleBetween, vecToRaDec,
     horizToEq, eqToHoriz, eqToGal, galToEq, dopplerHz, moonIllum };
+  // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Astro = api;
 })(globalThis);   // globalThis is window in a browser

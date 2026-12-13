@@ -28,5 +28,6 @@
     { id: 'loop3', name: 'Loop III (outline)', short: 'Loop III', l: 124, b: 15.5, radius: 32.5, note: 'Centre (124 \u00b1 2, +15.5 \u00b1 3), diameter 65 \u00b1 3 deg. ' + BHS },
     { id: 'loop4', name: 'Loop IV (outline)', short: 'Loop IV', l: 315, b: 48.5, radius: 19.75, note: 'Centre (315 \u00b1 3, +48.5 \u00b1 1), diameter 39.5 \u00b1 2 deg. ' + BHS }];
   const api = { list, loops };
+  // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SkyFeatures = api;
 })(globalThis);   // globalThis is window in a browser

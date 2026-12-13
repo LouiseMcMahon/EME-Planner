@@ -32,4 +32,7 @@ check('too-low ray returns no estimate', F.rotation(io, { lat: 52, lon: -2, az: 
   const fall = Math.abs(echo(27) - echo(22)), late = Math.abs(echo(31) - echo(28));
   check('Taylor 2015: change in echo rotation at 144 MHz over the five hours after sunset is within 20 % of the measured 1080 deg', Math.abs(fall / 1080 - 1) < 0.2, fall.toFixed(0) + ' deg');
   check('Taylor 2015: only slight change after 0400 UTC (model under 100 deg from 04 to 07 UTC)', late < 100, late.toFixed(0) + ' deg'); }
+{ const throws = f => { try { f(); return false; } catch (e) { return e instanceof TypeError; } };
+  check('rotation refuses a missing or non-object position instead of a vague crash', throws(() => F.rotation({}, null, 0, 144)) && throws(() => F.rotation({}, undefined, 0, 144)) && throws(() => F.rotation({}, 5, 0, 144)));
+  check('rotation still gives null for a Moon too low', F.rotation({}, { lat: 50, lon: 0, az: 90, el: 1 }, 0, 144) === null); }
 if (fails) { console.log(fails + ' FAILED'); process.exit(1); } else console.log('All Faraday tests passed');

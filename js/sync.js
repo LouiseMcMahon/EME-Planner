@@ -61,18 +61,25 @@
     return { changed: false };
   }
 
+  // The server's state document, or null (after setting the status) when it cannot be had.
+  async function fetchRemote() {
+    let r; try { r = await api('GET', 'state'); } catch (e) { setStatus('offline'); return null; }
+    if (r.status === 401) { setStatus('signin'); return null; }
+    if (!r.ok) { setStatus('error'); return null; }
+    return r.json;
+  }
+  // The server has a newer revision: take it, unless this device has unsynced work of its own that differs (then ask the user).
+  function takeRemote(doc, c, local) {
+    const differs = local && JSON.stringify(JSON.parse(local)) !== JSON.stringify(doc.data);
+    if (local && differs && (c.dirty || c.rev === 0)) return resolve(doc);   // unsynced local work exists
+    localStorage.setItem(KEY, JSON.stringify(doc.data)); c.rev = doc.rev; c.dirty = false; c.last = Date.now(); setCfg(c); setStatus('synced');
+    return { changed: !local || differs };
+  }
   async function pullToLocal() {
-    let r; try { r = await api('GET', 'state'); } catch (e) { setStatus('offline'); return { changed: false }; }
-    if (r.status === 401) { setStatus('signin'); return { changed: false }; }
-    if (!r.ok) { setStatus('error'); return { changed: false }; }
-    const doc = r.json, c = cfg(), local = localStorage.getItem(KEY);
+    const doc = await fetchRemote(); if (!doc) return { changed: false };
+    const c = cfg(), local = localStorage.getItem(KEY);
     if (doc.rev === 0) { if (local) return pushNow(); setStatus('synced'); return { changed: false }; }
-    if (doc.rev > c.rev) {
-      const differs = local && JSON.stringify(JSON.parse(local)) !== JSON.stringify(doc.data);
-      if (local && differs && (c.dirty || c.rev === 0)) return resolve(doc);   // unsynced local work exists
-      localStorage.setItem(KEY, JSON.stringify(doc.data)); c.rev = doc.rev; c.dirty = false; c.last = Date.now(); setCfg(c); setStatus('synced');
-      return { changed: !local || differs };
-    }
+    if (doc.rev > c.rev) return takeRemote(doc, c, local);
     if (c.dirty) return pushNow();
     setStatus('synced'); return { changed: false };
   }

@@ -1,6 +1,7 @@
 /* Live skyline scanner: accumulates skyline elevations per azimuth bin from camera frames + known pose. */
 (function (root) {
   'use strict';
+  // Stryker disable next-line all: module wrapper (Node require, browser global)
   const isNode = typeof module !== 'undefined' && module.exports;
   const O = isNode ? require('./orient.js') : root.Orient;
   const P = isNode ? require('./photo.js') : root.Photo;
@@ -8,6 +9,21 @@
   const NF = 8;
   const CAP = 30;
 
+  // What column x of the frame shows: { down: true } when it is sky all the way to the bottom and above the horizon (the obstruction is unknown),
+  // otherwise the ray to the skyline and whether the skyline was cut off by the top of the picture.
+  function columnRay(fr, x) {
+    const y = fr.ys[x], { basis, H, cx, cy, fpx } = fr;
+    // Stryker disable next-line EqualityOperator: the bottom edge of a frame is never exactly level with the horizon
+    if (y >= H - 1) { const r = O.pixelRay(basis, x + 0.5, H, cx, cy, fpx); return r.el > 0 ? { down: true } : { r, clipped: false }; }   // sky all the way down
+    if (y <= 1) return { r: O.pixelRay(basis, x + 0.5, 0, cx, cy, fpx), clipped: true };
+    return { r: O.pixelRay(basis, x + 0.5, y, cx, cy, fpx), clipped: false };
+  }
+  function addFeatures(acc, b, cf, x) {
+    const a = acc.fsum[b] || (acc.fsum[b] = new Float32Array(NF));
+    // Stryker disable next-line EqualityOperator: a write one past the end of a typed array does nothing
+    for (let j = 0; j < NF; j++) a[j] += cf[x * NF + j];
+    acc.fcnt[b]++;
+  }
   class SkylineScanner {
     constructor(bin = 5) {
       this.bin = bin; this.n = Math.round(360 / bin);
@@ -21,44 +37,58 @@
     // frame: { ys, W, H, fpx, basis, offset, cf?, tag? }  offset = degrees added to sensor azimuth to get true azimuth.
     // cf = per-column image features (Tagger.columnFeatures); tag = obstruction type the user says they are pointing at (or null).
     addFrame(f) {
-      const { ys, W, H, fpx, basis, offset, cf, tag } = f, cx = W / 2, cy = H / 2, n = this.n;
-      const fsum = cf ? Array.from({ length: n }, () => null) : null, fcnt = new Int32Array(n);
-      const exact = new Float32Array(n).fill(-1), low = new Float32Array(n).fill(-1);
-      let needUp = 0, needDown = 0, used = 0;
+      const acc = this.scanColumns(f);
+      this.commitHeights(acc);
+      const touched = this.commitFeatures(acc, f.tag);
+      return { needUp: acc.needUp / f.W, needDown: acc.needDown / f.W, used: acc.used / f.W, touched };
+    }
+    // Walk the frame's columns: the highest exact skyline and the highest clipped (cut off by the top of the picture) elevation per bin,
+    // how much of the frame needs tilting up or down, and the summed image features per bin.
+    scanColumns(f) {
+      const { W, cf } = f, n = this.n, fr = { ys: f.ys, W, H: f.H, fpx: f.fpx, basis: f.basis, cx: W / 2, cy: f.H / 2 };
+      const acc = { exact: new Float32Array(n).fill(-1), low: new Float32Array(n).fill(-1), needUp: 0, needDown: 0, used: 0,
+        fsum: cf ? [] : null, fcnt: new Int32Array(n) };
       for (let x = 0; x < W; x++) {
-        const y = ys[x];
-        let r, clipped = false;
-        if (y >= H - 1) {                           // sky all the way down: skyline is below the frame
-          r = O.pixelRay(basis, x + 0.5, H, cx, cy, fpx);
-          if (r.el > 0) { needDown++; continue; }   // obstruction unknown but could be anywhere below
-        } else if (y <= 1) { clipped = true; needUp++; r = O.pixelRay(basis, x + 0.5, 0, cx, cy, fpx); }
-        else r = O.pixelRay(basis, x + 0.5, y, cx, cy, fpx);
-        const el = Math.max(0, r.el), b = Math.floor(O.norm360(r.az + offset) / this.bin) % n;
-        if (clipped) low[b] = Math.max(low[b], el); else exact[b] = Math.max(exact[b], el);
-        used++;
-        if (cf && !clipped && cf[x * NF + 7] > 0) { const a = fsum[b] || (fsum[b] = new Float32Array(NF)); for (let j = 0; j < NF; j++) a[j] += cf[x * NF + j]; fcnt[b]++; }
+        const col = columnRay(fr, x);
+        if (col.down) { acc.needDown++; continue; }          // obstruction unknown but could be anywhere below
+        if (col.clipped) acc.needUp++;
+        const el = Math.max(0, col.r.el), b = Math.floor(O.norm360(col.r.az + f.offset) / this.bin) % n, side = col.clipped ? acc.low : acc.exact;
+        side[b] = Math.max(side[b], el);
+        acc.used++;
+        if (cf && !col.clipped && cf[x * NF + 7] > 0) addFeatures(acc, b, cf, x);
       }
-      for (let b = 0; b < n; b++) {
+      return acc;
+    }
+    // Fold one frame's per-bin heights into the cells: exact readings are kept (last CAP), clipped ones only raise the "needs tilting up" floor.
+    commitHeights(acc) {
+      for (let b = 0; b < this.n; b++) {
         const c = this.cells[b];
-        if (exact[b] >= 0 && exact[b] >= low[b]) { c.vals.push(exact[b]); if (c.vals.length > CAP) c.vals.shift(); }
-        else if (low[b] >= 0) c.lows = Math.max(c.lows, low[b]);
+        if (acc.exact[b] >= 0 && acc.exact[b] >= acc.low[b]) { c.vals.push(acc.exact[b]); if (c.vals.length > CAP) c.vals.shift(); }
+        else c.lows = Math.max(c.lows, acc.low[b]);
       }
+    }
+    // Fold the frame's image features into the bins seen in at least 3 columns, and note the tag you said applies; returns the bins touched.
+    commitFeatures(acc, tag) {
       const touched = [];
-      if (fsum) for (let b = 0; b < n; b++) {
-        if (fcnt[b] < 3) continue;
-        const c = this.cells[b], mean = Array.from(fsum[b], v => v / fcnt[b]);
-        for (let j = 0; j < NF; j++) c.fs[j] += mean[j]; c.fn++;
+      for (let b = 0; b < this.n; b++) {
+        if (acc.fcnt[b] < 3) continue;
+        const c = this.cells[b], mean = Array.from(acc.fsum[b], v => v / acc.fcnt[b]);
+        // Stryker disable next-line EqualityOperator: a write one past the end of a typed array does nothing
+        for (let j = 0; j < NF; j++) c.fs[j] += mean[j];
+        c.fn++;
+        // Stryker disable next-line EqualityOperator: a write one past the end of a typed array does nothing
         if (c.fn > 300) { for (let j = 0; j < NF; j++) c.fs[j] *= 0.5; c.fn *= 0.5; }
         if (tag !== undefined && tag !== null) c.tag = tag;
         touched.push({ b, f: mean });
       }
-      return { needUp: needUp / W, needDown: needDown / W, used: used / W, touched };
+      return touched;
     }
 
     // Record a deliberate measurement (e.g. user aimed at the top of an obstruction and tapped)
     markExact(az, el, widthDeg = 10) {
       for (let b = 0; b < this.n; b++) {
         const c = (b + 0.5) * this.bin, d = Math.abs(((c - az + 540) % 360) - 180);
+        // Stryker disable next-line EqualityOperator: d comes from a subtraction coarser than the limit's last digits, so the two are never equal
         if (d <= widthDeg / 2 + this.bin / 2 - 0.01) { const cell = this.cells[b]; cell.vals = new Array(6).fill(Math.max(0, el)); cell.lows = 0; }
       }
     }
@@ -67,7 +97,7 @@
       const c = this.cells[i], v = c.vals;
       let el = null, status = 'none';
       if (v.length) { const s = v.slice().sort((a, b) => a - b); el = s[Math.floor(s.length / 2)]; status = v.length >= 4 ? 'ok' : 'few'; }
-      if (c.lows > 0 && (el === null || c.lows > el + 1)) { el = Math.max(el === null ? 0 : el, c.lows); status = 'up'; }
+      if (c.lows > 0 && (el === null || c.lows > el + 1)) { el = c.lows; status = 'up'; }
       return { el, status, n: v.length };
     }
 
@@ -115,5 +145,6 @@
   }
 
   const api = { SkylineScanner };
+  // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (isNode) module.exports = api; else root.Scanner = api;
 })(globalThis);   // globalThis is window in a browser

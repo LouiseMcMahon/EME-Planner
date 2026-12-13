@@ -9,12 +9,14 @@
   // Per-column mean luminance, high-passed (so edges and texture dominate, not overall exposure)
   function profile(data, W, H) {
     const p = new Float32Array(W);
+    // Stryker disable next-line EqualityOperator: a write one past the end of a typed array does nothing
     for (let x = 0; x < W; x++) {
       let s = 0, n = 0;
       for (let y = 0; y < H; y += 2) { const i = (y * W + x) * 4; s += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]; n++; }
       p[x] = s / n;
     }
     const q = new Float32Array(W), R = 8;
+    // Stryker disable next-line EqualityOperator: a write one past the end of a typed array does nothing
     for (let x = 0; x < W; x++) {
       let s = 0, n = 0;
       for (let k = Math.max(0, x - R); k <= Math.min(W - 1, x + R); k++) { s += p[k]; n++; }
@@ -34,10 +36,10 @@
       if (r > best) { best = r; bi = d + maxS; }
     }
     let d = bi - maxS;
-    if (bi > 0 && bi < c.length - 1) {           // parabolic sub-pixel refinement
-      const y0 = c[bi - 1], y1 = c[bi], y2 = c[bi + 1], den = y0 - 2 * y1 + y2;
-      if (Math.abs(den) > 1e-9) d += 0.5 * (y0 - y2) / den;
-    }
+    // Parabolic sub-pixel refinement; at either end of the search a neighbour is missing, den is NaN and the comparison is false
+    const y0 = c[bi - 1], y1 = c[bi], y2 = c[bi + 1], den = y0 - 2 * y1 + y2;
+    // Stryker disable next-line EqualityOperator: den never lands exactly on 1e-9
+    if (Math.abs(den) > 1e-9) d += 0.5 * (y0 - y2) / den;
     return { d, q: best };
   }
 
@@ -60,10 +62,14 @@
       const prof = profile(frame.data, frame.W, frame.H);
       if (!this.ref) { this.ref = { prof, basis: frame.basis }; return null; }
       const th = yawBetween(this.ref.basis, frame.basis);
+      // Stryker disable next-line EqualityOperator: th never equals the step exactly
       if (Math.abs(th) < this.minStep) return null;
-      const s = shift(this.ref.prof, prof, Math.min(this.maxS, Math.floor(frame.W / 3)));
+      const lim = Math.min(this.maxS, Math.floor(frame.W / 3)), s = shift(this.ref.prof, prof, lim);
       let accepted = false;
-      if (s.q > 0.6 && Math.abs(s.d) < Math.min(this.maxS, Math.floor(frame.W / 3)) - 2 && s.d * th < 0) {   // image must move opposite to the pan
+      // Stryker disable next-line ArithmeticOperator: d * th and d / th have the same sign
+      const opposite = s.d * th < 0;   // the image must move opposite to the pan
+      // Stryker disable next-line EqualityOperator: q and |d| never land exactly on their limits
+      if (s.q > 0.6 && Math.abs(s.d) < lim - 2 && opposite) {
         this.pairs.push({ th, d: s.d, fpx: -s.d / th }); this.span += Math.abs(th) * R2D; accepted = true;
       }
       this.ref = { prof, basis: frame.basis };
@@ -80,5 +86,6 @@
   }
 
   const api = { profile, shift, yawBetween, FovCalibrator };
+  // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FovCal = api;
 })(globalThis);   // globalThis is window in a browser

@@ -30,7 +30,7 @@ Settings, your obstruction profile and DX stations are stored in the browser (lo
 ## Backend (saving your data)
 
 ```
-node server/server.js        # no npm install needed, Node 18+
+npm start                     # same as: node server/server.js (no npm install needed to run it, Node 18+; PORT=8788 to change the port)
 ```
 
 It serves the app and keeps your settings, obstruction profile, DX stations and every saved scan as plain JSON in `data/` (backups of the last 30 versions of your state are kept in `data/backups/`). On first run it prints a sign-in link containing your access token; open it once per device. The token is also in `data/token.txt`.
@@ -61,10 +61,17 @@ node test/sky-test.js        # Haslam map, scaling, beam smoothing
 node test/skyfeatures-test.js  # sky chart label positions against catalogue values and the map
 node test/link-test.js       # link budget: Handbook tables, other sources, measured echoes, spatial offset, new bands, ITU atmosphere vs Handbook, Sun above 15 GHz
 node test/echo-test.js       # Moon echo: brightness profile vs Taylor 2010, libration spread vs his table and Fig. 4, w50/w10 vs measured, W5LUA stations
-node test/prop-test.js       # ground gain vs OZ1RH, rain vs ITU P.838 Table 5, cloud, refraction vs P.834 Table 1, Q65 modes vs WSJT-X, polarisation
-node test/linkcalc-test.js  # the link-budget numbers (logic moved out of app.js), band table, Faraday wiring, site statistics
-node test/scanview-test.js  # the scanner page's wording and how a scan is merged into the planner state
+node test/prop-test.js       # ground gain vs OZ1RH, rain vs ITU P.838 Table 5, cloud, refraction vs P.834 Table 1, Q65 modes vs WSJT-X, polarisation
+node test/linkcalc-test.js  # the link-budget numbers (logic moved out of app.js), band table, Faraday wiring, site statistics
+node test/datatables-test.js  # the numbers and tables on data.html, built from the models
+node test/obstructview-test.js  # wording, painting and import rules behind the obstruction page
+node test/scanview-test.js  # the scanner page's wording and how a scan is merged into the planner state
 node test/planview-test.js  # formatting, colours, verdict text and sky-feature positions for the planner page
+node test/pageview-test.js  # the planner page's tables, hints, site comparison and link-budget card wording
+node test/appstate-test.js  # saved settings, time formatting, DX station and site lists, input cleaning
+node test/draw-test.js       # sky chart, day-detail chart and timeline drawing (against a recording canvas)
+node test/<module>-snapshot-test.js  # one per logic module: its exact output for many inputs (boundaries, fake models) against a stored fingerprint in test/snapshots.json (see test/snap.js)
+#   to accept a deliberate change:  SNAP_UPDATE=1 node test/<module>-snapshot-test.js   (review data.html first if a documented number moved)
 node test/horizons-test.js   # Moon position, distance and Doppler against JPL Horizons
 node test/wmm-test.js        # magnetic model against NOAA's official test values
 node test/faraday-test.js    # Faraday rotation physics, geometry, real-map plausibility, K1JT's measured night (2-3 Jan 2015)
@@ -77,11 +84,14 @@ node test/server-test.js     # backend (uses mock QRZ and mock NOAA servers; nev
 ```
 npm test                   # every unit test file in test/, one pass/fail line each (tools/run-tests.js)
 npm run test:mutation      # mutation testing with Stryker: every listed module must have ZERO surviving mutants
+node tools/mutate.js --force           # same, but rerun modules even if nothing they depend on changed
+node tools/mutate.js js/wmm.js         # one module
+node tools/mutate.js --command js/wmm.js   # one module with Stryker's plain command runner (slow cross-check of the fast runner)
 npm run lint               # ESLint: correctness errors, plus a ratchet on file/function size and complexity (tools/lint-baseline.json)
 npm run test:e2e           # front-end tests in a real browser (Playwright), against a throwaway server on port 8815, sandbox mode
 ```
 
-- **Mutation testing** (`tools/mutate.js`, list in `tools/mutation-modules.json`) changes the code in small ways (flips a `+`, drops a condition) and requires the module's tests to fail every time. A surviving mutant means a behaviour no test pins down. The threshold is 100 % and must not be lowered. `js/wmm.js` is at zero; the other modules are on the `pending` list, which may only shrink, and the tool refuses to run if a new `js/*.js` file is on neither list. A mutant that truly cannot change behaviour (an "equivalent" mutant) is excluded in the source with `// Stryker disable next-line <mutator>: <reason>`, and the reason is reviewed like any other change.
+- **Mutation testing** (`tools/mutate.js`, list in `tools/mutation-modules.json`) changes the code in small ways (flips a `+`, drops a condition) and requires the module's tests to fail every time. A surviving mutant means a behaviour no test pins down. The threshold is 100 % and must not be lowered. `js/wmm.js` is at zero; the other modules are on the `pending` list, which may only shrink, and the tool refuses to run if a new `js/*.js` file is on neither list. **How it is made fast.** `tools/stryker-snap-runner.mjs` is a Stryker test runner for these plain-script tests: it runs them inside the Stryker worker (no new process per mutant), records which snapshot or test file reaches each mutant (per-test coverage) so a mutant only runs the tests that cover it, and stops runaway loops with Stryker's hit limit. `tools/mutate.js` mutates up to four modules at once (`--jobs=N`), and skips a module whose files, tests, files they require, `test/data`, snapshots, runner and Stryker settings are unchanged since its last clean run (kept in `reports/mutation/passed.json`; `--force` ignores it). Use `--force` before a release. The `js/skymap.js` run (real-map smoothing under instrumentation) is the slowest and sets the length of a full run. A mutant that truly cannot change behaviour (an "equivalent" mutant) is excluded in the source with `// Stryker disable next-line <mutator>: <reason>`, and the reason is reviewed like any other change.
 - **E2E** (`test/e2e/*.spec.js`) opens the real pages in sandbox mode (`?sandbox=1`) with a throwaway data folder, so your data and your running servers are never touched. It uses Playwright's Chromium (`npx playwright install chromium`); set `E2E_CHANNEL=msedge` or `chrome` to use a browser you already have.
 - Neither needs a display or anything beyond Node and a browser, so both can run unchanged on a GitHub runner later (not set up yet).
 

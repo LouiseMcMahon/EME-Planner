@@ -7,31 +7,42 @@
  * Station position: Princeton, NJ, approximate (40.35 N, 74.65 W); the paper does not print the coordinates.
  * Magnetic field: WMM2025 extrapolated back to 2015 (outside its valid range); we also report the result with the 2025 field to show the sensitivity. */
 const fs = require('fs'), path = require('path');
-const A = require('../js/astro.js'), F = require('../js/faraday.js'), WMM = require('../js/wmm.js');
+const A = require('../js/astro.js'), F = require('../js/faraday.js');
 const dir = process.argv[2]; if (!dir) { console.error('give the folder with the two IONEX files'); process.exit(1); }
 
-function readIonex(file) {
-  const L = fs.readFileSync(file, 'utf8').split(/\r?\n/), maps = []; let hdr = {}, i = 0;
+const nums = (line, a, b) => line.slice(a, b).trim().split(/\s+/).map(Number);
+// Header fields we need (grid limits, TEC exponent, shell height); returns the header and the line index after END OF HEADER.
+function readHeader(L) {
+  const hdr = {}; let i = 0;
   for (; i < L.length; i++) {
     const lab = L[i].slice(60).trim();
-    if (lab === 'LAT1 / LAT2 / DLAT') hdr.lat = L[i].slice(0, 60).trim().split(/\s+/).map(Number);
-    if (lab === 'LON1 / LON2 / DLON') hdr.lon = L[i].slice(0, 60).trim().split(/\s+/).map(Number);
+    if (lab === 'LAT1 / LAT2 / DLAT') hdr.lat = nums(L[i], 0, 60);
+    if (lab === 'LON1 / LON2 / DLON') hdr.lon = nums(L[i], 0, 60);
     if (lab === 'EXPONENT') hdr.exp = Number(L[i].slice(0, 60));
-    if (lab === 'HGT1 / HGT2 / DHGT') hdr.h = Number(L[i].slice(0, 60).trim().split(/\s+/)[0]);
+    if (lab === 'HGT1 / HGT2 / DHGT') hdr.h = nums(L[i], 0, 60)[0];
     if (lab === 'END OF HEADER') break;
   }
-  const nlon = Math.round((hdr.lon[1] - hdr.lon[0]) / hdr.lon[2]) + 1;
-  let cur = null, rows = null;
-  for (; i < L.length; i++) {
-    const lab = L[i].slice(60).trim();
-    if (lab === 'START OF TEC MAP') { cur = { grid: {} }; }
-    else if (lab === 'EPOCH OF CURRENT MAP' && cur) { const v = L[i].slice(0, 60).trim().split(/\s+/).map(Number); cur.t = Date.UTC(v[0], v[1] - 1, v[2], v[3], v[4], v[5]); }
-    else if (lab === 'LAT/LON1/LON2/DLON/H' && cur) { const s = L[i].slice(0, 60); const lat = Number(s.slice(2, 8)); rows = []; cur.grid[lat] = rows; }
-    else if (lab === 'END OF TEC MAP') { maps.push(cur); cur = null; }
-    else if (lab === 'START OF RMS MAP') break;
-    else if (cur && rows && rows.length < nlon) { for (let k = 0; k + 5 <= L[i].length && rows.length < nlon; k += 5) rows.push(Number(L[i].slice(k, k + 5))); }
-  }
-  return { hdr, nlon, maps };
+  return { hdr, next: i };
+}
+// The five-character values of a map line, added to the current latitude row until it holds nlon values.
+function addValues(line, rows, nlon) {
+  for (let k = 0; k + 5 <= line.length && rows.length < nlon; k += 5) rows.push(Number(line.slice(k, k + 5)));
+}
+// One line of a map body: a new map, its epoch, a new latitude row, the end of a map, or values for the current row.
+function readMapLine(line, st, nlon) {
+  const lab = line.slice(60).trim();
+  if (lab === 'START OF TEC MAP') st.cur = { grid: {} };
+  else if (!st.cur) return;
+  else if (lab === 'EPOCH OF CURRENT MAP') { const v = nums(line, 0, 60); st.cur.t = Date.UTC(v[0], v[1] - 1, v[2], v[3], v[4], v[5]); }
+  else if (lab === 'LAT/LON1/LON2/DLON/H') { st.rows = []; st.cur.grid[Number(line.slice(2, 8))] = st.rows; }
+  else if (lab === 'END OF TEC MAP') { st.maps.push(st.cur); st.cur = null; }
+  else if (st.rows && st.rows.length < nlon) addValues(line, st.rows, nlon);
+}
+function readIonex(file) {
+  const L = fs.readFileSync(file, 'utf8').split(/\r?\n/), { hdr, next } = readHeader(L);
+  const nlon = Math.round((hdr.lon[1] - hdr.lon[0]) / hdr.lon[2]) + 1, st = { maps: [], cur: null, rows: null };
+  for (let i = next; i < L.length && L[i].slice(60).trim() !== 'START OF RMS MAP'; i++) readMapLine(L[i], st, nlon);
+  return { hdr, nlon, maps: st.maps };
 }
 const files = ['uqrg0020.15i', 'uqrg0030.15i'].map(f => readIonex(path.join(dir, f)));
 const hdr = files[0].hdr, scale = Math.pow(10, hdr.exp), maps = files.flatMap(f => f.maps).sort((a, b) => a.t - b.t);

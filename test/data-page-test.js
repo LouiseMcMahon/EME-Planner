@@ -13,8 +13,8 @@ for (const id of ['astro', 'sky', 'features', 'link', 'faraday', 'obstructions',
 for (const t of ['Remazeilles', 'P.833', 'Meeus', 'LAMBDA', 'Published data', 'Our assumption', 'Not verified', 'Last reviewed']) check('data.html mentions ' + t, html.includes(t));
 // live values are wired
 for (const id of ['vSpec', 'vCmb', 'vG0', 'vG1', 'skyTable', 'sunTable', 'ituTable', 'gradeImpactTable', 'amFitTable', 'foliageModelsTable', 'lossTable', 'depthList', 'mBare', 'mLeaf', 'mEver', 'tagConf', 'featTable', 'coldTable', 'hotTable', 'sunFluxTable', 'linkLossTable', 'linkNoiseTable', 'bandTable', 'atmTable', 'echoTable', 'vTmoon2', 'vMoonA', 'vMoonB', 'vSpreadMed', 'vSpreadMax']) check('data.html has live slot ' + id, html.includes('id="' + id + '"'));
-const dj = fs.readFileSync(path.join(__dirname, '..', 'js', 'data.js'), 'utf8');
-for (const k of ['M.SPEC', 'M.CMB', 'M.GRADE', 'Lk.SUN_FLUX', 'M.DEPTHS', 'M.ITU_WOODLAND', 'M.DEF_LOSS', 'T.MIN_CONF']) check('js/data.js reads ' + k, dj.includes(k));
+const dj = fs.readFileSync(path.join(__dirname, '..', 'js', 'datatables.js'), 'utf8');
+for (const k of ['M.SPEC', 'M.CMB', 'M.GRADE', 'Lk.SUN_FLUX', 'M.DEPTHS', 'M.ITU_WOODLAND', 'M.DEF_LOSS', 'T.MIN_CONF']) check('js/datatables.js reads ' + k, dj.includes(k));
 // the last-reviewed date is a real date, not in the future
 const m = /id="reviewed">(\d{4}-\d{2}-\d{2})</.exec(html); check('Last reviewed is a valid date', !!m && !isNaN(Date.parse(m[1])) && Date.parse(m[1]) <= Date.now() + 864e5, m && m[1]);
 

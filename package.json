@@ -4,6 +4,7 @@
   "private": true,
   "description": "EME (Earth-Moon-Earth) planner",
   "scripts": {
+    "start": "node server/server.js",
     "test": "node tools/run-tests.js",
     "test:mutation": "node tools/mutate.js",
     "test:e2e": "playwright test",

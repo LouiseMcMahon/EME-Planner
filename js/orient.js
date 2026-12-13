@@ -45,6 +45,7 @@
 
   const angleBetween = (a, b) => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) * R2D;
 
-  const api = { rotMatrix, cameraBasis, azEl, pixelRay, angleBetween, norm360 };
+  const api = { matMul: mm, matVec: mv, rotMatrix, cameraBasis, azEl, pixelRay, angleBetween, norm360 };
+  // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Orient = api;
 })(globalThis);   // globalThis is window in a browser
