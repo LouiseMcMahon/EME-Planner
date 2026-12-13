@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const A = window.Astro, M = window.Model, Link = window.Link, PV = window.PlanView, PG = window.PageView, LV = window.LinkView, LC = window.LinkCalc;
-  const AS = window.AppState, SD = window.SkyDraw, DD = window.DayDraw, T = AS.time, clamp = AS.clamp, DAY = AS.DAY;
+  const AS = window.AppState, SL = window.SkedLoss, SD = window.SkyDraw, DD = window.DayDraw, T = AS.time, clamp = AS.clamp, DAY = AS.DAY;
   const $ = id => document.getElementById(id), ENV = window.EME_ENV || { key: k => k };
   const STORE_KEY = ENV.key('eme-planner-v1'), SKYPH_KEY = ENV.key('eme-skyphoto'), SKYLAB_KEY = ENV.key('eme-skylabels'), STEP = 2, perDay = () => 1440 / STEP;
   const S = AS.fromSaved((() => { try { return JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { return null; } })());
@@ -16,7 +16,9 @@
   const dx = () => AS.stations.selected(S), fmtD = t => T.date(t, S.tz), fmtT = t => T.hhmm(t, S.tz);
   const selDay = () => clamp(Math.floor((run.scrubT - run.startMs) / DAY), 0, S.days - 1), dayMin = () => (run.scrubT - run.startMs - selDay() * DAY) / 60000;
   const dayFrac = () => (run.scrubT - run.startMs - selDay() * DAY) / DAY, linkCtx = () => ({ S, dx: dx(), iono: ion.io });
-  const sampleAt = t => run.samples[clamp(Math.round((t - run.startMs) / (STEP * 60000)), 0, run.samples.length - 1)];
+  const idxAt = t => clamp(Math.round((t - run.startMs) / (STEP * 60000)), 0, run.samples.length - 1), sampleAt = t => run.samples[idxAt(t)];
+  // How much loss each mutual moment has compared with the best one (SkedLoss), recomputed only when the samples or your antenna change.
+  const skedCache = SL.cache(), sked = () => (dx() ? skedCache.get(run.samples, SL.options(S, (S.ants || {})[S.freq], dx())) : null);
   const val = (id, v) => { $(id).value = v === undefined || v === null ? '' : v; };
   const antFor = () => { S.ants = S.ants || {}; return S.ants[S.freq] || (S.ants[S.freq] = {}); };
   const wire = list => list.forEach(([id, ev, fn]) => $(id).addEventListener(ev, fn));
@@ -66,7 +68,7 @@
     timeline() {
       const h = DD.timelineHeight(S.days), { ctx, w } = this.setup($('timeline'), h);
       DD.timeline(ctx, w, h, { samples: run.samples, days: S.days, cnt: perDay(), selDay: selDay(), scrubFrac: dayFrac(), nowFrac: (Date.now() - run.startMs) / DAY,
-        hasDx: !!dx(), dxMinEl: S.dxMinEl, dayLabel: day => fmtD(run.startMs + day * DAY) });
+        hasDx: !!dx(), dxMinEl: S.dxMinEl, dayLabel: day => fmtD(run.startMs + day * DAY), mutualCol: dx() && sked().colors });
     },
     all() { this.sky(); this.detail(); this.timeline(); },
   };
@@ -84,8 +86,7 @@
       const lk = AS.linkOf(S);
       $('lkMode').value = lk.mode; $('lkPartner').value = lk.partner; $('lkPGain').value = lk.pGain; $('lkPPw').value = lk.pPw; $('lkBw').value = lk.bw; $('lkSnr').value = lk.snr;
       $('lkCustomRow').style.display = lk.partner === 'custom' ? '' : 'none'; $('lkCustomMode').style.display = lk.mode === 'custom' ? '' : 'none';
-      const mode = lk.mode === 'custom' ? { name: 'Custom', bw: lk.bw, snr: lk.snr } : Link.MODES.find(m => m.id === lk.mode);
-      const r = LV.card(linkCtx(), sampleAt(run.scrubT), (S.ants || {})[S.freq], lk, mode, ion.msg);
+      const r = LV.card(linkCtx(), sampleAt(run.scrubT), (S.ants || {})[S.freq], lk, AS.modeOf(lk, Link.MODES), ion.msg);
       $('linkOut').innerHTML = r.html;
       if (r.needIono) setTimeout(loadIono, 0);
     },
@@ -94,7 +95,7 @@
       const s = sampleAt(run.scrubT), d = dx(), nv = PV.nowVerdict(s, d, S), v = $('verdict');
       $('atTime').textContent = fmtD(run.scrubT) + ' ' + fmtT(run.scrubT) + ' ' + T.label(S.tz);
       $('nowGrid').innerHTML = PG.nowGrid(s, d, S, A.dopplerHz(run.scrubT, S.lat, S.lon, S.freq), A.moonIllum(A.julian(run.scrubT)));
-      v.className = 'verdict ' + nv.cls; v.textContent = nv.msg;
+      v.className = 'verdict ' + nv.cls; v.textContent = nv.msg + (sked() ? SL.note(sked().excess[idxAt(run.scrubT)]) : '');
     },
     fields() {
       val('loc', M.latLonToLoc(S.lat, S.lon)); val('lat', +S.lat.toFixed(4)); val('lon', +S.lon.toFixed(4));
@@ -172,7 +173,7 @@
 
   // Antenna fields, weather, ground and the link-budget controls
   const linkInputs = {
-    ant: (id, key) => () => { const v = AS.clean.field(parseFloat($(id).value)), a = antFor(); if (v === undefined) delete a[key]; else a[key] = v; save(); render.link(); },
+    ant: (id, key) => () => { const v = AS.clean.field(parseFloat($(id).value)), a = antFor(); if (v === undefined) delete a[key]; else a[key] = v; save(); render.fast(); },
     wx: (id, key) => () => { const v = AS.clean.field(parseFloat($(id).value), true); S.wx = S.wx || {}; if (v === undefined) delete S.wx[key]; else S.wx[key] = v; save(); render.link(); },
     base() {
       const b = PG.baseStation(S.freq), a = antFor();
@@ -188,7 +189,7 @@
       for (const [id, key] of [['lkPGain', 'pGain'], ['lkPPw', 'pPw'], ['lkBw', 'bw'], ['lkSnr', 'snr']]) $(id).addEventListener('change', linkInputs.pick(id, key));
       $('lkMode').innerHTML = Link.MODES.map(m => '<option value="' + m.id + '">' + m.name + '</option>').join('');
       // station height changes refraction, so the Moon track is recomputed; ground type and roughness only change the link budget
-      wire([['antPol', 'change', () => { antFor().pol = $('antPol').value; save(); render.link(); }], ['antBase', 'click', linkInputs.base],
+      wire([['antPol', 'change', () => { antFor().pol = $('antPol').value; save(); render.fast(); }], ['antBase', 'click', linkInputs.base],
         ['altM', 'change', edit(() => { S.altM = AS.clean.altitude(parseFloat($('altM').value)); })], ['ground', 'change', () => { S.ground = $('ground').value; save(); render.link(); }],
         ['roughM', 'change', () => { S.roughM = AS.clean.roughness(parseFloat($('roughM').value)); save(); render.link(); }],
         ['lkMode', 'change', linkInputs.chosen('lkMode')], ['lkPartner', 'change', linkInputs.chosen('lkPartner')]]);
@@ -267,8 +268,7 @@
       if (!list.length) { tbl.innerHTML = PG.compare.empty(); hint.textContent = ''; return; }
       hint.textContent = 'Computing…';
       setTimeout(() => {
-        const out = list.map(r => Object.assign(r, LC.siteStats(S, (la, lo, hz) => AS.meFor(S, la, lo, hz), r.site, days, d, run.startMs)));
-        out.sort((a, b) => b[d ? 'mutual' : 'usable'] - a[d ? 'mutual' : 'usable']);
+        const out = AS.sites.rank(list.map(r => Object.assign(r, LC.siteStats(S, (la, lo, hz) => AS.meFor(S, la, lo, hz), r.site, days, d, run.startMs))), !!d);
         hint.textContent = PG.compare.hint(out.length, d, days); tbl.innerHTML = PG.compare.table(out, d, S.activeSite);
       }, 30);
     },

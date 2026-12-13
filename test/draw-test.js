@@ -67,6 +67,11 @@ check('timeline: hour header, a label per day and a row of cells per day', r.tex
 check('timeline: blocked Moon hatched, Sun in beam and graded cells, DX bars, selected row highlighted, now marker', r.sets('fillStyle').includes('#2a2220') && r.sets('fillStyle').includes('#1d2a3a') && r.sets('fillStyle').includes('#4aa8ff') && r.sets('strokeStyle').includes('#5b4a45'));
 r = recorder(); DD.timeline(r.ctx, 900, DD.timelineHeight(2), tl({ hasDx: false, nowFrac: 5 }));
 check('timeline: no DX bars without a station, no now marker outside the period', !r.sets('fillStyle').includes('#1a212b') && !r.sets('fillStyle').includes('#4aa8ff'));
+const mi = samples.findIndex(s => s.mutual), mcol = samples.map((s, i) => (i === mi ? '#123456' : null));
+r = recorder(); DD.timeline(r.ctx, 900, DD.timelineHeight(2), tl({ mutualCol: mcol }));
+check('timeline: a mutual bar takes its colour from mutualCol, the others stay white', mi >= 0 && r.sets('fillStyle').includes('#123456') && r.sets('fillStyle').includes('#fff'));
+r = recorder(); DD.timeline(r.ctx, 900, DD.timelineHeight(2), tl({ mutualCol: samples.map(() => '#654321') }));
+check('timeline: mutualCol is only used for mutual samples', r.sets('fillStyle').filter(c => c === '#654321').length === samples.filter(s => s.mutual).length && r.sets('fillStyle').filter(c => c === '#fff').length === 1);
 check('timeline: height grows with the days', DD.timelineHeight(14) - DD.timelineHeight(13) === DD.TL.rowH && DD.timelineHeight(0) === DD.TL.mt + 4);
 check('timeline pick: day row and time of day', (() => { const p = DD.timelinePick(DD.TL.ml + 0.5 * (900 - DD.TL.ml - DD.TL.mr), DD.TL.mt + DD.TL.rowH * 1.5, 900, 3); return p.day === 1 && p.minutes === 720; })());
 check('timeline pick: outside the rows is nothing; the edges are clamped', DD.timelinePick(100, 2, 900, 3) === null && DD.timelinePick(100, DD.TL.mt + 3 * DD.TL.rowH + 1, 900, 3) === null

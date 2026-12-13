@@ -127,6 +127,9 @@
   ],
   "js/skymap.js": [
    "test/skymap-snapshot-test.js"
+  ],
+  "js/skedloss.js": [
+   "test/skedloss-test.js"
   ]
  },
  "pending": [],

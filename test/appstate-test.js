@@ -15,6 +15,8 @@ check('fromSaved moves a never-chosen CW comparison to JT65A', AS.fromSaved({ li
 check('fromSaved keeps CW when you chose it', AS.fromSaved({ link: { mode: 'cw', chosen: true } }).link.mode === 'cw');
 check('fromSaved leaves other modes alone', AS.fromSaved({ link: { mode: 'q65-60b' } }).link.mode === 'q65-60b');
 check('linkOf fills in missing fields without changing the saved object', (() => { const S = { link: { mode: 'cw' } }, l = AS.linkOf(S); return l.mode === 'cw' && l.bw === 50 && l.pPw === 500 && S.link.bw === undefined; })());
+check('modeOf: custom uses the entered bandwidth and SNR, otherwise the listed mode', (() => { const ms = [{ id: 'a', bw: 1 }, { id: 'b', bw: 2 }], c = AS.modeOf({ mode: 'custom', bw: 7, snr: -3 }, ms);
+  return c.name === 'Custom' && c.bw === 7 && c.snr === -3 && AS.modeOf({ mode: 'b', bw: 7 }, ms) === ms[1] && AS.modeOf({ mode: 'x' }, ms) === undefined; })());
 check('linkOf with no link settings is the defaults', AS.linkOf({}).partner === 'base' && AS.linkOf({}).snr === 3);
 
 // ---- the active site follows the working profile ----
@@ -61,6 +63,11 @@ check('selection out of range is no station', (() => { const S = AS.defaults(); 
 
 // ---- sites ----
 const S5 = AS.defaults(); S5.lat = 53; S5.lon = -2; S5.horizon.el[0] = 9;
+check('sites.rank: most mutual hours first with a DX station, most usable without', (() => {
+  const rows = () => [{ n: 'a', usable: 1, mutual: 3 }, { n: 'b', usable: 5, mutual: 2 }, { n: 'c', usable: 3, mutual: 4 }], key = l => l.map(r => r.n).join('');
+  const list = rows(), out = AS.sites.rank(list, true);
+  return key(out) === 'cab' && out === list && key(AS.sites.rank(rows(), false)) === 'bca';
+})());
 AS.sites.add(S5, 'x'.repeat(80), 'id1');
 check('add stores a copy under a name cut to 60 characters and makes it active', S5.sites.length === 1 && S5.sites[0].name.length === 60 && S5.activeSite === 'id1' && S5.sites[0].lat === 53 && S5.sites[0].horizon.el[0] === 9 && S5.sites[0].horizon !== S5.horizon);
 S5.lat = 10; S5.horizon.el[0] = 0;

@@ -3,7 +3,7 @@ const DT = require('../js/datatables.js');
 let fail = 0;
 const check = (name, ok, extra) => { if (!ok) fail++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? ': ' + extra : '')); };
 const w = { Model: require('../js/model.js'), Tagger: require('../js/tagger.js'), Link: require('../js/link.js'), SkyFeatures: require('../js/skyfeatures.js'),
-  Astro: require('../js/astro.js'), Atmos: require('../js/atmos.js'), Echo: require('../js/echo.js') };
+  Astro: require('../js/astro.js'), Atmos: require('../js/atmos.js'), Echo: require('../js/echo.js'), SkedLoss: require('../js/skedloss.js') };
 const out = DT.build(w);
 check('text values come from the models', out.text.vSpec === w.Model.SPEC && out.text.vCmb === w.Model.CMB && out.text.vTmoon === w.Link.T_MOON);
 check('the Moon phase fit is printed with a true minus sign', out.text.vMoonB === String(w.Link.MOON_PHASE_FIT.b).replace('-', '−') && out.text.vMoonA === w.Link.MOON_PHASE_FIT.a);
