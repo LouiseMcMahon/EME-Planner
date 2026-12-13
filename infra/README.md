@@ -2,7 +2,7 @@
 
 Every AWS resource is defined here; nothing is created by hand in the console. Everything runs in **eu-west-1 (Ireland)**, except the WAF web ACL, which CloudFront requires in us-east-1.
 
-Status: phase 0 (network, buckets, CloudFront, WAF). The database, sign-in, API and monitoring modules are described in their folders and come in later phases. The local server (`npm start`, port 8788 behind Tailscale) is unaffected.
+Status: all modules are written and pass `terraform validate`, but nothing has been applied to a real AWS account, so expect to fix small things on the first `plan`/`apply` (Cognito passkey settings and the Aurora engine version are the likeliest). The local server (`npm start`, port 8788 behind Tailscale) is unaffected.
 
 ## Layout
 
@@ -14,7 +14,11 @@ Status: phase 0 (network, buckets, CloudFront, WAF). The database, sign-in, API 
 | `modules/storage/` | Site, photos and cache buckets and a KMS key. Photos bucket and key are protected from `terraform destroy`. |
 | `modules/edge/` | CloudFront with Origin Access Control, security headers (same CSP as `server/server.js`, plus HSTS), photo-upload CORS, optional custom domain. |
 | `modules/waf/` | WAF web ACL: AWS managed Common and Known-bad-inputs rule groups (free) and a per-IP rate limit. |
-| `modules/database`, `auth`, `api`, `monitoring` | Later phases (see each README). |
+| `modules/database/` | Aurora Serverless v2 PostgreSQL (capacity 0 when idle, Data API, 35-day backups, KMS) and the secret for the restricted `eme_app` role. |
+| `modules/auth/` | Cognito user pool (Essentials tier: email + password, passkeys, optional authenticator-app MFA), a confidential app client, managed login, and the auth Lambda's secret. |
+| `modules/apigw/` | The HTTP API gateway (throttled, access log without headers or bodies). Separate from `api` so CloudFront can learn its address first. |
+| `modules/api/` | The five Lambdas (api, auth, iono, migrate, purge), one least-privilege IAM role each, routes, schedules, log groups. |
+| `modules/monitoring/` | Alarms to an SNS topic, a monthly budget, and CloudTrail. Set `alert_email` in the tfvars to get mail. |
 | `envs/staging`, `envs/prod` | Each calls the modules with its own state file and `*.tfvars`. |
 
 Two deliberate choices in the WAF:
@@ -43,7 +47,7 @@ $env:EME_TF_STATE_BUCKET = "<the state bucket name>"
 npm run deploy:staging
 ```
 
-This runs `terraform apply` (it shows the plan and asks before changing anything), uploads only the files the local server is allowed to serve (`test/infra-test.js` checks the list), and refreshes CloudFront. The site address is printed at the end (a `*.cloudfront.net` address until a domain is chosen). `npm run deploy:prod` does the same for production.
+This builds the Lambda bundles, runs `terraform apply` (it shows the plan and asks before changing anything), runs the database migrations through the migrate Lambda, uploads only the files the local server is allowed to serve (`test/infra-test.js` checks the list), and refreshes CloudFront. The site address is printed at the end (a `*.cloudfront.net` address until a domain is chosen). `npm run deploy:prod` does the same for production.
 
 Checks without touching AWS: `npm run lint:infra` (`terraform fmt -check`, `terraform validate` with no backend, then tflint and checkov if installed).
 
@@ -53,4 +57,8 @@ Checks without touching AWS: `npm run lint:infra` (`terraform fmt -check`, `terr
 
 ## Custom domain (later)
 
-Set `domain_name`, `acm_certificate_arn` (an ACM certificate in **us-east-1**) and optionally `route53_zone_id` in the env's `*.tfvars`. Cognito callback URLs will follow from the same value once the auth module exists.
+Set `domain_name`, `acm_certificate_arn` (an ACM certificate in **us-east-1**) and optionally `route53_zone_id` in the env's `*.tfvars`. Cognito's callback and logout URLs follow from the same value.
+
+## After the first deploy (checks to do by hand)
+
+Sign up with an email address, confirm it, add a passkey, sign out and back in; create a second account and check it cannot see the first one's data; confirm `document.cookie` shows none of the session cookies; send a cross-site POST and see it refused; check the response headers with `curl -I`; delete an account and check its rows and photos are gone. `data.html` section 9 lists what is still unverified.

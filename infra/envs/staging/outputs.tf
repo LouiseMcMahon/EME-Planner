@@ -9,3 +9,15 @@ output "site_bucket" {
 output "distribution_id" {
   value = module.edge.distribution_id
 }
+
+output "app_origin" {
+  value = "https://${module.edge.domain_name}"
+}
+
+output "function_names" {
+  value = module.api.function_names
+}
+
+output "cognito_domain" {
+  value = module.auth.domain_url
+}

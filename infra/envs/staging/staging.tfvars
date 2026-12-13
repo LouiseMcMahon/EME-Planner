@@ -1,2 +1,3 @@
-environment   = "staging"
-allow_destroy = true
+environment         = "staging"
+allow_destroy       = true
+deletion_protection = false

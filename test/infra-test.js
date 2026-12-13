@@ -18,4 +18,27 @@ const tfEdge = fs.readFileSync(path.join(__dirname, '..', 'infra', 'modules', 'e
 const csp = /'Content-Security-Policy': "([^"]+)"/.exec(src)[1];
 const tfCsp = /\bcsp\s*=\s*"([^"]+)"/.exec(tfEdge);
 check('CloudFront CSP is the same as the local server\'s', !!tfCsp && tfCsp[1] === csp);
+
+// ---- the Lambda settings Terraform provides are exactly the ones the entry files read ----
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const tfApi = read('infra/modules/api/main.tf'), fnBlocks = {};
+for (const name of ['api', 'auth', 'iono', 'migrate', 'purge']) {
+  const start = tfApi.indexOf('    ' + name + ' = {'), end = tfApi.indexOf('\n    }\n', start);
+  fnBlocks[name] = tfApi.slice(start, end);
+}
+const tfVars = name => new Set([...fnBlocks[name].matchAll(/\b([A-Z][A-Z0-9_]{3,})\s*=/g)].map(m => m[1]).concat(/local\.db_env/.test(fnBlocks[name]) ? ['APP_ORIGIN', 'DB_NAME', 'DB_CLUSTER_ARN', 'DB_SECRET_ARN'] : [], /local\.common_env/.test(fnBlocks[name]) ? ['APP_ORIGIN', 'DB_NAME'] : []));
+const usesVars = name => new Set([...read('server/lambda-' + name + '.js').matchAll(/\benv\.([A-Z][A-Z0-9_]+)/g)].map(m => m[1]).filter(v => v !== 'AWS_REGION'));
+for (const name of Object.keys(fnBlocks)) {
+  const have = tfVars(name), need = usesVars(name), missing = [...need].filter(v => !have.has(v));
+  check('lambda ' + name + ': Terraform sets every setting the code reads', missing.length === 0, missing.join(', '));
+}
+check('every Lambda has its own entry file and is built', require('../tools/build-lambda.js').ENTRIES.every(n => fs.existsSync(path.join(__dirname, '..', 'server', 'lambda-' + n + '.js'))));
+// ---- least privilege and no secrets in code ----
+const allTf = []; (function walk(d) { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory() && f.name !== '.terraform') walk(p); else if (f.name.endsWith('.tf')) allTf.push(p); } })(path.join(__dirname, '..', 'infra'));
+const wildcard = allTf.filter(f => /modules[\\/](api|auth|monitoring|database)[\\/]/.test(f) && /actions\s*=\s*\[[^\]]*"[a-z0-9-]*:\*"/.test(fs.readFileSync(f, 'utf8')) && !/bootstrap/.test(f));
+check('no IAM policy grants a whole service (service:*)', wildcard.length === 0, wildcard.join(', '));
+check('every Lambda policy names its resources (no "*" resources)', !/resources\s*=\s*\["\*"\]/.test(tfApi));
+check('staging and prod use the same wiring', read('infra/envs/staging/main.tf') === read('infra/envs/prod/main.tf'));
+check('only staging may be deleted freely', /deletion_protection\s*=\s*false/.test(read('infra/envs/staging/staging.tfvars')) && !/deletion_protection\s*=\s*false/.test(read('infra/envs/prod/prod.tfvars')) && /allow_destroy\s*=\s*false/.test(read('infra/envs/prod/prod.tfvars')));
+check('the database role used by the running app is not the owner', /DB_SECRET_ARN\s*=\s*var\.db_app_secret_arn/.test(tfApi) && !/DB_OWNER_SECRET_ARN/.test(fnBlocks.api) && /DB_OWNER_SECRET_ARN/.test(fnBlocks.migrate));
 if (fail) { console.log(fail + ' FAILED'); process.exit(1); } else console.log('All infra tests passed');

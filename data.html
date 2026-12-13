@@ -305,7 +305,7 @@
     <li><b>Your QRZ login</b> (callsign lookups) is your own: you enter it in the account panel; the server first checks that QRZ accepts it, then stores it encrypted with a key held in AWS KMS (bound to your account), and never sends the password back to the browser. Lookups send only the callsign you typed to QRZ. You can remove it at any time.</li>
     <li><b>Deleting your account</b> (account panel) removes your database rows, your pictures and your sign-in record. Rows you delete one by one are kept for up to 30 days as a safety net and then purged; database backups are kept for 35 days. <span class="tag t-unver">Not verified</span> the purge job and backup retention are configured in the infrastructure code but have not been run.</li>
     <li><b>What leaves your device</b> when signed in: your own saved data to our server (above), and your QRZ login to QRZ when you look up a callsign. <b>Ionosphere maps</b> are downloaded by the server from NOAA, with no information about you.</li>
-    <li><b>Logs</b> are meant not to contain tokens, passwords, QRZ details or coordinates. <span class="tag t-unver">Not verified</span> no log review has been done on a live deployment.</li>
+    <li><b>Logs</b> (kept 30 days) record the time, method, route, status code and speed of each request and any server error message; they are meant not to contain tokens, passwords, QRZ details or coordinates. AWS CloudTrail separately records administrator actions on the AWS account. <span class="tag t-unver">Not verified</span> no log review has been done on a live deployment.</li>
   </ul>
 </section>
 
