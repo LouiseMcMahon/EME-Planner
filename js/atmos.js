@@ -22,10 +22,13 @@
     const g62 = 14.28 * phi(rp, rt, 0.9886, 3.4176, 0.1827, 1.3429), g64 = 6.819 * phi(rp, rt, 1.4320, 0.6258, 0.3177, -0.5914), g66 = 1.908 * phi(rp, rt, 2.0717, -4.1404, 0.4910, -4.8718);
     const dlt = -0.00306 * phi(rp, rt, 3.211, -14.94, 1.583, -16.37), L = Math.log;
     if (f <= 54) return (7.2 * rt ** 2.8 / (f * f + 0.34 * rp * rp * rt ** 1.6) + 0.62 * x3 / ((54 - f) ** (1.16 * x1) + 0.83 * x2)) * f * f * rp * rp * 1e-3;
+    // Stryker disable next-line EqualityOperator: at 60 GHz this formula and the next one both give g60
     if (f <= 60) return Math.exp(L(g54) / 24 * (f - 58) * (f - 60) - L(g58) / 8 * (f - 54) * (f - 60) + L(g60) / 12 * (f - 54) * (f - 58));
+    // Stryker disable next-line EqualityOperator: at 62 GHz this formula and the next one both give g62
     if (f <= 62) return g60 + (g62 - g60) * (f - 60) / 2;
     if (f <= 66) return Math.exp(L(g62) / 8 * (f - 64) * (f - 66) - L(g64) / 4 * (f - 62) * (f - 66) + L(g66) / 8 * (f - 62) * (f - 64));
-    if (f <= 120) return (3.02e-4 * rt ** 3.5 + 0.283 * rt ** 3.8 / ((f - 118.75) ** 2 + 2.91 * rp * rp * rt ** 1.6) + 0.502 * x6 * (1 - 0.0163 * x7 * (f - 66)) / ((f - 66) ** (1.4346 * x4) + 1.15 * x5)) * f * f * rp * rp * 1e-3;
+    if (f <= 120) return (3.02e-4 * rt ** 3.5 + 0.283 * rt ** 3.8 / ((f - 118.75) ** 2 + 2.91 * rp * rp * rt ** 1.6)
+      + 0.502 * x6 * (1 - 0.0163 * x7 * (f - 66)) / ((f - 66) ** (1.4346 * x4) + 1.15 * x5)) * f * f * rp * rp * 1e-3;
     return (3.02e-4 / (1 + 1.9e-5 * f ** 1.5) + 0.283 * rt ** 0.3 / ((f - 118.75) ** 2 + 2.91 * rp * rp * rt ** 1.6)) * f * f * rp * rp * rt ** 3.5 * 1e-3 + dlt;
   }
   // water vapour, dB/km (23a-23d)
@@ -45,6 +48,7 @@
     const t2 = 0.14 * Math.exp(2.12 * rp) / ((f - 118.75) ** 2 + 0.031 * Math.exp(2.2 * rp));
     const t3 = 0.0114 / (1 + 0.14 * rp ** -2.6) * f * (-0.0247 + 0.0001 * f + 1.61e-6 * f * f) / (1 - 0.0169 * f + 4.1e-5 * f * f + 3.2e-7 * f ** 3);
     let h = 6.1 / (1 + 0.17 * rp ** -1.1) * (1 + t1 + t2 + t3);
+    // Stryker disable next-line EqualityOperator: the cap is never the smaller value near 70 GHz, so the limit itself makes no difference
     if (f < 70) h = Math.min(h, 10.7 * rp ** 0.3);
     return h;
   }
@@ -69,5 +73,6 @@
   // noise temperature the atmosphere adds looking at elevation elDeg, K
   const noiseK = (fMHz, elDeg, o) => TM * (1 - Math.pow(10, -slantDb(fMHz, elDeg, o) / 10));
   const api = { REF, TM, gammaO, gammaW, heightO, heightW, zenithDb, slantDb, noiseK };
+  // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Atmos = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(globalThis);   // globalThis is window in a browser

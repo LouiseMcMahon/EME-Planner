@@ -60,7 +60,6 @@ if (fail) { console.log(fail + ' FAILED'); process.exit(1); } else console.log('
   const E = require('../js/exif.js');
   const bytes = [];
   const w16 = x => bytes.push((x >> 8) & 255, x & 255);
-  const w32 = x => bytes.push((x >>> 24) & 255, (x >>> 16) & 255, (x >>> 8) & 255, x & 255);
   // TIFF layout (offsets from TIFF start): header 8, IFD0 at 8 (1 entry -> GPS ptr), GPS IFD at 26
   const tiff = [];
   const t16 = x => tiff.push((x >> 8) & 255, x & 255), t32 = x => tiff.push((x >>> 24) & 255, (x >>> 16) & 255, (x >>> 8) & 255, x & 255);

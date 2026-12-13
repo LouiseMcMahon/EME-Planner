@@ -1,90 +1,135 @@
 {
  "modules": {
-  "js/astro.js": [
-   "test/faraday-test.js",
-   "test/horizons-test.js",
-   "test/link-test.js",
-   "test/prop-test.js",
-   "test/skyfeatures-test.js",
-   "test/test.js"
+  "js/wmm.js": [
+   "test/wmm-test.js"
   ],
-  "js/atmos.js": [
-   "test/data-page-test.js",
-   "test/echo-test.js",
-   "test/link-test.js"
+  "js/linkcalc.js": [
+   "test/linkcalc-test.js"
   ],
-  "js/echo.js": [
-   "test/data-page-test.js",
-   "test/echo-test.js",
-   "test/prop-test.js"
+  "js/scanview.js": [
+   "test/scanview-test.js"
   ],
-  "js/env.js": [
-   "test/server-test.js"
+  "js/planview.js": [
+   "test/planview-test.js"
   ],
-  "js/exif.js": [
-   "test/test.js"
+  "js/skydraw.js": [
+   "test/draw-test.js",
+   "test/draw-snapshot-test.js"
   ],
-  "js/faraday.js": [
-   "test/data-page-test.js",
-   "test/faraday-test.js"
+  "js/daydraw.js": [
+   "test/draw-test.js",
+   "test/draw-snapshot-test.js"
+  ],
+  "js/appstate.js": [
+   "test/appstate-test.js",
+   "test/pageview-test.js"
+  ],
+  "js/linkchips.js": [
+   "test/pageview-test.js",
+   "test/chips-snapshot-test.js"
+  ],
+  "js/linkview.js": [
+   "test/pageview-test.js",
+   "test/chips-snapshot-test.js"
+  ],
+  "js/pageview.js": [
+   "test/pageview-test.js",
+   "test/pageview-snapshot-test.js"
+  ],
+  "js/obstructview.js": [
+   "test/obstructview-test.js",
+   "test/obstructview-snapshot-test.js"
+  ],
+  "js/obstructio.js": [
+   "test/obstructview-test.js",
+   "test/obstructio-snapshot-test.js"
+  ],
+  "js/scanlogic.js": [
+   "test/scanlogic-test.js",
+   "test/scanlogic-snapshot-test.js"
+  ],
+  "js/datatables.js": [
+   "test/datatables-test.js",
+   "test/datatables-snapshot-test.js"
   ],
   "js/fovcal.js": [
-   "test/fov-test.js"
-  ],
-  "js/link.js": [
-   "test/data-page-test.js",
-   "test/echo-test.js",
-   "test/link-test.js",
-   "test/prop-test.js",
-   "test/sky-test.js"
-  ],
-  "js/model.js": [
-   "test/data-page-test.js",
-   "test/sky-test.js",
-   "test/skyfeatures-test.js",
-   "test/tagger-test.js",
-   "test/test.js"
+   "test/fovcal-snapshot-test.js"
   ],
   "js/orient.js": [
-   "test/fov-test.js",
-   "test/pano-test.js",
-   "test/scan-test.js"
+   "test/orient-snapshot-test.js"
   ],
   "js/pano.js": [
-   "test/pano-test.js"
+   "test/pano-snapshot-test.js"
   ],
   "js/photo.js": [
-   "test/tagger-test.js"
-  ],
-  "js/prop.js": [
-   "test/prop-test.js"
+   "test/photo-snapshot-test.js"
   ],
   "js/scanner.js": [
    "test/scan-test.js",
-   "test/tagger-test.js"
-  ],
-  "js/skyfeatures.js": [
-   "test/data-page-test.js",
-   "test/skyfeatures-test.js"
+   "test/scanner-snapshot-test.js"
   ],
   "js/tagger.js": [
-   "test/data-page-test.js",
-   "test/tagger-test.js"
+   "test/tagger-test.js",
+   "test/tagger-snapshot-test.js"
   ],
-  "js/wmm.js": [
-   "test/data-page-test.js",
-   "test/wmm-test.js"
+  "js/exif.js": [
+   "test/exif-snapshot-test.js"
+  ],
+  "js/skyfeatures.js": [
+   "test/skyfeatures-snapshot-test.js",
+   "test/skyfeatures-test.js"
+  ],
+  "js/wsjtmodes.js": [
+   "test/wsjtmodes-snapshot-test.js"
+  ],
+  "js/foliage.js": [
+   "test/foliage-snapshot-test.js"
+  ],
+  "js/locator.js": [
+   "test/locator-snapshot-test.js"
+  ],
+  "js/horizon.js": [
+   "test/horizon-snapshot-test.js"
+  ],
+  "js/linktables.js": [
+   "test/linktables-snapshot-test.js"
+  ],
+  "js/sunnoise.js": [
+   "test/sunnoise-snapshot-test.js"
+  ],
+  "js/groundprop.js": [
+   "test/groundprop-snapshot-test.js"
+  ],
+  "js/rainprop.js": [
+   "test/rainprop-snapshot-test.js"
+  ],
+  "js/atmos.js": [
+   "test/atmos-snapshot-test.js"
+  ],
+  "js/faraday.js": [
+   "test/faraday-snapshot-test.js",
+   "test/faraday-test.js"
+  ],
+  "js/prop.js": [
+   "test/prop-snapshot-test.js"
+  ],
+  "js/echo.js": [
+   "test/echo-snapshot-test.js"
+  ],
+  "js/astro.js": [
+   "test/astro-snapshot-test.js"
+  ],
+  "js/link.js": [
+   "test/link-snapshot-test.js"
+  ],
+  "js/model.js": [
+   "test/model-snapshot-test.js"
+  ],
+  "js/skymap.js": [
+   "test/skymap-snapshot-test.js"
   ]
  },
- "pending": [
-  "js/app.js",
-  "js/backdrop.js",
-  "js/data.js",
-  "js/obstructions.js",
-  "js/scan.js",
-  "js/sites.js",
-  "js/sync.js"
- ],
+ "pending": [],
  "notExecutable": [
   "js/skymap-data.js"
  ]

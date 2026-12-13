@@ -81,56 +81,67 @@
     return r.json;
   }
 
-  function bind() {
-    $('nAdd').addEventListener('click', async () => {
-      const name = $('nName').value.trim(), loc = M.parseLocation($('nLoc').value), err = $('nErr'); err.textContent = '';
-      if (!name) { err.textContent = 'Give the site a name.'; return; }
-      if (!loc) { err.textContent = 'Enter a locator (IO82xj) or "lat, lon".'; return; }
-      let hz = M.makeHorizon(5, 0), from = $('nFrom').value;
+  // The obstruction profile a new site starts from: flat, a saved scan from the backend, or a copy of the working profile.
+  async function startingHorizon(from) {
+    if (from.startsWith('scan:')) return cloneHz(await loadScan(from.slice(5)));
+    const w = from === 'working' ? read().horizon : null;
+    return w ? cloneHz(w) : M.makeHorizon(5, 0);
+  }
+  async function addSite() {
+    const name = $('nName').value.trim(), loc = M.parseLocation($('nLoc').value), err = $('nErr'); err.textContent = '';
+    if (!name) { err.textContent = 'Give the site a name.'; return; }
+    if (!loc) { err.textContent = 'Enter a locator (IO82xj) or "lat, lon".'; return; }
+    let hz;
+    try { hz = await startingHorizon($('nFrom').value); } catch (e) { err.textContent = e.message; return; }
+    if (mutate(S => { S.sites.push({ id: newId(), name: name.slice(0, 60), lat: loc.lat, lon: loc.lon, horizon: hz }); })) {
+      $('nName').value = ''; $('nLoc').value = ''; toast('Site added');
+    }
+  }
+  function renameSite(el, id, input) {
+    const v = input.value.trim();
+    if (!v) { el.querySelector('[data-err]').textContent = 'Name cannot be empty.'; render(); return; }
+    mutate(S => { S.sites.find(s => s.id === id).name = v.slice(0, 60); }); toast('Renamed');
+  }
+  function relocateSite(el, id, input) {
+    const loc = M.parseLocation(input.value.replace(/\(.*\)/, '').trim());
+    if (!loc) { el.querySelector('[data-err]').textContent = 'Not a valid locator or "lat, lon".'; return; }
+    mutate(S => { const s = S.sites.find(x => x.id === id); s.lat = loc.lat; s.lon = loc.lon; }); toast('Location updated');
+  }
+  function onListChange(e) {
+    const el = e.target.closest('.site'); if (!el || !e.target.dataset.f) return;
+    const f = e.target.dataset.f; el.querySelector('[data-err]').textContent = '';
+    if (f === 'name') renameSite(el, el.dataset.id, e.target);
+    else if (f === 'loc') relocateSite(el, el.dataset.id, e.target);
+  }
+  // What each button on a site card does: (card element, site id, site) -> maybe a promise.
+  const ACTIONS = {
+    use: (el, id, s) => { mutate(S2 => { S2.activeSite = id; }); toast('Active site: ' + s.name); },
+    dup: (el, id, s) => { mutate(S2 => { S2.sites.push({ id: newId(), name: (s.name + ' copy').slice(0, 60), lat: s.lat, lon: s.lon, horizon: cloneHz(s.horizon) }); }); toast('Duplicated'); },
+    del: (el, id, s) => {
+      if (!confirm('Delete the site "' + s.name + '"?\n\nIts obstruction profile is removed from the planner. Saved scans stay in the backend, and the server keeps automatic snapshots.')) return;
+      mutate(S2 => { S2.sites = S2.sites.filter(x => x.id !== id); if (S2.activeSite === id) S2.activeSite = null; }); toast('Deleted "' + s.name + '"');
+    },
+    attach: el => {
+      if (!window.Sync || !window.Sync.ready()) { toast('Needs the backend (sign in first) to list saved scans.', true); return; }
+      const box = el.querySelector('[data-attach]'); box.hidden = !box.hidden;
+    },
+    'attach-go': async (el, id) => {
+      const sid = el.querySelector('[data-scan]').value; if (!sid) return;
       try {
-        if (from.startsWith('scan:')) { const sc = await loadScan(from.slice(5)); hz = { bin: sc.bin, el: sc.el.slice() }; if (sc.ty) hz.ty = sc.ty.slice(); if (sc.tq) hz.tq = sc.tq.slice(); if (sc.dp) hz.dp = sc.dp.slice(); if (sc.photo) hz.photo = Object.assign({}, sc.photo); }
-        else if (from === 'working') { const w = read().horizon; if (w) hz = cloneHz(w); }
-      } catch (e) { err.textContent = e.message; return; }
-      if (mutate(S => { S.sites.push({ id: newId(), name: name.slice(0, 60), lat: loc.lat, lon: loc.lon, horizon: hz }); })) {
-        $('nName').value = ''; $('nLoc').value = ''; toast('Site added');
-      }
-    });
-
-    const list = $('list');
-    list.addEventListener('change', e => {
-      const el = e.target.closest('.site'); if (!el || !e.target.dataset.f) return;
-      const id = el.dataset.id, f = e.target.dataset.f, errBox = el.querySelector('[data-err]');
-      errBox.textContent = '';
-      if (f === 'name') {
-        const v = e.target.value.trim();
-        if (!v) { errBox.textContent = 'Name cannot be empty.'; render(); return; }
-        mutate(S => { S.sites.find(s => s.id === id).name = v.slice(0, 60); }); toast('Renamed');
-      } else if (f === 'loc') {
-        const v = e.target.value.replace(/\(.*\)/, '').trim(), loc = M.parseLocation(v);
-        if (!loc) { errBox.textContent = 'Not a valid locator or "lat, lon".'; return; }
-        mutate(S => { const s = S.sites.find(x => x.id === id); s.lat = loc.lat; s.lon = loc.lon; }); toast('Location updated');
-      }
-    });
-    list.addEventListener('click', async e => {
-      const b = e.target.closest('[data-act]'); if (!b) return;
-      const el = b.closest('.site'), id = el.dataset.id, act = b.dataset.act, S = read(), s = (S.sites || []).find(x => x.id === id);
-      if (!s) return;
-      if (act === 'use') { mutate(S2 => { S2.activeSite = id; }); toast('Active site: ' + s.name); }
-      else if (act === 'dup') { mutate(S2 => { S2.sites.push({ id: newId(), name: (s.name + ' copy').slice(0, 60), lat: s.lat, lon: s.lon, horizon: cloneHz(s.horizon) }); }); toast('Duplicated'); }
-      else if (act === 'del') {
-        if (!confirm('Delete the site "' + s.name + '"?\n\nIts obstruction profile is removed from the planner. Saved scans stay in the backend, and the server keeps automatic snapshots.')) return;
-        mutate(S2 => { S2.sites = S2.sites.filter(x => x.id !== id); if (S2.activeSite === id) S2.activeSite = null; }); toast('Deleted "' + s.name + '"');
-      } else if (act === 'attach') {
-        if (!window.Sync || !window.Sync.ready()) { toast('Needs the backend (sign in first) to list saved scans.', true); return; }
-        const box = el.querySelector('[data-attach]'); box.hidden = !box.hidden;
-      } else if (act === 'attach-go') {
-        const sid = el.querySelector('[data-scan]').value; if (!sid) return;
-        try {
-          const sc = await loadScan(sid), takeLoc = el.querySelector('[data-takeloc]').checked && sc.lat != null;
-          if (mutate(S2 => { const t = S2.sites.find(x => x.id === id); t.horizon = { bin: sc.bin, el: sc.el.slice() }; if (sc.ty) t.horizon.ty = sc.ty.slice(); if (sc.tq) t.horizon.tq = sc.tq.slice(); if (sc.dp) t.horizon.dp = sc.dp.slice(); if (sc.photo) t.horizon.photo = Object.assign({}, sc.photo); if (takeLoc) { t.lat = sc.lat; t.lon = sc.lon; } })) toast('Applied "' + sc.label + '"');
-        } catch (er) { toast(er.message, true); }
-      }
-    });
+        const sc = await loadScan(sid), takeLoc = el.querySelector('[data-takeloc]').checked && sc.lat != null;
+        if (mutate(S2 => { const t = S2.sites.find(x => x.id === id); t.horizon = cloneHz(sc); if (takeLoc) { t.lat = sc.lat; t.lon = sc.lon; } })) toast('Applied "' + sc.label + '"');
+      } catch (er) { toast(er.message, true); }
+    }
+  };
+  async function onListClick(e) {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const el = b.closest('.site'), id = el.dataset.id, s = (read().sites || []).find(x => x.id === id), act = ACTIONS[b.dataset.act];
+    if (s && act) await act(el, id, s);
+  }
+  function bind() {
+    $('nAdd').addEventListener('click', addSite);
+    $('list').addEventListener('change', onListChange);
+    $('list').addEventListener('click', onListClick);
     window.addEventListener('storage', e => { if (e.key === KEY) render(); });
   }
 

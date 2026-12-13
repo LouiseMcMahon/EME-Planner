@@ -61,18 +61,25 @@
     return { changed: false };
   }
 
+  // The server's state document, or null (after setting the status) when it cannot be had.
+  async function fetchRemote() {
+    let r; try { r = await api('GET', 'state'); } catch (e) { setStatus('offline'); return null; }
+    if (r.status === 401) { setStatus('signin'); return null; }
+    if (!r.ok) { setStatus('error'); return null; }
+    return r.json;
+  }
+  // The server has a newer revision: take it, unless this device has unsynced work of its own that differs (then ask the user).
+  function takeRemote(doc, c, local) {
+    const differs = local && JSON.stringify(JSON.parse(local)) !== JSON.stringify(doc.data);
+    if (local && differs && (c.dirty || c.rev === 0)) return resolve(doc);   // unsynced local work exists
+    localStorage.setItem(KEY, JSON.stringify(doc.data)); c.rev = doc.rev; c.dirty = false; c.last = Date.now(); setCfg(c); setStatus('synced');
+    return { changed: !local || differs };
+  }
   async function pullToLocal() {
-    let r; try { r = await api('GET', 'state'); } catch (e) { setStatus('offline'); return { changed: false }; }
-    if (r.status === 401) { setStatus('signin'); return { changed: false }; }
-    if (!r.ok) { setStatus('error'); return { changed: false }; }
-    const doc = r.json, c = cfg(), local = localStorage.getItem(KEY);
+    const doc = await fetchRemote(); if (!doc) return { changed: false };
+    const c = cfg(), local = localStorage.getItem(KEY);
     if (doc.rev === 0) { if (local) return pushNow(); setStatus('synced'); return { changed: false }; }
-    if (doc.rev > c.rev) {
-      const differs = local && JSON.stringify(JSON.parse(local)) !== JSON.stringify(doc.data);
-      if (local && differs && (c.dirty || c.rev === 0)) return resolve(doc);   // unsynced local work exists
-      localStorage.setItem(KEY, JSON.stringify(doc.data)); c.rev = doc.rev; c.dirty = false; c.last = Date.now(); setCfg(c); setStatus('synced');
-      return { changed: !local || differs };
-    }
+    if (doc.rev > c.rev) return takeRemote(doc, c, local);
     if (c.dirty) return pushNow();
     setStatus('synced'); return { changed: false };
   }
@@ -101,7 +108,9 @@
   // Panorama photos: raw JPEG bytes (the server checks it really is a JPEG and caps the size)
   const photos = {
     async put(id, blob) {
-      const r = await fetch('api/photos/' + id, { method: 'PUT', cache: 'no-store', headers: Object.assign({ 'Content-Type': 'image/jpeg', Authorization: 'Bearer ' + cfg().token }, ENV.sandbox ? { 'X-EME-Sandbox': '1' } : {}), body: blob });
+      const r = await fetch('api/photos/' + id,
+        { method: 'PUT', cache: 'no-store', headers: Object.assign({ 'Content-Type': 'image/jpeg', Authorization: 'Bearer ' + cfg().token }, ENV.sandbox ? { 'X-EME-Sandbox': '1' } : {}),
+          body: blob });
       return { ok: r.ok, status: r.status };
     },
     async url(id) {                                          // an <img> cannot send the token, so fetch it and hand back an object URL
@@ -130,10 +139,12 @@
     listeners.push(paint); paint(status);
     el.addEventListener('click', async e => {
       if (e.shiftKey) { if (root.confirm('Sign out of the backend on this device?')) { const c = cfg(); c.token = ''; setCfg(c); setStatus('signin'); } return; }
-      if (status === 'signin') { const t = root.prompt('Backend access token (the server prints a sign-in link on first run, and keeps the token in data/token.txt):'); if (t) { const r = await signIn(t); if (r && r.changed) root.location.reload(); } return; }
+      if (status === 'signin') { const t = root.prompt('Backend access token (the server prints a sign-in link on first run, and keeps the token in data/token.txt):');
+        if (t) { const r = await signIn(t); if (r && r.changed) root.location.reload(); } return; }
       const r = await (cfg().dirty ? pushNow() : pullToLocal()); if (r && r.changed) root.location.reload();
     });
   }
 
-  root.Sync = { start, noteChange, pushNow, pullToLocal, signIn, ready, qrz, iono, scans, photos, mountButton, onStatus: f => listeners.push(f), get status() { return status; }, get available() { return available; } };
+  root.Sync = { start, noteChange, pushNow, pullToLocal, signIn, ready, qrz, iono, scans, photos, mountButton, onStatus: f => listeners.push(f),
+    get status() { return status; }, get available() { return available; } };
 })(typeof window !== 'undefined' ? window : globalThis);

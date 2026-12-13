@@ -32,7 +32,6 @@ const grid = new Float32Array(NL * NB); let empty = 0;
 for (let k = 0; k < grid.length; k++) { if (cnt[k]) grid[k] = sum[k] / cnt[k]; else { grid[k] = NaN; empty++; } }
 // Cells near the poles are narrower than a HEALPix pixel, so some get no pixel. Fill them by interpolating along the row
 // (circular in longitude) between the nearest filled cells; a row with nothing at all copies the adjacent row.
-let filled = 0;
 for (let r = 0; r < NB; r++) {
   const row = r * NL, have = []; for (let c = 0; c < NL; c++) if (cnt[row + c]) have.push(c);
   if (!have.length) continue;
@@ -41,10 +40,10 @@ for (let r = 0; r < NB; r++) {
     let lo = have.filter(x => x < c).pop(), hi = have.find(x => x > c), vlo, vhi, dlo, dhi;
     if (lo === undefined) { lo = have[have.length - 1]; dlo = c + NL - lo; } else dlo = c - lo;
     if (hi === undefined) { hi = have[0]; dhi = hi + NL - c; } else dhi = hi - c;
-    vlo = grid[row + lo]; vhi = grid[row + hi]; grid[row + c] = (vlo * dhi + vhi * dlo) / (dlo + dhi); filled++;
+    vlo = grid[row + lo]; vhi = grid[row + hi]; grid[row + c] = (vlo * dhi + vhi * dlo) / (dlo + dhi);
   }
 }
-for (let r = 0; r < NB; r++) { if (Number.isNaN(grid[r * NL])) { const src = r > 0 && !Number.isNaN(grid[(r - 1) * NL]) ? r - 1 : r + 1; for (let c = 0; c < NL; c++) grid[r * NL + c] = grid[src * NL + c]; filled += NL; } }
+for (let r = 0; r < NB; r++) { if (Number.isNaN(grid[r * NL])) { const src = r > 0 && !Number.isNaN(grid[(r - 1) * NL]) ? r - 1 : r + 1; for (let c = 0; c < NL; c++) grid[r * NL + c] = grid[src * NL + c]; } }
 if (Array.from(grid).some(Number.isNaN)) throw new Error('unfilled cells remain');
 console.log('empty cells filled by interpolation:', empty);
 const gmin = Math.min(...grid), gmax = Math.max(...grid), SCALE = 0.1;

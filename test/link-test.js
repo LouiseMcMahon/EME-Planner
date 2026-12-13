@@ -64,7 +64,7 @@ check('JT65A threshold in 2.7 Hz is about 5.7 dB', Math.abs(L.JT65A.snr - 5.69) 
   const slide = { 50: 244, 144: 252, 432: 261, 1296: 271, 2304: 276, 3456: 279, 5760: 283 };
   check('path loss within 1.2 dB of the AD6FP slide table at every band (slide is rounded)', Object.entries(slide).every(([f, v]) => Math.abs(L.pathLossDb(+f) - v) <= 1.2));
   // (b) OE2IGL/DF3GJ page: Lpath = (R_moon * lambda / (8 pi d^2))^2 and eps ~ 0.07: the same equation as ours, so it must agree exactly with eta = 0.07
-  { let worst = 0; for (const f of [144, 432, 1296, 10368]) { const lam = 299.792458 / f, d = 3.844e8, theirs = -10 * Math.log10(0.07 * (1.738e6 * lam / (8 * Math.PI * d * d)) ** 2), ours = L.pathLossDb(f) - 10 * Math.log10(0.07 / L.ETA) * -1; worst = Math.max(worst, Math.abs(theirs - (L.pathLossDb(f) - 10 * Math.log10(0.07 / 0.065)))); }
+  { let worst = 0; for (const f of [144, 432, 1296, 10368]) { const lam = 299.792458 / f, d = 3.844e8, theirs = -10 * Math.log10(0.07 * (1.738e6 * lam / (8 * Math.PI * d * d)) ** 2); worst = Math.max(worst, Math.abs(theirs - (L.pathLossDb(f) - 10 * Math.log10(0.07 / 0.065)))); }
     check('wettersat radar equation with eps 0.07 equals ours with eta 0.07 (and is 0.32 dB lower than eta 0.065)', worst < 0.02, 'worst ' + worst.toFixed(4) + ' dB'); }
   // (c) AD6FP worked examples at 290 K receiver noise only (their method): 144 MHz JT65 -> +2 dB, 144 MHz CW -> -9 dB
   { const jt = L.snrDb({ pt: 500, gt: 13, gr: 13, f: 144, dKm: 384400 }, 290, 2), cw = L.snrDb({ pt: 1000, gt: 13, gr: 13, f: 144, dKm: 384400 }, 290, 50);

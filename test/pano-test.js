@@ -41,8 +41,8 @@ function run(offset) {
   check('size is small', P.W === 1440 && P.H === 320 && P.rgba.length === 1440 * 320 * 4);
   const one = new Pano(4, -10, 70); one.addFrame(render(90, 90, 0, 0));
   check('one frame leaves most of the circle empty', one.coverage(0, 40) < 0.3 && one.coverage(0, 40) > 0.05, (one.coverage(0, 40) * 100).toFixed(0) + '%');
-  const t0 = Date.now(); for (let k = 0; k < 30; k++) one.addFrame(render(k * 10, 90, 0, 0)); 
-  const t = process.hrtime.bigint(); const fr = render(10, 90, 0, 0); const s = process.hrtime.bigint(); one.addFrame(fr); const ms = Number(process.hrtime.bigint() - s) / 1e6;
+  for (let k = 0; k < 30; k++) one.addFrame(render(k * 10, 90, 0, 0)); 
+  const fr = render(10, 90, 0, 0); const s = process.hrtime.bigint(); one.addFrame(fr); const ms = Number(process.hrtime.bigint() - s) / 1e6;
   check('adding a frame is cheap', ms < 40, ms.toFixed(1) + ' ms in node');
 }
 if (fails) { console.log(fails + ' FAILED'); process.exit(1); } else console.log('All panorama tests passed');

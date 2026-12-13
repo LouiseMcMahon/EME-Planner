@@ -8,28 +8,35 @@ let seed = 12345; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0
 const gauss = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.2;
 const W = 360, H = 203;
 
-function frame(kind) {
-  const d = new Uint8ClampedArray(W * H * 4), base = 70 + Math.floor(rnd() * 40);
-  const set = (x, y, r, g, b) => { const i = (y * W + x) * 4; d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255; };
-  const sky = (x, y) => set(x, y, 128 + gauss() * 3, 175 + gauss() * 3, 235 + gauss() * 3);
-  const top = new Array(W);
+// Skyline height per column for one kind of obstruction (the random draws happen in the same order as before).
+function skylineTop(kind, base) {
+  const top = new Array(W), shape = SHAPES[kind] || SHAPES.other;
   if (kind === 'building') {
     const slope = rnd() < 0.5 ? 0 : (rnd() - 0.5) * 0.3, gable = rnd() < 0.5, peak = 60 + Math.floor(rnd() * 120);
     for (let x = 0; x < W; x++) top[x] = Math.round(base + (gable ? -Math.abs(x - peak) * 0.25 : slope * x));
-  } else if (kind === 'evergreen') {
-    for (let x = 0; x < W; x++) top[x] = Math.round(base + 9 * ((x % 9) / 9 - 0.5) * 2 + gauss() * 2 + 10 * Math.sin(x / 31));
-  } else if (kind === 'decid') {
-    for (let x = 0; x < W; x++) top[x] = Math.round(base + 7 * Math.sin(x / 7) + gauss() * 4 + 12 * Math.sin(x / 40));
-  } else {
-    for (let x = 0; x < W; x++) top[x] = Math.round(base + (rnd() < 0.5 ? 0 : 8 + rnd() * 16) + 10 * Math.sin(x / 25));
-  }
+  } else for (let x = 0; x < W; x++) top[x] = Math.round(shape(base, x));
+  return top;
+}
+const SHAPES = {
+  evergreen: (base, x) => base + 9 * ((x % 9) / 9 - 0.5) * 2 + gauss() * 2 + 10 * Math.sin(x / 31),
+  decid: (base, x) => base + 7 * Math.sin(x / 7) + gauss() * 4 + 12 * Math.sin(x / 40),
+  other: (base, x) => base + (rnd() < 0.5 ? 0 : 8 + rnd() * 16) + 10 * Math.sin(x / 25)
+};
+// Paints one pixel below the skyline for each kind of obstruction.
+function paintBelow(kind, px, x, y, col) {
+  if (kind === 'building') { const wnd = ((x >> 4) + (y >> 4)) % 5 === 0 && rnd() < 0.5; const k = wnd ? 0.75 : 1; px.set(x, y, col.hue[0] * k + gauss() * 3, col.hue[1] * k + gauss() * 3, col.hue[2] * k + gauss() * 3); }
+  else if (kind === 'evergreen') { px.set(x, y, col.evg[0] + gauss() * 8, col.evg[1] + gauss() * 10, col.evg[2] + gauss() * 8); if (rnd() < 0.015) px.sky(x, y); }
+  else if (kind === 'decid') { if (rnd() < 0.08) px.sky(x, y); else px.set(x, y, col.leaf[0] + gauss() * 14, col.leaf[1] + gauss() * 16, col.leaf[2] + gauss() * 10); }
+  else { const branch = ((x * 7 + y * 3) % 11 < 3) || rnd() < 0.12; if (branch) px.set(x, y, 62 + gauss() * 8, 54 + gauss() * 8, 48 + gauss() * 8); else px.sky(x, y); }
+}
+function frame(kind) {
+  const d = new Uint8ClampedArray(W * H * 4), base = 70 + Math.floor(rnd() * 40);
+  const set = (x, y, r, g, b) => { const i = (y * W + x) * 4; d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255; };
+  const px = { set, sky: (x, y) => set(x, y, 128 + gauss() * 3, 175 + gauss() * 3, 235 + gauss() * 3) };
+  const top = skylineTop(kind, base);
   const brick = rnd() < 0.5, hue = brick ? [165, 100, 85] : [92, 92, 98], evg = [24 + rnd() * 20, 55 + rnd() * 25, 28 + rnd() * 20], leaf = [60 + rnd() * 30, 120 + rnd() * 30, 40 + rnd() * 20];
   for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) {
-    if (y < top[x]) { sky(x, y); continue; }
-    if (kind === 'building') { const wnd = ((x >> 4) + (y >> 4)) % 5 === 0 && rnd() < 0.5; const k = wnd ? 0.75 : 1; set(x, y, hue[0] * k + gauss() * 3, hue[1] * k + gauss() * 3, hue[2] * k + gauss() * 3); }
-    else if (kind === 'evergreen') { set(x, y, evg[0] + gauss() * 8, evg[1] + gauss() * 10, evg[2] + gauss() * 8); if (rnd() < 0.015) sky(x, y); }
-    else if (kind === 'decid') { if (rnd() < 0.08) sky(x, y); else set(x, y, leaf[0] + gauss() * 14, leaf[1] + gauss() * 16, leaf[2] + gauss() * 10); }
-    else { const branch = ((x * 7 + y * 3) % 11 < 3) || rnd() < 0.12; if (branch) set(x, y, 62 + gauss() * 8, 54 + gauss() * 8, 48 + gauss() * 8); else sky(x, y); }
+    if (y < top[x]) px.sky(x, y); else paintBelow(kind, px, x, y, { hue, evg, leaf });
   }
   return d;
 }
@@ -132,12 +139,14 @@ function columnPreds(kind, model) {
     const thin = S.filter(s => s.state === 3 && s.loss > 0 && s.az < 180).length, dense = S.filter(s => s.state === 3 && s.loss > 0 && s.az >= 180).length;
     check('thin side passes at a 1 dB budget, dense side does not', thin > 0 && dense === 0, thin + ' vs ' + dense);
     const r = M.resampleHorizon(hz, 10), c = M.cloneHorizon(hz); check('resample/clone keep depth', r.dp && r.dp[0] === 2 && r.dp[35] === 30 && c.dp[40] === 30 && c.dp !== hz.dp);
-    const q = M.makeHorizon(5, 0); M.paintBlock(q, 10, 20, 20, true, 2, 8); check('paintBlock sets depth', q.dp.filter(v => v === 8).length === 2); }
+    const q = M.makeHorizon(5, 0); M.paintBlock(q, 10, 20, 20, { force: true, ty: 2, dp: 8 }); check('paintBlock sets depth', q.dp.filter(v => v === 8).length === 2); }
   // resample and clone keep types
   const h = M.makeHorizon(5, 0); h.ty = new Array(72).fill(0); h.ty[11] = 2; const r = M.resampleHorizon(h, 10), c = M.cloneHorizon(h);
   check('resample keeps types', r.ty && r.ty.length === 36 && r.ty[5] === 2 && r.ty[0] === 0);
   c.ty[11] = 0; check("clone is independent", h.ty[11] === 2);
-  M.paintBlock(h, 100, 120, 20, false, 1); check('paintBlock sets type', h.ty[Math.floor(110 / 5)] === 1);
+  M.paintBlock(h, 100, 120, 20, { force: false, ty: 1 }); check('paintBlock sets type', h.ty[Math.floor(110 / 5)] === 1);
+  const refused = o => { try { M.paintBlock(M.makeHorizon(5, 0), 0, 10, 5, o); return false; } catch (e) { return e instanceof TypeError; } };
+  check('paintBlock refuses options that are not an object, and accepts none', refused(5) && refused('force') && !refused(undefined) && !refused(null) && !refused({}));
 }
 
 // ---- foliage table against the saved text of ITU-R P.833-10 (extracted from the PDF with pdftotext, 2026-12-12) ----

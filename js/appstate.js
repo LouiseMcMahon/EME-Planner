@@ -1,0 +1,94 @@
+/* The planner's saved settings and the small decisions around them (defaults, time formatting, sites, DX station list, input cleaning), with no page in it.
+ * js/app.js reads and writes the page and localStorage; everything it decides about plain values is here. */
+(function (root) {
+  'use strict';
+  const dep = (name, file) => root[name] || require(file);
+  // Stryker disable next-line StringLiteral: the global name is only looked up in the browser; in Node the require path decides
+  const M = dep('Model', './model.js');
+  const DAY = 86400000;
+  const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const LINK = { mode: 'jt65a', partner: 'base', bw: 50, snr: 3, pGain: 30, pPw: 500 };
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const pad = n => String(n).padStart(2, '0');
+
+  const defaults = () => ({
+    lat: 52.0, lon: -1.0, freq: 144, minEl: 0, margin: 1, sunKeep: 15, days: 14, tz: 'utc',
+    horizon: M.makeHorizon(5, 0), stations: [], dxSel: -1, dxMinEl: 0, brush: 10,
+    sites: [], activeSite: null, beam: 0, faraday: false, ants: {}, link: Object.assign({}, LINK),
+    maxLoss: 3, season: 'auto', lossTable: {}, tagModel: null,
+  });
+  // The settings as saved (or null): defaults filled in. JT65A is the default comparison, so settings saved before that default (CW, never chosen by hand) move to it.
+  function fromSaved(raw) {
+    const S = Object.assign(defaults(), raw || {});
+    if (S.link && S.link.mode === 'cw' && !S.link.chosen) S.link.mode = 'jt65a';
+    return S;
+  }
+  // The link settings with every field present.
+  const linkOf = S => Object.assign({}, LINK, S.link);
+  // Keep the active site's stored copy in step with the working profile.
+  function syncSite(S) {
+    // Stryker disable next-line ArrayDeclaration: with no sites list the fallback array is searched for an id and finds none, whatever it holds
+    const site = S.activeSite && (S.sites || []).find(s => s.id === S.activeSite);
+    if (site) { site.lat = S.lat; site.lon = S.lon; site.horizon = M.cloneHorizon(S.horizon); }
+  }
+  // What the model needs to know about an observer at lat, lon behind a horizon.
+  const meFor = (S, lat, lon, horizon) => ({
+    lat, lon, horizon, margin: S.margin, minEl: S.minEl, maxLoss: S.maxLoss, beam: S.beam || 0, season: S.season, lossTable: S.lossTable, altKm: (S.altM || 0) / 1000,
+  });
+
+  // Times shown in UTC or the browser's local time (tz = 'utc' | 'local').
+  const time = {
+    offset: tz => (tz === 'local' ? -new Date().getTimezoneOffset() * 60000 : 0),
+    dayStart: (t, tz) => Math.floor((t + time.offset(tz)) / DAY) * DAY - time.offset(tz),
+    hhmm(t, tz) { const d = new Date(t + time.offset(tz)); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); },
+    date(t, tz) { const d = new Date(t + time.offset(tz)); return DOW[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MON[d.getUTCMonth()]; },
+    label: tz => (tz === 'utc' ? 'UTC' : 'local'),
+  };
+
+  // The DX station list: the selected one (or null), delete one keeping the selection on the same station, select or deselect one, add one.
+  const stations = {
+    selected: S => S.stations[S.dxSel] || null,
+    remove(S, i) {
+      S.stations.splice(i, 1);
+      // Stryker disable next-line EqualityOperator: the equal case was handled by the branch before, so > and >= act the same here
+      if (S.dxSel === i) S.dxSel = -1; else if (S.dxSel > i) S.dxSel--;
+    },
+    toggle(S, i) { S.dxSel = S.dxSel === i ? -1 : i; },
+    add(S, name, p, src) { S.stations.push({ name: name.toUpperCase(), lat: p.lat, lon: p.lon, src }); S.dxSel = S.stations.length - 1; },
+  };
+
+  // Sites: save the working profile under a name, switch to one (or back to the working profile), delete one.
+  const sites = {
+    add(S, name, id) {
+      S.sites.push({ id, name: name.slice(0, 60), lat: S.lat, lon: S.lon, horizon: M.cloneHorizon(S.horizon) });
+      S.activeSite = id;
+    },
+    use(S, id) {
+      if (!id) { S.activeSite = null; return true; }
+      const s = S.sites.find(x => x.id === id); if (!s) return false;
+      S.activeSite = id; S.lat = s.lat; S.lon = s.lon; S.horizon = M.cloneHorizon(s.horizon);
+      return true;
+    },
+    remove(S, id) {
+      S.sites = S.sites.filter(x => x.id !== id);
+      if (S.activeSite === id) S.activeSite = null;
+    },
+  };
+
+  // Cleaning what was typed. Each returns the value to store, or undefined to ignore the input.
+  const clean = {
+    num: v => (isNaN(v) ? undefined : v),
+    altitude: v => (isNaN(v) ? 0 : clamp(v, -400, 6000)),
+    roughness: v => (isNaN(v) ? 0 : Math.max(0, v)),
+    latitude: v => (Math.abs(v) <= 90 ? v : undefined),
+    longitude: v => (Math.abs(v) <= 180 ? v : undefined),
+    // A weather or antenna field: a number, or undefined to clear it.
+    field: (v, nonNegative) => (isNaN(v) || (nonNegative && v < 0) ? undefined : v),
+  };
+  // The text for why the ionosphere maps could not be loaded (r = the backend's answer).
+  const ionMsg = r => 'Could not get ionosphere data' + (r.json && r.json.error ? ': ' + r.json.error : r.status === 401 ? ': sign in to the backend first' : '') + '.';
+
+  const api = { DAY, clamp, defaults, fromSaved, linkOf, syncSite, meFor, time, stations, sites, clean, ionMsg };
+  // Stryker disable next-line all: module wrapper (Node exports, browser global)
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AppState = api;
+})(globalThis);   // globalThis is window in a browser

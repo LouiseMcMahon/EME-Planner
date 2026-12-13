@@ -82,3 +82,68 @@ test('adding and selecting a DX station shows the polarisation chip for fixed li
   await choose(page, 'antPol', 'c');
   await expect(chip(page, /^polarisation$/i)).toHaveCount(0);
 });
+
+test('DX stations: add by locator, select, remove; the mutual table appears with a station', async ({ page }) => {
+  const errors = await openSandbox(page);
+  await page.locator('#dxName').fill('dl1abc'); await page.locator('#dxLoc').fill('JO50'); await page.locator('#dxAdd').click();
+  await expect(page.locator('#dxList li.sel .nm')).toHaveText('DL1ABC');
+  await expect(page.locator('#mutualCard')).toBeVisible();
+  await page.locator('#dxName').fill('xx9'); await page.locator('#dxLoc').fill('nonsense'); await page.locator('#dxAdd').click();
+  await expect(page.locator('#dxHint')).toContainText('Enter a Maidenhead locator');
+  await page.locator('#dxLoc').fill('IO91'); await page.locator('#dxAdd').click();
+  await expect(page.locator('#dxList li')).toHaveCount(2);
+  await page.locator('#dxList li').first().locator('.nm').click();          // select the first again, then click it to deselect
+  await expect(page.locator('#dxList li.sel .nm')).toHaveText('DL1ABC');
+  await page.locator('#dxList li.sel .nm').click();
+  await expect(page.locator('#dxList li.sel')).toHaveCount(0);
+  await page.locator('#dxList li').first().locator('button.x').click();
+  await expect(page.locator('#dxList li')).toHaveCount(1);
+  await page.locator('#dxList li').first().locator('button.x').click();
+  await expect(page.locator('#dxList')).toContainText('No stations yet');
+  expect(errors).toEqual([]);
+});
+
+test('moving through time: timeline click, window row click, slider and sky read-out', async ({ page }) => {
+  const errors = await openSandbox(page);
+  await expect(page.locator('#passTable')).not.toBeEmpty();
+  const before = await page.locator('#atTime').innerText();
+  const box = await page.locator('#timeline').boundingBox();
+  await page.mouse.click(box.x + 400, box.y + 18 + 34 * 2 + 10);              // third day row
+  await expect(page.locator('#atTime')).not.toHaveText(before);
+  const day3 = await page.locator('#skyDay').innerText();
+  await scrubTo(page, 600);
+  await expect(page.locator('#scrub')).toHaveValue('600');
+  const row = page.locator('#passTable tr[data-t]').first();
+  if (await row.count()) { await row.click(); await expect(page.locator('#skyDay')).not.toHaveText(''); }
+  await page.locator('#sky').hover({ position: { x: 200, y: 100 } });
+  await expect(page.locator('#skyReadout')).toContainText('horizon');
+  expect(day3).toContain('—');
+  expect(errors).toEqual([]);
+});
+
+test('sites: save the working profile, compare, use and delete', async ({ page }) => {
+  const errors = await openSandbox(page);
+  page.on('dialog', d => (d.type() === 'prompt' ? d.accept('Back garden') : d.accept()));
+  await page.locator('#siteSave').click();
+  await expect(page.locator('#siteSel option')).toHaveCount(2);
+  await expect(page.locator('#obsSummary')).toContainText('Back garden');
+  await page.locator('#siteCmp').click();
+  await expect(page.locator('#cmpTable')).toContainText('Back garden', { timeout: 15000 });
+  await page.locator('#cmpTable [data-del]').first().click();
+  await expect(page.locator('#siteSel option')).toHaveCount(1);
+  await page.locator('#siteClose').click();
+  expect(errors).toEqual([]);
+});
+
+test('Faraday button asks for the maps, and the weather, antenna and ground fields reach the link card', async ({ page }) => {
+  const errors = await openSandbox(page);
+  await choose(page, 'band', 432); await page.locator('#antBase').click();
+  await page.locator('#faraBtn').click();
+  await expect(page.locator('#linkOut')).toContainText(/ionosphere|backend|Faraday/i);
+  await fill(page, 'wxRain', 8); await fill(page, 'antPe', 2); await choose(page, 'antPol', 'h');
+  await expect(page.locator('#linkOut')).toContainText('Your echo');
+  await page.locator('#dish').fill('3'); await page.locator('#dish').blur();
+  await expect(page.locator('#beam')).not.toHaveValue('0');
+  // asking the sandbox backend for ionosphere maps without being signed in is refused (401/429): that is not a page error
+  expect(errors.filter(e => !/status of (401|429)/.test(e))).toEqual([]);
+});

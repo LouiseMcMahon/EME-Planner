@@ -12,6 +12,7 @@
  */
 (function (root) {
   'use strict';
+  // Stryker disable next-line all: module wrapper (Node require, browser global)
   const Astro = (typeof require !== 'undefined') ? require('./astro.js') : root.Astro;
   const D2R = Math.PI / 180, C_KM = 299792.458, R_MOON = 1737.4;   // km/s, km (IAU mean radius)
 
@@ -28,10 +29,13 @@
   function profile(fMHz, o) {
     o = o || {};
     const lf = Math.log(Math.max(fMHz, PROFILE_F[0]));
+    // Stryker disable next-line EqualityOperator: at exactly 1300 MHz both neighbouring segments give the same curve
     let i = lf <= Math.log(PROFILE_F[1]) ? 0 : 1;
     let t = (lf - Math.log(PROFILE_F[i])) / (Math.log(PROFILE_F[i + 1]) - Math.log(PROFILE_F[i]));
+    // Stryker disable next-line EqualityOperator: t = 1 is set to 1 either way
     if (t > 1 && o.extrapolateAbove8 === false) t = 1;
     const c = PROFILE[i].map((v, k) => v + t * (PROFILE[i + 1][k] - v));
+    // Stryker disable next-line EqualityOperator: the last entry of every curve is already 1
     for (let k = 0; k <= NG; k++) {
       const rho = k / NG;
       c[k] = Math.min(1, Math.max(c[k], rho * rho, k ? c[k - 1] : 0));
@@ -41,6 +45,7 @@
   // Radius (fraction of the disk) inside which a fraction q of the echo power comes from.
   function radiusFor(fMHz, q, o) {
     const c = profile(fMHz, o);
+    // Stryker disable next-line EqualityOperator: where c[k] equals q exactly the interpolation gives the same radius from the next segment
     for (let k = 1; k <= NG; k++) if (c[k] >= q) return (k - 1 + (q - c[k - 1]) / (c[k] - c[k - 1])) / NG;
     return 1;
   }
@@ -121,8 +126,10 @@
     for (const [rho, p0] of rings(fMHz, o)) {
       const p = p0 * beamGain(rho * rDeg, o.beamA) * beamGain(rho * rDeg, o.beamB);
       tot += p;
+      // Stryker disable next-line EqualityOperator: bin n would be empty (its lower edge is 1, above rho)
       for (let i = 0; i < n; i++) {
         const lo = Math.max(-rho, -1 + 2 * i / n), hi = Math.min(rho, -1 + 2 * (i + 1) / n);
+        // Stryker disable next-line EqualityOperator: an empty overlap adds zero
         if (hi > lo) s[i] += p * (Math.asin(hi / rho) - Math.asin(lo / rho)) / Math.PI;
       }
     }
@@ -132,10 +139,13 @@
   function inBandFraction(spec, f0Hz, bwHz) {
     if (!(f0Hz > 0)) return 1;
     const n = spec.length, half = bwHz / (2 * f0Hz);
+    // Stryker disable next-line EqualityOperator: a window exactly as wide as the spectrum collects all of it, to within rounding
     if (half >= 1) return 1;
     let s = 0;
+    // Stryker disable next-line EqualityOperator: bin n would be empty (its lower edge is 1, above half)
     for (let i = 0; i < n; i++) {
       const lo = Math.max(-half, -1 + 2 * i / n), hi = Math.min(half, -1 + 2 * (i + 1) / n);
+      // Stryker disable next-line EqualityOperator: an empty overlap adds zero
       if (hi > lo) s += spec[i] * (hi - lo) / (2 / n);
     }
     return s;
@@ -145,12 +155,19 @@
   // Taylor's w50 and w10.
   function acfWidths(spec) {
     const n = spec.length, a = [];
-    for (let k = 0; k < n; k++) { let s = 0; for (let i = 0; i + k < n; i++) s += spec[i] * spec[i + k]; a.push(s); }
+    // Stryker disable next-line EqualityOperator: an extra lag n is never read below
+    for (let k = 0; k < n; k++) {
+      let s = 0;
+      for (let i = 0; i + k < n; i++) s += spec[i] * spec[i + k];
+      a.push(s);
+    }
+    // Stryker disable next-line EqualityOperator: lag n does not exist (undefined fails the comparison)
     const at = q => { for (let k = 1; k < n; k++) if (a[k] <= q * a[0]) return (k - 1 + (a[k - 1] - q * a[0]) / (a[k - 1] - a[k])) / n; return 1; };
     return { w50: 2 * at(0.5), w10: 2 * at(0.1) };   // full widths, as a fraction of the full 2 f0 span
   }
 
   const api = { R_MOON, PROFILE_F, PROFILE, SPIN, profile, radiusFor, beamFraction, beamLossDb, moonPoleJ2000, precess,
     librationVec, dopplerHalfHz, spectrum, inBandFraction, spreadLossDb, acfWidths };
+  // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Echo = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(globalThis);   // globalThis is window in a browser

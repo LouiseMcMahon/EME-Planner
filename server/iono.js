@@ -14,16 +14,22 @@ async function getJson(url, ms) {
   return r.json();
 }
 // geojson FeatureCollection of 72 x 72 Points -> {tec: int16 x10, hm: km} arrays ordered lat-major (south to north), lon -177.5 .. 177.5
+// The numbers in one GeoJSON point feature: throws on anything that is not a finite point with tec and hmF2.
+function featureValues(x) {
+  const c = x.geometry && x.geometry.coordinates, p = x.properties || {};
+  if (!Array.isArray(c) || !Number.isFinite(c[0]) || !Number.isFinite(c[1]) || !Number.isFinite(p.tec) || !Number.isFinite(p.hmF2)) throw new Error('bad feature');
+  return { lon: c[0], lat: c[1], tec: p.tec, hm: p.hmF2 };
+}
+// Grid index and stored values for one feature; throws when the point is off the grid.
+function featureCell(x) {
+  const v = featureValues(x), i = Math.round((v.lat + 88.75) / 2.5), j = Math.round((v.lon + 177.5) / 5);
+  if (i < 0 || i >= NLAT || j < 0 || j >= NLON) throw new Error('point off grid');
+  return { k: i * NLON + j, tec: Math.round(v.tec * 10), hm: Math.round(v.hm) };
+}
 function compact(geo) {
   const f = geo && geo.features; if (!Array.isArray(f) || f.length !== NLON * NLAT) throw new Error('unexpected map size');
   const tec = new Array(NLON * NLAT).fill(null), hm = new Array(NLON * NLAT).fill(null);
-  for (const x of f) {
-    const c = x.geometry && x.geometry.coordinates, p = x.properties || {};
-    if (!Array.isArray(c) || !Number.isFinite(c[0]) || !Number.isFinite(c[1]) || !Number.isFinite(p.tec) || !Number.isFinite(p.hmF2)) throw new Error('bad feature');
-    const i = Math.round((c[1] + 88.75) / 2.5), j = Math.round((c[0] + 177.5) / 5);
-    if (i < 0 || i >= NLAT || j < 0 || j >= NLON) throw new Error('point off grid');
-    tec[i * NLON + j] = Math.round(p.tec * 10); hm[i * NLON + j] = Math.round(p.hmF2);
-  }
+  for (const x of f) { const c = featureCell(x); tec[c.k] = c.tec; hm[c.k] = c.hm; }
   if (tec.some(v => v === null)) throw new Error('map has gaps');
   return { tec, hm };
 }
