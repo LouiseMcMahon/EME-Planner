@@ -2,7 +2,9 @@
 /* The hosted store: PostgreSQL through Drizzle, with photo bytes in a blob store (S3). Same interface as store-fs.js, but one per user:
  *   createSqlStore({ db, blobs }).dataset(userId, sandbox)  -> Promise of the dataset (the user's real data, or their sandbox)
  *   createSqlStore(...).deleteUser(userId)                  -> removes the account's rows and photo objects (delete my account)
- * blobs is { put(key, buf), get(key) -> Buffer, del(key) }. Every query is scoped by the dataset id found from the (verified) user id. */
+ * blobs is { put(key, buf), get(key) -> Buffer, del(key) }.
+ * crypt is { encrypt(text, userId) -> Promise<text>, decrypt(text, userId) -> Promise<text> } (KMS, with the user id as encryption context): a QRZ login stored
+ * for one user cannot be decrypted for another. Every query is scoped by the dataset id found from the (verified) user id. */
 const { eq, and, isNull, sql, count, lte } = require('drizzle-orm');
 const T = require('./db/schema.js');
 const KEEP_BACKUPS = 30;
@@ -77,10 +79,26 @@ function resetOps(db, id, blobs) {
   };
 }
 
-function createSqlStore({ db, blobs }) {
+function qrzOps(db, crypt, userId) {
+  return {
+    async getQrzCreds() {
+      const [row] = await db.select().from(T.qrzCreds).where(eq(T.qrzCreds.userId, userId));
+      if (!row) return null;
+      const j = JSON.parse(await crypt.decrypt(row.ciphertext, userId));
+      return { u: j.u, p: j.p };
+    },
+    async putQrzCreds(u, p) {
+      const ciphertext = await crypt.encrypt(JSON.stringify({ u, p }), userId);
+      await db.insert(T.qrzCreds).values({ userId, ciphertext }).onConflictDoUpdate({ target: T.qrzCreds.userId, set: { ciphertext, updatedAt: sql`now()` } });
+    },
+    async deleteQrzCreds() { await db.delete(T.qrzCreds).where(eq(T.qrzCreds.userId, userId)); },
+  };
+}
+
+function createSqlStore({ db, blobs, crypt }) {
   async function dataset(userId, sandbox) {
     const id = await datasetId(db, userId, !!sandbox), prefix = 'photos/' + userId + '/' + (sandbox ? 'sandbox' : 'real');
-    return Object.assign({ sandbox: !!sandbox, reset: resetOps(db, id, blobs) }, stateOps(db, id), scanOps(db, id), photoOps(db, id, blobs, prefix));
+    return Object.assign({ sandbox: !!sandbox, userId, reset: resetOps(db, id, blobs) }, stateOps(db, id), scanOps(db, id), photoOps(db, id, blobs, prefix), qrzOps(db, crypt, userId));
   }
   async function deleteUser(userId) {
     const rows = await db.select({ k: T.photos.s3Key }).from(T.photos).innerJoin(T.datasets, eq(T.photos.datasetId, T.datasets.id)).where(eq(T.datasets.userId, userId));

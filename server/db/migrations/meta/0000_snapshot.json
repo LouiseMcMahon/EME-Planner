@@ -1,5 +1,5 @@
 {
-  "id": "e4a2d052-7a2f-4aa3-97a5-be3dcddf5aeb",
+  "id": "f9b6b46b-9dbb-4aea-a008-27315c126b2b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -405,7 +405,7 @@
         },
         "ciphertext": {
           "name": "ciphertext",
-          "type": "bytea",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },

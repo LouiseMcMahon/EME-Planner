@@ -56,7 +56,7 @@ CREATE TABLE "photos" (
 --> statement-breakpoint
 CREATE TABLE "qrz_creds" (
 	"user_id" uuid PRIMARY KEY NOT NULL,
-	"ciphertext" "bytea" NOT NULL,
+	"ciphertext" text NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint

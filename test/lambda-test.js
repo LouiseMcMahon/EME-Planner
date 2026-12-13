@@ -10,12 +10,14 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eme-lambda-'));
 const stores = {};
 const store = { dataset: async (uid, sandbox) => (stores[uid] = stores[uid] || createFsStore(path.join(dir, uid))).dataset(sandbox) };
 let ionoCalls = 0;
-const getUserId = req => { const m = /^session (\w+)$/.exec(req.headers.authorization || ''); if (!m) throw httpError(401, 'unauthorised'); return m[1]; };
+const ORIGIN = 'https://app.test';
+const sessionUser = async req => { const m = /^session (\w+)$/.exec(req.headers.authorization || ''); if (!m) throw httpError(401, 'unauthorised'); return m[1]; };
+const auth = { sessionUser, me: async () => ({ status: 200, body: { signedIn: false } }) };
 const qrz = { configured: () => false, lookup: async () => { throw httpError(503, 'off'); } };
-const handler = createLambdaHandler({ getUserId, store, qrz, iono: async () => { ionoCalls++; return { maps: [] }; } });
+const handler = createLambdaHandler({ auth, origin: ORIGIN, store, qrz, iono: async () => { ionoCalls++; return { maps: [] }; } });
 const asText = body => (typeof body === 'string' ? body : JSON.stringify(body));
 const ev = (method, p, { user, body, b64, headers, qs } = {}) => ({ requestContext: { http: { method } }, rawPath: p, rawQueryString: qs || '',
-  headers: Object.assign({ Authorization: user ? 'session ' + user : undefined }, headers),
+  headers: Object.assign({ Authorization: user ? 'session ' + user : undefined }, method === 'GET' ? {} : { 'X-EME-Request': '1', Origin: ORIGIN }, headers),
   body: body === undefined ? undefined : (b64 ? Buffer.from(body).toString('base64') : asText(body)), isBase64Encoded: !!b64 });
 const j = r => JSON.parse(r.body);
 const horizon = { bin: 30, el: new Array(12).fill(5) };
@@ -72,19 +74,37 @@ async function photoGroup() {
   check('non-JPEG -> 400', r.statusCode === 400);
 }
 
+async function csrf() {
+  const bare = { requestContext: { http: { method: 'PUT' } }, rawPath: '/api/state', headers: { Authorization: 'session alice' }, body: JSON.stringify({ ifRev: 1, data: { lat: 5 } }) };
+  let r = await handler(bare);
+  check('a change without the X-EME-Request header is refused (403)', all(r.statusCode === 403, j(r).error === 'cross-site request refused'));
+  r = await handler(Object.assign({}, bare, { headers: Object.assign({ 'X-EME-Request': '1' }, bare.headers) }));
+  check('a change without an Origin is refused', r.statusCode === 403);
+  r = await handler(Object.assign({}, bare, { headers: Object.assign({ 'X-EME-Request': '1', Origin: 'https://evil.example' }, bare.headers) }));
+  check('a change from another origin is refused', r.statusCode === 403);
+  r = await handler(Object.assign({}, bare, { requestContext: { http: { method: 'GET' } }, body: undefined }));
+  check('reading needs no CSRF header', r.statusCode === 200);
+  r = await handler(ev('GET', '/auth/me'));
+  check('/auth/me is answered by the auth module', all(r.statusCode === 200, j(r).signedIn === false));
+  r = await handler(ev('GET', '/auth/unknown'));
+  check('unknown /auth path -> 404', r.statusCode === 404);
+  r = await handler(ev('POST', '/auth/me'));
+  check('a route with the wrong method -> 404', r.statusCode === 404);
+}
+
 async function sandboxAndErrors() {
   let r = await handler(ev('DELETE', '/api/sandbox', { user: 'alice', headers: { 'x-eme-sandbox': '1' } }));
   check('sandbox reset works only for the sandbox', r.statusCode === 200);
   r = await handler(ev('DELETE', '/api/sandbox', { user: 'alice' }));
   check('reset of the real dataset refused', r.statusCode === 400);
-  const crash = createLambdaHandler({ getUserId: () => { throw new Error('boom'); }, store, qrz: {}, iono: async () => ({}) });
+  const crash = createLambdaHandler({ auth: { sessionUser: () => { throw new Error('boom'); } }, origin: ORIGIN, store, qrz: {}, iono: async () => ({}) });
   const logged = console.error; let seen = ''; console.error = (...a) => { seen += a.join(' '); };
   r = await crash(ev('GET', '/api/state', { user: 'alice' })); console.error = logged;
   check('unexpected error -> 500 with no detail leaked', all(r.statusCode === 500, j(r).error === 'server error', !r.body.includes('boom'), seen.includes('boom')));
 }
 
 (async () => {
-  await publicAndAuth(); await stateGroup(); await scanGroup(); await photoGroup(); await sandboxAndErrors();
+  await publicAndAuth(); await stateGroup(); await scanGroup(); await photoGroup(); await csrf(); await sandboxAndErrors();
   fs.rmSync(dir, { recursive: true, force: true });
   if (fail) { console.log(fail + ' FAILED'); process.exit(1); } else console.log('All Lambda tests passed');
 })().catch(e => { console.error(e); process.exit(1); });

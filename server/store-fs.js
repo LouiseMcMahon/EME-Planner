@@ -8,6 +8,8 @@
  *   addScan(scan)              getScan(id) -> record or null       deleteScan(id) -> soft delete (kept in trash)
  *   hasPhoto(id) / photoCount() / putPhoto(id, buf) / getPhoto(id) -> Buffer / deletePhoto(id) -> soft delete
  *   reset()                    wipes the dataset (sandbox only; the routes check that)
+ *   getQrzCreds()              -> { u, p } or null: the QRZ login. Here it comes from env EME_QRZ_USER / EME_QRZ_PASS or data/qrz.json (one person's server);
+ *                                the hosted store keeps each user's own, encrypted, and also has putQrzCreds(u, p) and deleteQrzCreds()
  * Ids reaching the store have already been checked against /^[a-z0-9]{1,40}$/ by the routes. */
 const fs = require('fs'), path = require('path');
 const KEEP_BACKUPS = 30, KEEP_SNAPSHOTS = 30, KEEP_TRASH = 100, SNAPSHOT_EVERY = 6 * 3600 * 1000;
@@ -67,13 +69,22 @@ function photoOps(D) {
   };
 }
 
-function datasetStore(dir, sandbox) {
+// QRZ login for the local server: env EME_QRZ_USER / EME_QRZ_PASS, or data/qrz.json {"username":"...","password":"..."}.
+function qrzCredsFrom(dataDir) {
+  return async () => {
+    if (process.env.EME_QRZ_USER && process.env.EME_QRZ_PASS) return { u: process.env.EME_QRZ_USER, p: process.env.EME_QRZ_PASS };
+    const j = readJSON(path.join(dataDir, 'qrz.json'), null);
+    return j && j.username && j.password ? { u: String(j.username), p: String(j.password) } : null;
+  };
+}
+
+function datasetStore(dir, sandbox, getQrzCreds) {
   const D = paths(dir);
   async function reset() {
     for (const d of [D.SCANS, D.BACKUPS, D.TRASH, D.PHOTOS]) { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); }
     fs.rmSync(D.STATE, { force: true });
   }
-  return Object.assign({ sandbox: !!sandbox, reset }, stateOps(D), scanOps(D), photoOps(D));
+  return Object.assign({ sandbox: !!sandbox, reset, getQrzCreds }, stateOps(D), scanOps(D), photoOps(D));
 }
 
 // Snapshots of the real dataset (state + scans; photos are not copied). Used by the server every 6 h and at start-up.
@@ -105,7 +116,7 @@ function createFsStore(dataDir) {
   const datasets = new Map();
   function dataset(sandbox) {
     const dir = sandbox ? path.join(dataDir, 'sandbox') : dataDir;
-    if (!datasets.has(dir)) datasets.set(dir, datasetStore(dir, sandbox));
+    if (!datasets.has(dir)) datasets.set(dir, datasetStore(dir, sandbox, qrzCredsFrom(dataDir)));
     return datasets.get(dir);
   }
   dataset(false);

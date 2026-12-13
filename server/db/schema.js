@@ -5,9 +5,8 @@
  * Everything a user owns hangs off a dataset (their real data, or their sandbox), and everything cascades from users, so deleting
  * an account is one DELETE on users (plus their photo objects in S3, see store-sql.js).
  * Timestamps the client sees (created_at, updated_at) are ISO-8601 text so they round-trip identically on every driver. */
-const { pgTable, uuid, text, integer, bigint, bigserial, boolean, timestamp, jsonb, doublePrecision, primaryKey, unique, customType } = require('drizzle-orm/pg-core');
+const { pgTable, uuid, text, integer, bigint, bigserial, boolean, timestamp, jsonb, doublePrecision, primaryKey, unique } = require('drizzle-orm/pg-core');
 
-const bytea = customType({ dataType: () => 'bytea' });
 const cascade = { onDelete: 'cascade' };
 
 const users = pgTable('users', {
@@ -60,10 +59,10 @@ const photos = pgTable('photos', {
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
 }, t => [primaryKey({ columns: [t.datasetId, t.id] })]);
 
-// Each user's own QRZ login, encrypted with KMS before it reaches the database (used from phase 3).
+// Each user's own QRZ login, encrypted with KMS (bound to the user id) before it reaches the database; base64 text so every driver treats it the same.
 const qrzCreds = pgTable('qrz_creds', {
   userId: uuid('user_id').primaryKey().references(() => users.id, cascade),
-  ciphertext: bytea('ciphertext').notNull(),
+  ciphertext: text('ciphertext').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

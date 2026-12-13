@@ -1,11 +1,14 @@
 'use strict';
 /* The API, independent of how it is served. Used by the local HTTP server (server.js) and, later, the AWS Lambda entry.
  *
- * createApi({ authorise, qrz, iono, publicIonosphere }) returns handle(req) -> { status, body, headers }.
+ * createApi({ authorise, qrz, iono, publicIonosphere, ping, deleteAccount }) returns handle(req) -> { status, body, headers }.
  *   req:       { method, path, query (URLSearchParams), headers (lower-case names), json() -> Promise<object>, raw(limit) -> Promise<Buffer> }
  *   authorise: (req) -> the caller's dataset store (store-fs.js describes the interface); throws a 401/429 error when the caller is not allowed
- *   qrz:       { configured(), lookup(call) }       iono: () -> Promise<ionosphere maps>
+ *   qrz:       { lookup(call, creds), verify(creds) }    iono: () -> Promise<ionosphere maps>
  *   publicIonosphere: answer GET /api/ionosphere without signing in (the hosted version: it is global public data, so guests can use the Faraday estimate)
+ *   ping:      extra fields for GET /api/ping, e.g. { auth: 'session' } so the page knows to sign in with cookies instead of a token
+ *   deleteAccount: async (D) => ..., enables DELETE /api/account (the hosted version)
+ * The QRZ login is the signed-in user's own: D.getQrzCreds() / putQrzCreds() / deleteQrzCreds().
  * A body that is an object is sent as JSON; a Buffer is sent as is. Errors carry .status (errors.js). */
 const crypto = require('crypto');
 const { validHorizon, validState, isObj, finite } = require('./validate.js');
@@ -81,25 +84,46 @@ async function routeSandboxReset({ D }) {
   return ok({ ok: true });
 }
 
-function createApi({ authorise, qrz, iono, publicIonosphere = false }) {
+function createApi({ authorise, qrz, iono, publicIonosphere = false, ping = {}, deleteAccount = null }) {
   async function routeIonosphere() {
     // global public maps only: nothing about the user is sent to NOAA.
     try { return ok(await iono()); } catch (e) { throw err(502, 'ionosphere data unavailable: ' + (e.message || e)); }
   }
-  async function routeQrz({ req }) {
-    const call = (req.query.get('call') || '').trim().toUpperCase();
-    if (!call) return ok({ configured: qrz.configured() });
+  async function routeQrz({ req, D }) {
+    const call = (req.query.get('call') || '').trim().toUpperCase(), creds = await D.getQrzCreds();
+    if (!call) return ok({ configured: !!creds });
     if (!CALLSIGN.test(call) || call.length > 15) throw err(400, 'not a valid callsign');
-    return ok(await qrz.lookup(call));
+    if (!creds) throw err(503, 'QRZ is not configured');
+    return ok(await qrz.lookup(call, creds));
+  }
+  // The user's own QRZ login: checked with QRZ before it is kept, never sent back.
+  async function putQrzCreds({ req, D }) {
+    if (!D.putQrzCreds) throw err(501, 'not available on this server');
+    const b = await req.json(), u = String(b.username || '').trim(), p = String(b.password || '');
+    if (!u || !p || u.length > 64 || p.length > 128) throw err(400, 'username and password required');
+    await qrz.verify({ u, p });
+    await D.putQrzCreds(u, p);
+    return ok({ ok: true, configured: true });
+  }
+  async function deleteQrzCreds({ D }) {
+    if (!D.deleteQrzCreds) throw err(501, 'not available on this server');
+    await D.deleteQrzCreds();
+    return ok({ ok: true, configured: false });
+  }
+  async function routeAccount({ D }) {
+    if (!deleteAccount) throw err(404, 'not found');
+    await deleteAccount(D);
+    return ok({ ok: true });
   }
   // [method or null for any, path pattern, handler]; the first match wins. A path with a method nobody handles is "not found".
   const ROUTES = [
     ['GET', /^\/api\/ionosphere$/, routeIonosphere], ['GET', /^\/api\/qrz$/, routeQrz], ['DELETE', /^\/api\/sandbox$/, routeSandboxReset],
+    ['PUT', /^\/api\/qrz\/credentials$/, putQrzCreds], ['DELETE', /^\/api\/qrz\/credentials$/, deleteQrzCreds], ['DELETE', /^\/api\/account$/, routeAccount],
     [null, /^\/api\/state$/, routeState], [null, /^\/api\/scans$/, routeScans],
     [null, /^\/api\/photos\/([a-z0-9]{1,40})$/, routePhoto], [null, /^\/api\/scans\/([a-z0-9]{1,40})$/, routeScan]
   ];
   return async function handle(req) {
-    if (req.path === '/api/ping' && req.method === 'GET') return ok({ ok: true, service: 'eme-planner' });
+    if (req.path === '/api/ping' && req.method === 'GET') return ok(Object.assign({ ok: true, service: 'eme-planner' }, ping));
     if (publicIonosphere && req.path === '/api/ionosphere' && req.method === 'GET') return routeIonosphere();
     const D = await authorise(req);
     for (const [method, pattern, handler] of ROUTES) {

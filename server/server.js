@@ -21,7 +21,7 @@
  */
 'use strict';
 const http = require('http'), https = require('https'), fs = require('fs'), path = require('path'), crypto = require('crypto');
-const { createFsStore, readJSON } = require('./store-fs.js');
+const { createFsStore } = require('./store-fs.js');
 const { createApi } = require('./routes.js');
 const { createQrz } = require('./qrz.js');
 const iono = require('./iono.js');
@@ -55,13 +55,8 @@ function noteFail(ip) {
   f.count++; f.until = Date.now() + 10 * 60 * 1000; fails.set(ip, f);
 }
 
-/* ---------- QRZ: credentials from env EME_QRZ_USER / EME_QRZ_PASS, or data/qrz.json {"username":"...","password":"..."} ---------- */
-function qrzCreds() {
-  if (process.env.EME_QRZ_USER && process.env.EME_QRZ_PASS) return { u: process.env.EME_QRZ_USER, p: process.env.EME_QRZ_PASS };
-  const j = readJSON(path.join(DATA, 'qrz.json'), null);
-  return j && j.username && j.password ? { u: String(j.username), p: String(j.password) } : null;
-}
-const qrz = createQrz({ url: process.env.EME_QRZ_URL || 'https://xmldata.qrz.com/xml/current/', creds: qrzCreds });
+/* ---------- QRZ: the login comes from the store (env EME_QRZ_USER / EME_QRZ_PASS, or data/qrz.json) ---------- */
+const qrz = createQrz({ url: process.env.EME_QRZ_URL || 'https://xmldata.qrz.com/xml/current/' });
 
 /* ---------- http plumbing ---------- */
 const SEC = {

@@ -26,6 +26,7 @@
     "pg": "8.23.1"
   },
   "dependencies": {
+    "aws-jwt-verify": "5.2.1",
     "drizzle-orm": "0.45.4"
   }
 }
