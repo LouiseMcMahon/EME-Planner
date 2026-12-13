@@ -4,7 +4,7 @@
   'use strict';
   const dep = (name, file) => root[name] || require(file);
   // Stryker disable next-line StringLiteral: the global name is only looked up in the browser; in Node the require path decides
-  const Link = dep('Link', './link.js'), PV = dep('PlanView', './planview.js'), LC = dep('LinkCalc', './linkcalc.js');
+  const Link = dep('Link', './link.js'), PV = dep('PlanView', './planview.js'), LC = dep('LinkCalc', './linkcalc.js'), SR = dep('ShowRules', './showrules.js');
   const { signed: f2, marginClass: cls } = PV;
   // Stryker disable next-line StringLiteral: as above
   const { chip, grade3, when, watts, polChip, groundChip, wxChip, ptChip, fadeChip, atmChip, beamChip, spreadChip, noiseChip } = dep('LinkChips', './linkchips.js');
@@ -29,7 +29,7 @@
   }
   // Faraday rotation: { html, needIono } where needIono asks the page to fetch the maps.
   function faraday(ctx, cur, ionMsg) {
-    if (!ctx.S.faraday) return { html: FARADAY_OFFER, needIono: false };
+    if (!ctx.S.faraday) return { html: SR.faradayShown(ctx.S) ? FARADAY_OFFER : '', needIono: false };
     if (!ctx.iono) return { html: '<div class="hint">' + (ionMsg || 'Loading ionosphere maps…') + '</div>', needIono: true };
     const fr = LC.faradayRate(ctx, cur), r = fr && fr.r;
     if (!r) return { html: '<div class="hint">Faraday rotation: the Moon is too low for an estimate.</div>', needIono: false };

@@ -147,7 +147,8 @@
     return rows.map(r => Object.assign(r, stats(r))).sort((a, b) => b[k] - a[k]);
   }
 
-  const api = { rankSites, antOk, polOf, isLinear, linkExtras, echoLosses, faradayAt, faradayRate, partnerGeometry, partnerSetup, polarisation, budget, bandRow, bandRows, siteStats, qso };
+  const api = { rankSites, antOk, polOf, isLinear, linkExtras, echoLosses, faradayAt, faradayRate, bandBeam, partnerGeometry, partnerSetup,
+    polarisation, budget, bandRow, bandRows, siteStats, qso };
   // Stryker disable next-line all: module wrapper (Node exports, browser global); both ends are exercised by the tests and the E2E suite
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LinkCalc = api;
 })(globalThis);

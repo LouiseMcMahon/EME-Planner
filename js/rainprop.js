@@ -64,7 +64,16 @@
   const T_MEDIUM = 275;
   const absorbNoiseK = aDb => T_MEDIUM * (1 - 10 ** (-aDb / 10));
 
-  const api = { P838, rainCoeffs, rainKAlpha, tauFor, RE_EFF, slantKm, rainDb, cloudKl, cloudKL, P840_A, cloudDb, T_MEDIUM, absorbNoiseK };
+  // Does weather matter on this band? Yes when a heavy storm (50 mm/h to 3 km, horizontal polarisation) plus 1 mm of cloud, seen at 15 degrees
+  // elevation, costs at least 0.1 dB one way. Below that the rain and cloud inputs are hidden. All four numbers are ours (a judgement, not a standard).
+  const WX_MATTERS = { rainMmh: 50, cloudMm: 1, elDeg: 15, hRainKm: 3, db: 0.1 };
+  function weatherMatters(fMHz) {
+    const w = WX_MATTERS;
+    // Stryker disable next-line EqualityOperator: a loss exactly equal to the threshold cannot come out of this continuous formula
+    return rainDb(fMHz, w.rainMmh, w.elDeg, 'h', w.hRainKm, 0) + cloudDb(fMHz, w.cloudMm, w.elDeg) >= w.db;
+  }
+
+  const api = { P838, rainCoeffs, rainKAlpha, tauFor, RE_EFF, slantKm, rainDb, cloudKl, cloudKL, P840_A, cloudDb, T_MEDIUM, absorbNoiseK, WX_MATTERS, weatherMatters };
   // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RainProp = api;
 })(globalThis);   // globalThis is window in a browser
