@@ -12,13 +12,20 @@
     "lint:report": "eslint .",
     "lint:infra": "node tools/infra.js lint",
     "deploy:staging": "node tools/infra.js deploy staging",
-    "deploy:prod": "node tools/infra.js deploy prod"
+    "deploy:prod": "node tools/infra.js deploy prod",
+    "db:generate": "drizzle-kit generate"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@eslint/js": "^9.39.5",
     "@playwright/test": "^1.49.0",
     "@stryker-mutator/core": "^8.7.1",
+    "drizzle-kit": "0.31.11",
     "eslint": "^9.39.5",
-    "globals": "^17.15.0"
+    "globals": "^17.15.0",
+    "pg": "8.23.1"
+  },
+  "dependencies": {
+    "drizzle-orm": "0.45.4"
   }
 }

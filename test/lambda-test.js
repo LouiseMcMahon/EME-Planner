@@ -1,0 +1,90 @@
+// server/lambda.js: API Gateway events in, the same API out, with a different (fake) signed-in user per request. Uses the file store in a throwaway folder.
+const fs = require('fs'), os = require('os'), path = require('path');
+const { createLambdaHandler } = require('../server/lambda.js');
+const { createFsStore } = require('../server/store-fs.js');
+const { httpError } = require('../server/errors.js');
+let fail = 0;
+const check = (name, ok, extra) => { if (!ok) fail++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? ': ' + extra : '')); };
+const all = (...c) => c.every(Boolean);
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eme-lambda-'));
+const stores = {};
+const store = { dataset: async (uid, sandbox) => (stores[uid] = stores[uid] || createFsStore(path.join(dir, uid))).dataset(sandbox) };
+let ionoCalls = 0;
+const getUserId = req => { const m = /^session (\w+)$/.exec(req.headers.authorization || ''); if (!m) throw httpError(401, 'unauthorised'); return m[1]; };
+const qrz = { configured: () => false, lookup: async () => { throw httpError(503, 'off'); } };
+const handler = createLambdaHandler({ getUserId, store, qrz, iono: async () => { ionoCalls++; return { maps: [] }; } });
+const asText = body => (typeof body === 'string' ? body : JSON.stringify(body));
+const ev = (method, p, { user, body, b64, headers, qs } = {}) => ({ requestContext: { http: { method } }, rawPath: p, rawQueryString: qs || '',
+  headers: Object.assign({ Authorization: user ? 'session ' + user : undefined }, headers),
+  body: body === undefined ? undefined : (b64 ? Buffer.from(body).toString('base64') : asText(body)), isBase64Encoded: !!b64 });
+const j = r => JSON.parse(r.body);
+const horizon = { bin: 30, el: new Array(12).fill(5) };
+const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 250]);
+
+async function publicAndAuth() {
+  let r = await handler(ev('GET', '/api/ping'));
+  check('ping needs no sign-in', all(r.statusCode === 200, j(r).service === 'eme-planner', r.headers['Cache-Control'] === 'no-store'));
+  r = await handler(ev('GET', '/api/state'));
+  check('state without a user -> 401', all(r.statusCode === 401, j(r).error === 'unauthorised'));
+  r = await handler(ev('GET', '/api/ionosphere'));
+  check('ionosphere maps are public (guests can use them)', all(r.statusCode === 200, ionoCalls === 1));
+  r = await handler(ev('GET', '/api/nope', { user: 'alice' }));
+  check('unknown path -> 404', r.statusCode === 404);
+  r = await handler(ev('GET', '/api/qrz', { user: 'alice', qs: 'call=G4ABC' }));
+  check('errors from other parts keep their status', r.statusCode === 503);
+}
+
+async function stateGroup() {
+  let r = await handler(ev('PUT', '/api/state', { user: 'alice', body: { ifRev: 0, data: { lat: 52, lon: -1, horizon } } }));
+  check('signed-in user saves state', all(r.statusCode === 200, j(r).rev === 1));
+  r = await handler(ev('GET', '/api/state', { user: 'bob' }));
+  check('another user sees none of it', all(r.statusCode === 200, j(r).rev === 0, j(r).data === null));
+  r = await handler(ev('PUT', '/api/state', { user: 'alice', body: { ifRev: 0, data: { lat: 1 } } }));
+  check('stale revision -> 409 with the current state', all(r.statusCode === 409, j(r).current.rev === 1));
+  r = await handler(ev('PUT', '/api/state', { user: 'alice', body: '{not json' }));
+  check('invalid JSON -> 400', all(r.statusCode === 400, j(r).error === 'invalid JSON'));
+  r = await handler(ev('PUT', '/api/state', { user: 'alice', body: { ifRev: 1, data: { pad: 'x'.repeat(1.2 * 1024 * 1024) } } }));
+  check('oversize JSON -> 413', r.statusCode === 413);
+  r = await handler(ev('GET', '/api/state', { user: 'alice', headers: { 'X-EME-Sandbox': '1' } }));
+  check('mixed-case sandbox header gives the user a separate dataset', all(r.statusCode === 200, j(r).rev === 0));
+}
+
+async function scanGroup() {
+  let r = await handler(ev('POST', '/api/scans', { user: 'alice', body: { label: 'Winter', source: 'scan', ...horizon } }));
+  const id = j(r).id;
+  check('scan created (201)', all(r.statusCode === 201, /^[a-z0-9]+$/.test(id)));
+  r = await handler(ev('GET', '/api/scans', { user: 'bob' }));
+  check('other user lists no scans', all(r.statusCode === 200, j(r).length === 0));
+  r = await handler(ev('GET', '/api/scans/' + id, { user: 'bob' }));
+  check('other user cannot read the scan', r.statusCode === 404);
+}
+
+async function photoGroup() {
+  let r = await handler(ev('PUT', '/api/photos/p1', { user: 'alice', body: jpg, b64: true }));
+  check('binary photo upload (base64 body)', all(r.statusCode === 200, j(r).bytes === jpg.length));
+  r = await handler(ev('GET', '/api/photos/p1', { user: 'alice' }));
+  check('photo comes back as base64 image/jpeg, same bytes', all(r.statusCode === 200, r.isBase64Encoded, r.headers['Content-Type'] === 'image/jpeg', Buffer.from(r.body, 'base64').equals(jpg)));
+  r = await handler(ev('GET', '/api/photos/p1', { user: 'bob' }));
+  check('other user cannot read the photo', r.statusCode === 404);
+  r = await handler(ev('PUT', '/api/photos/p2', { user: 'alice', body: Buffer.concat([jpg, Buffer.alloc(5 * 1024 * 1024)]), b64: true }));
+  check('oversize photo -> 413', r.statusCode === 413);
+  r = await handler(ev('PUT', '/api/photos/p3', { user: 'alice', body: '<html>', b64: true }));
+  check('non-JPEG -> 400', r.statusCode === 400);
+}
+
+async function sandboxAndErrors() {
+  let r = await handler(ev('DELETE', '/api/sandbox', { user: 'alice', headers: { 'x-eme-sandbox': '1' } }));
+  check('sandbox reset works only for the sandbox', r.statusCode === 200);
+  r = await handler(ev('DELETE', '/api/sandbox', { user: 'alice' }));
+  check('reset of the real dataset refused', r.statusCode === 400);
+  const crash = createLambdaHandler({ getUserId: () => { throw new Error('boom'); }, store, qrz: {}, iono: async () => ({}) });
+  const logged = console.error; let seen = ''; console.error = (...a) => { seen += a.join(' '); };
+  r = await crash(ev('GET', '/api/state', { user: 'alice' })); console.error = logged;
+  check('unexpected error -> 500 with no detail leaked', all(r.statusCode === 500, j(r).error === 'server error', !r.body.includes('boom'), seen.includes('boom')));
+}
+
+(async () => {
+  await publicAndAuth(); await stateGroup(); await scanGroup(); await photoGroup(); await sandboxAndErrors();
+  fs.rmSync(dir, { recursive: true, force: true });
+  if (fail) { console.log(fail + ' FAILED'); process.exit(1); } else console.log('All Lambda tests passed');
+})().catch(e => { console.error(e); process.exit(1); });

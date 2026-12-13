@@ -1,10 +1,11 @@
 'use strict';
 /* The API, independent of how it is served. Used by the local HTTP server (server.js) and, later, the AWS Lambda entry.
  *
- * createApi({ authorise, qrz, iono }) returns handle(req) -> { status, body, headers }.
+ * createApi({ authorise, qrz, iono, publicIonosphere }) returns handle(req) -> { status, body, headers }.
  *   req:       { method, path, query (URLSearchParams), headers (lower-case names), json() -> Promise<object>, raw(limit) -> Promise<Buffer> }
  *   authorise: (req) -> the caller's dataset store (store-fs.js describes the interface); throws a 401/429 error when the caller is not allowed
  *   qrz:       { configured(), lookup(call) }       iono: () -> Promise<ionosphere maps>
+ *   publicIonosphere: answer GET /api/ionosphere without signing in (the hosted version: it is global public data, so guests can use the Faraday estimate)
  * A body that is an object is sent as JSON; a Buffer is sent as is. Errors carry .status (errors.js). */
 const crypto = require('crypto');
 const { validHorizon, validState, isObj, finite } = require('./validate.js');
@@ -80,7 +81,7 @@ async function routeSandboxReset({ D }) {
   return ok({ ok: true });
 }
 
-function createApi({ authorise, qrz, iono }) {
+function createApi({ authorise, qrz, iono, publicIonosphere = false }) {
   async function routeIonosphere() {
     // global public maps only: nothing about the user is sent to NOAA.
     try { return ok(await iono()); } catch (e) { throw err(502, 'ionosphere data unavailable: ' + (e.message || e)); }
@@ -99,6 +100,7 @@ function createApi({ authorise, qrz, iono }) {
   ];
   return async function handle(req) {
     if (req.path === '/api/ping' && req.method === 'GET') return ok({ ok: true, service: 'eme-planner' });
+    if (publicIonosphere && req.path === '/api/ionosphere' && req.method === 'GET') return routeIonosphere();
     const D = await authorise(req);
     for (const [method, pattern, handler] of ROUTES) {
       const m = pattern.exec(req.path);

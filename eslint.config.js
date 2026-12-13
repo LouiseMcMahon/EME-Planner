@@ -20,4 +20,9 @@ module.exports = [
   { files: ['test/e2e/**/*.js'], languageOptions: { globals: { ...globals.browser } } },   // code inside page.evaluate() runs in the browser
   { files: ['tools/**/*.mjs'], languageOptions: { sourceType: 'module', globals: { ...globals.node } }, rules: { ...structure, 'no-empty': ['error', { allowEmptyCatch: true }], 'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }] } },
   { files: ['server/**/*.js', 'tools/**/*.js', 'test/**/*.js', '*.js'], languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } }, rules: { ...structure, 'no-empty': ['error', { allowEmptyCatch: true }], 'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }] } },   // checks and scratch tools: unused variables only warn
+  // Database safety: values always travel as bound parameters. Drivers are loaded only by server/db/client.js, and nobody builds SQL from strings (sql.raw, db.execute('...')).
+  { files: ['server/**/*.js', 'test/**/*.js', 'tools/**/*.js'], ignores: ['server/db/client.js'], rules: { 'no-restricted-syntax': ['error',
+    { selector: "CallExpression[callee.name='require'][arguments.0.value=/^(pg|@aws-sdk\\/client-rds-data|@electric-sql\\/pglite|drizzle-orm\\/(pglite|node-postgres|aws-data-api).*)$/]", message: 'Load database drivers only in server/db/client.js.' },
+    { selector: "CallExpression[callee.object.name='sql'][callee.property.name='raw']", message: 'sql.raw() splices text into SQL: use bound parameters.' },
+    { selector: "CallExpression[callee.property.name='execute'][arguments.0.type=/^(Literal|TemplateLiteral|BinaryExpression)$/]", message: 'Do not run SQL built from strings: use the Drizzle query builder or the sql`` tag.' }] } },
 ];
