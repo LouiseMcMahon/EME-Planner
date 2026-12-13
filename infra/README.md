@@ -62,3 +62,7 @@ Set `domain_name`, `acm_certificate_arn` (an ACM certificate in **us-east-1**) a
 ## After the first deploy (checks to do by hand)
 
 Sign up with an email address, confirm it, add a passkey, sign out and back in; create a second account and check it cannot see the first one's data; confirm `document.cookie` shows none of the session cookies; send a cross-site POST and see it refused; check the response headers with `curl -I`; delete an account and check its rows and photos are gone. `data.html` section 9 lists what is still unverified.
+
+## Bringing your existing data across (one-off)
+
+Take a snapshot (`node server/restore.js snapshot`), sign in on the hosted site, copy the value of the `__Host-eme_at` cookie from the browser's developer tools, then run `node tools/import-snapshot.js data/snapshots/<name> https://<your site>` with `EME_COOKIE` set (details at the top of that file). It never reads the live `data/` folder, never overwrites settings the account already has, and does not carry panorama photos (snapshots do not hold them).
