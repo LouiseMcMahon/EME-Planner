@@ -127,10 +127,14 @@
   ],
   "js/skymap.js": [
    "test/skymap-snapshot-test.js"
+  ],
+  "js/qsomap.js": [
+   "test/qsomap-test.js"
   ]
  },
  "pending": [],
  "notExecutable": [
-  "js/skymap-data.js"
+  "js/skymap-data.js",
+  "js/worldmap-data.js"
  ]
 }

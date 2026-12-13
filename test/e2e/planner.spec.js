@@ -147,3 +147,29 @@ test('Faraday button asks for the maps, and the weather, antenna and ground fiel
   // asking the sandbox backend for ionosphere maps without being signed in is refused (401/429): that is not a page error
   expect(errors.filter(e => !/status of (401|429)/.test(e))).toEqual([]);
 });
+
+test('QSO map: drawn with a summary, hover reads out mutual time, a click plans a sked with that spot', async ({ page }) => {
+  const errors = await openSandbox(page);
+  await expect(page.locator('#mapHint')).toContainText('Your usable Moon time in the next 14 days');
+  await page.locator('#qsomap').scrollIntoViewIfNeeded();
+  let box = await page.locator('#qsomap').boundingBox();
+  expect(box.height).toBeGreaterThan(100);
+  // the middle of square FN30 (New York area): lon -73, lat 40.5 on the equirectangular map
+  const x = box.x + (-73 + 180) / 360 * box.width, y = box.y + (90 - 40.5) / 180 * box.height;
+  await page.mouse.move(x, y);
+  await expect(page.locator('#mapReadout')).toContainText(/^FN\d\d \(/);
+  const square = (await page.locator('#mapReadout').innerText()).slice(0, 4);
+  await page.mouse.click(x, y);
+  // the station lands in the square the read-out named (the read-out must not move the map under the pointer)
+  await expect(page.locator('#dxList li.sel .nm')).toHaveText(new RegExp('^' + square + '[A-X]{2}$'));
+  await expect(page.locator('#mutualCard')).toBeVisible();
+  await expect(page.locator('#mutualName')).toHaveText(/^FN\d\d[A-X]{2}$/);
+  await expect(page.locator('#mutualTable')).not.toBeEmpty();
+  // a second click replaces the map station instead of adding another
+  await page.locator('#qsomap').scrollIntoViewIfNeeded(); box = await page.locator('#qsomap').boundingBox();
+  await page.mouse.click(box.x + (151 + 180) / 360 * box.width, box.y + (90 + 34) / 180 * box.height);
+  await expect(page.locator('#dxList li')).toHaveCount(1);
+  await expect(page.locator('#dxList li.sel .nm')).toHaveText(/^QF\d\d[A-X]{2}$/);
+  await noBadText(page);
+  expect(errors).toEqual([]);
+});
