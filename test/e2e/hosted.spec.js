@@ -2,30 +2,7 @@
 // as a guest (everything stays in this browser) and signed in (saved to the account). Always in sandbox mode, like the other E2E tests.
 const { test, expect } = require('@playwright/test');
 const { openSandbox, useStation } = require('./helpers.js');
-const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-
-// A hosted backend: me = answers for /auth/me in order (the last one repeats); state = what the server holds; calls = every request it saw.
-async function hosted(page, { me = [{ signedIn: false, canRefresh: false }], state = { rev: 0, updatedAt: null, data: null }, qrzConfigured = false, stateFirst401 = false } = {}) {
-  const calls = [], seen = { me: 0, state: 401 * 0, first401: stateFirst401 };
-  const log = (route, extra) => { const r = route.request(); calls.push(Object.assign({ method: r.method(), path: new URL(r.url()).pathname, headers: r.headers(), body: r.postData() }, extra)); return r; };
-  await page.route('**/api/ping', r => json(r, { ok: true, service: 'eme-planner', auth: 'session' }));
-  await page.route('**/auth/me', r => { log(r); json(r, me[Math.min(seen.me++, me.length - 1)]); });
-  await page.route('**/auth/refresh', r => { log(r); json(r, { ok: true, signedIn: true, email: 'amy@example.com' }); });
-  await page.route('**/auth/logout', r => { log(r); json(r, { ok: true, logoutUrl: '/signed-out.html' }); });
-  await page.route('**/auth/login', r => { log(r); r.fulfill({ status: 200, contentType: 'text/html', body: '<p>fake cognito</p>' }); });
-  await page.route('**/signed-out.html', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>signed out</p>' }));
-  await page.route('**/api/state', r => {
-    const q = log(r);
-    if (seen.first401) { seen.first401 = false; return json(r, { error: 'unauthorised' }, 401); }
-    if (q.method() === 'PUT') { const b = JSON.parse(q.postData()); state = { rev: state.rev + 1, updatedAt: 'now', data: b.data }; return json(r, { rev: state.rev, updatedAt: 'now' }); }
-    return json(r, state);
-  });
-  await page.route('**/api/qrz', r => { log(r); json(r, { configured: qrzConfigured }); });
-  await page.route('**/api/qrz/credentials', r => { log(r); qrzConfigured = r.request().method() === 'PUT'; json(r, { ok: true, configured: qrzConfigured }); });
-  await page.route('**/api/account', r => { log(r); json(r, { ok: true }); });
-  await page.route('**/api/ionosphere', r => { log(r); json(r, { maps: [] }); });
-  return { calls, count: (method, path) => calls.filter(c => c.method === method && c.path === path).length };
-}
+const { hosted } = require('./helpers.js');
 const SANDBOX_STATE = 'eme-planner-v1-sandbox';
 
 test('guest: the whole planner works, nothing is sent to the server, and a banner says it is not saved', async ({ page }) => {

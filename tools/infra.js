@@ -93,6 +93,7 @@ function deploy(env, args) {
   run('aws', ['s3', 'sync', '.', 's3://' + out.site_bucket, '--exclude', '*', ...includes, '--delete']);
   run('aws', ['cloudfront', 'create-invalidation', '--distribution-id', out.distribution_id, '--paths', '/*']);
   setOutput('site_url', out.site_url);
+  setOutput('user_pool_id', out.user_pool_id);
   console.log('Deployed ' + env + (plan.pr ? ' for pull request ' + plan.pr : '') + ': ' + out.site_url);
 }
 

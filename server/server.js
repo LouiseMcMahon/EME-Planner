@@ -118,7 +118,7 @@ const apiRequest = (req, url) => ({ node: req, method: req.method, path: url.pat
 
 /* ---------- static files (strict allowlist: never the server, data or tests) ---------- */
 const { ALLOWED } = require('./site-files.js');       // top-level *.html and *.css, and js/*.js: new pages are picked up with nothing to add
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.ico': 'image/x-icon' };
 function serveStatic(req, res, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') throw err(405, 'method not allowed');
   let p; try { p = decodeURIComponent(url.pathname); } catch (e) { throw err(400, 'bad path'); }

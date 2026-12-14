@@ -21,3 +21,7 @@ output "function_names" {
 output "cognito_domain" {
   value = module.auth.domain_url
 }
+
+output "user_pool_id" {
+  value = module.auth.pool_id
+}

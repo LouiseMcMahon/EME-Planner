@@ -39,6 +39,9 @@ locals {
         { actions = ["kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey"], resources = [var.kms_key_arn] },
         { actions = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], resources = ["${var.photos_bucket_arn}/*"] },
         { actions = ["s3:GetObject", "s3:PutObject"], resources = ["${var.cache_bucket_arn}/*"] },
+        { actions = ["s3:ListBucket"], resources = [var.cache_bucket_arn] },
+        # Without ListBucket, S3 answers a missing object with "access denied" instead of "not found".
+        { actions = ["s3:ListBucket"], resources = [var.photos_bucket_arn, var.cache_bucket_arn] },
         { actions = ["cognito-idp:ListUsers", "cognito-idp:AdminDeleteUser"], resources = [var.cognito_pool_arn] },
       ]
     }
@@ -62,6 +65,7 @@ locals {
       env     = { CACHE_BUCKET = var.cache_bucket_id }
       statements = [
         { actions = ["s3:GetObject", "s3:PutObject"], resources = ["${var.cache_bucket_arn}/*"] },
+        { actions = ["s3:ListBucket"], resources = [var.cache_bucket_arn] },
         { actions = ["kms:Decrypt", "kms:GenerateDataKey"], resources = [var.kms_key_arn] },
       ]
     }

@@ -93,6 +93,19 @@ data "aws_iam_policy_document" "preview_guard" {
       "arn:aws:logs:*:*:log-group:/aws/lambda/eme-prod-*", "arn:aws:logs:*:*:log-group:/aws/lambda/eme-prod-*:*",
     ]
   }
+  # Many resources are named by a random id (user pools, KMS keys, CloudFront, API Gateway), not by the eme-prod name, so also deny on the tag every
+  # prod resource carries (the provider's default_tags in envs/prod: environment = prod).
+  statement {
+    sid       = "NotTaggedProd"
+    effect    = "Deny"
+    actions   = ["*"]
+    resources = ["*"]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/environment"
+      values   = ["prod"]
+    }
+  }
   statement {
     sid       = "NotTheDeployRoles"
     effect    = "Deny"

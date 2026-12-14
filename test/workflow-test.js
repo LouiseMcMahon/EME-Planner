@@ -29,6 +29,9 @@ check('the pull request gets one comment with the link, updated rather than repe
 check('a failed preview, and a failed removal, say so on the pull request', /Preview failed/.test(preview) && /Removing the preview failed/.test(preview));
 check('the preview workflow never targets prod', !/deploy prod|destroy prod|environment: prod/.test(preview));
 
+check('previews are tested for real: the same feature tests against the deployed copy, with a masked, per-run test account, removed afterwards', /E2E_LIVE_URL: \$\{\{ steps\.deploy\.outputs\.site_url \}\}/.test(preview) && /::add-mask::\$password/.test(preview) && /admin-create-user/.test(preview) && /admin-delete-user/.test(preview) && /npx playwright test/.test(preview) && /E2E_LIVE_PASSWORD/.test(preview));
+check('the link comment only says tests passed after they ran', preview.indexOf('npx playwright test') < preview.indexOf('Preview ready'));
+
 // the ruleset requires exactly CI's job names
 const jobNames = [...ci.matchAll(/^ {4}name: (.+)$/gm)].map(m => m[1]);
 const required = rules.rules.find(r => r.type === 'required_status_checks').parameters.required_status_checks.map(c => c.context);
@@ -39,7 +42,7 @@ check('the infrastructure checks are required', required.includes('Infrastructur
 const tf = read('infra/modules/github-oidc/main.tf');
 check('roles can be assumed only by this repository, in their own environment, from their own workflow', /:sub"/.test(tf) && /\$\{var\.github_subject_prefix\}:environment:\$\{each\.key\}/.test(tf) && /job_workflow_ref/.test(tf)
   && /deploy\.yml@refs\/heads\/main/.test(tf) && /preview\.yml@refs\/pull\/\*/.test(tf) && /sts\.amazonaws\.com/.test(tf));
-check('the preview role is explicitly denied prod and the deploy roles themselves', /sid\s*=\s*"NotProd"/.test(tf) && /effect\s*=\s*"Deny"/.test(tf) && /eme-deploy-prod/.test(tf) && /NotTheDeployRoles/.test(tf));
+check('the preview role is explicitly denied prod (by name and by tag) and the deploy roles themselves', /NotTaggedProd/.test(tf) && /aws:ResourceTag\/environment/.test(tf) && /sid\s*=\s*"NotProd"/.test(tf) && /effect\s*=\s*"Deny"/.test(tf) && /eme-deploy-prod/.test(tf) && /NotTheDeployRoles/.test(tf));
 
 // the script
 const env = o => Object.assign({ EME_TF_STATE_BUCKET: 'b' }, o), gh = env({ GITHUB_ACTIONS: 'true' });
