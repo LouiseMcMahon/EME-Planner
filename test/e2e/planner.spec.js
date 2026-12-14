@@ -18,17 +18,29 @@ test('changing the location updates the Maidenhead locator', async ({ page }) =>
   await expect(page.locator('#locHint')).toContainText('IO91');
 });
 
-test('link budget: Handbook station gives margins, and every WSJT-X mode is selectable', async ({ page }) => {
+test('link budget: Handbook station gives margins, and the modes suited to the band are selectable', async ({ page }) => {
   const errors = await openSandbox(page);
   await choose(page, 'band', 432);
   await page.locator('#antBase').click();
   await expect(page.locator('#linkOut')).toContainText(/your echo/i);
   const modes = await page.locator('#lkMode option').allTextContents();
-  for (const m of ['CW (marginal copy)', 'JT65A (Handbook)', 'Q65-60A', 'Q65-60B', 'Q65-120E', 'JT4G']) expect(modes).toContain(m);
+  for (const m of ['CW (marginal copy)', 'JT65B', 'Q65-60A', 'Q65-60B', 'Q65-60C', 'Custom']) expect(modes).toContain(m);
+  for (const m of ['JT65A (Handbook)', 'Q65-120E', 'JT4G']) expect(modes).not.toContain(m);
   await choose(page, 'lkMode', 'q65-60b');
   await expect(page.locator('#linkOut')).toContainText('Q65-60B on this band');
   await noBadText(page);
   expect(errors).toEqual([]);
+});
+
+test('changing band changes the mode list and moves an unsuited mode to the advised one', async ({ page }) => {
+  await openSandbox(page);
+  await choose(page, 'band', 10368);
+  const modes = await page.locator('#lkMode option').allTextContents();
+  for (const m of ['JT4F', 'JT4G', 'Q65-60E']) expect(modes).toContain(m);
+  expect(modes).not.toContain('JT65A (Handbook)');
+  await expect(page.locator('#lkMode')).toHaveValue('q65-60d');
+  await choose(page, 'band', 144);
+  expect(await page.locator('#lkMode option').allTextContents()).toContain('JT65A (Handbook)');
 });
 
 test('settings persist after a reload', async ({ page }) => {

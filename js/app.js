@@ -1,7 +1,7 @@
 /* EME Planner page script: reads the inputs, calls the logic modules (AppState, PageView, LinkView, SkyDraw, DayDraw, ...) and draws or stores what they return. */
 (function () {
   'use strict';
-  const A = window.Astro, M = window.Model, Link = window.Link, PV = window.PlanView, PG = window.PageView, LV = window.LinkView, LC = window.LinkCalc, SR = window.ShowRules;
+  const A = window.Astro, M = window.Model, Link = window.Link, PV = window.PlanView, PG = window.PageView, LV = window.LinkView, LC = window.LinkCalc, SR = window.ShowRules, MB = window.ModeBand;
   const AS = window.AppState, SL = window.SkedLoss, SD = window.SkyDraw, DD = window.DayDraw, T = AS.time, clamp = AS.clamp, DAY = AS.DAY;
   const $ = id => document.getElementById(id), ENV = window.EME_ENV || { key: k => k };
   const STORE_KEY = ENV.key('eme-planner-v1'), SKYPH_KEY = ENV.key('eme-skyphoto'), SKYLAB_KEY = ENV.key('eme-skylabels'), STEP = 2, perDay = () => 1440 / STEP;
@@ -85,7 +85,9 @@
     },
     link() {
       if (!run.samples.length) return;
-      const lk = AS.linkOf(S);
+      const lk = AS.linkOf(S), mb = MB.view(Link.MODES, Link.Q65_ADVICE, S.freq, lk.mode);
+      if (mb.mode !== lk.mode) { lk.mode = mb.mode; S.link = lk; save(); }
+      if ($('lkMode').dataset.band !== String(S.freq)) { $('lkMode').innerHTML = mb.html; $('lkMode').dataset.band = S.freq; }
       $('lkMode').value = lk.mode; $('lkPartner').value = lk.partner; $('lkPGain').value = lk.pGain; $('lkPPw').value = lk.pPw; $('lkBw').value = lk.bw; $('lkSnr').value = lk.snr;
       $('lkCustomRow').style.display = lk.partner === 'custom' ? '' : 'none'; $('lkCustomMode').style.display = lk.mode === 'custom' ? '' : 'none';
       this.shown();
@@ -174,7 +176,6 @@
       for (const [id, key] of [['antGain', 'gain'], ['antPw', 'pw'], ['antTx', 'txLoss'], ['antRx', 'rxLoss'], ['antNf', 'nf'], ['antH', 'hM'], ['antPe', 'pointErr']]) $(id).addEventListener('change', linkInputs.ant(id, key));
       for (const [id, key] of [['wxRain', 'rain'], ['wxCloud', 'cloud'], ['wxRainH', 'rainH']]) $(id).addEventListener('change', linkInputs.wx(id, key));
       for (const [id, key] of [['lkPGain', 'pGain'], ['lkPPw', 'pPw'], ['lkBw', 'bw'], ['lkSnr', 'snr']]) $(id).addEventListener('change', linkInputs.pick(id, key));
-      $('lkMode').innerHTML = Link.MODES.map(m => '<option value="' + m.id + '">' + m.name + '</option>').join('');
       // station height changes refraction, so the Moon track is recomputed; ground type and roughness only change the link budget
       wire([['antPol', 'change', () => { AS.antFor(S).pol = $('antPol').value; save(); render.fast(); }], ['antBase', 'click', linkInputs.base],
         ['altM', 'change', edit(() => { S.altM = AS.clean.altitude(parseFloat($('altM').value)); })], ['ground', 'change', () => { S.ground = $('ground').value; save(); render.link(); }],
