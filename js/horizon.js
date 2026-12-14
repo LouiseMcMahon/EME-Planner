@@ -18,14 +18,18 @@
     // Stryker disable next-line UnaryOperator: every entry of the new array is overwritten by the loop, so the filler never shows
     if (h.tq) { out.tq = new Array(out.el.length).fill(-1); for (let i = 0; i < out.tq.length; i++) out.tq[i] = h.tq[Math.floor(A.norm360((i + 0.5) * bin) / h.bin) % h.el.length]; }
     if (h.dp) { out.dp = new Array(out.el.length).fill(0); for (let i = 0; i < out.dp.length; i++) out.dp[i] = h.dp[Math.floor(A.norm360((i + 0.5) * bin) / h.bin) % h.el.length]; }
+    if (h.sb) out.sb = out.el.map((e, i) => Math.min(e, baseAt(h, (i + 0.5) * bin)));
     if (h.photo) out.photo = Object.assign({}, h.photo);
     return out;
   }
   function cloneHorizon(h) { const o = { bin: h.bin, el: h.el.slice() }; if (h.ty) o.ty = h.ty.slice(); if (h.tq) o.tq = h.tq.slice();
-    if (h.dp) o.dp = h.dp.slice(); if (h.photo) o.photo = Object.assign({}, h.photo); return o; }
+    if (h.dp) o.dp = h.dp.slice(); if (h.sb) o.sb = h.sb.slice(); if (h.photo) o.photo = Object.assign({}, h.photo); return o; }
 
   // foliage depth in metres for this direction; 0 or missing = use the default depth setting
   function depthAt(h, az) { return h.dp ? (h.dp[Math.floor(A.norm360(az) / h.bin) % h.el.length] || 0) : 0; }
+  // Layers: el is the top of the whole obstruction (its silhouette) and ty is what the upper part is made of. sb, when present, is the top of a
+  // solid base (wall, building, hill) under it, in degrees (0 or missing = no base). Only foliage above a base needs it: a solid column is solid all the way up.
+  function baseAt(h, az) { return h.sb ? Math.min(h.sb[Math.floor(A.norm360(az) / h.bin) % h.el.length] || 0, horizonAt(h, az)) : 0; }
   function typeAt(h, az) { return h.ty ? (h.ty[Math.floor(A.norm360(az) / h.bin) % h.el.length] || 0) : 0; }
   // Raise (or, with force, set) the obstruction elevation across an azimuth span. A type marks the bins as foliage/solid and as user-confirmed.
   const ensure = (h, key, n, fill) => { if (!h[key]) h[key] = new Array(n).fill(fill); };
@@ -34,12 +38,14 @@
     h.el[i] = o.force ? el : Math.max(h.el[i], el);
     if (o.ty != null) { h.ty[i] = o.ty; h.tq[i] = 101; }
     if (o.dp != null) h.dp[i] = o.dp;
+    if (o.base != null) { h.sb[i] = Math.min(o.base, h.el[i]); } else if (h.sb) h.sb[i] = Math.min(h.sb[i], h.el[i]);
   }
   function paintBlock(h, az0, az1, el, opts) {
     if (opts != null && typeof opts !== 'object') throw new TypeError('paintBlock: opts must be an object such as { force, ty, dp }');
     const o = opts || {}, n = h.el.length;
     if (o.ty != null) { ensure(h, 'ty', n, 0); ensure(h, 'tq', n, -1); }
     if (o.dp != null) ensure(h, 'dp', n, 0);
+    if (o.base != null) ensure(h, 'sb', n, 0);
     for (let i = 0; i < n; i++) if (inArc((i + 0.5) * h.bin, az0, az1)) paintBin(h, i, el, o);
   }
   // Build a horizon from sparse (az, el) points by circular linear interpolation
@@ -61,7 +67,7 @@
     return h;
   }
 
-  const api = { makeHorizon, horizonAt, resampleHorizon, cloneHorizon, depthAt, typeAt, paintBlock, horizonFromPoints };
+  const api = { makeHorizon, horizonAt, resampleHorizon, cloneHorizon, depthAt, typeAt, baseAt, paintBlock, horizonFromPoints };
   // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Horizon = api;
 })(globalThis);   // globalThis is window in a browser

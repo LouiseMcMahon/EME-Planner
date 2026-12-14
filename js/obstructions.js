@@ -31,7 +31,7 @@
     gAz = x => clamp((x - g.ml) / g.pw * 360, 0, 359.999), gEl = y => clamp((1 - (y - g.mt) / g.ph) * MAXEL, 0, MAXEL);
   let work = null;   // horizon being painted (local copy while dragging)
   let bdrop = null, bdropId = null, focusBin = null;   // panorama picture behind the chart; bin picked from the review list
-  let paintType = 'keep', paintDepth = 0;   // paintDepth 0 = use the default depth
+  let paintType = 'keep', paintDepth = 0, paintLayer = 'top';   // paintDepth 0 = use the default depth
 
   function setup(cv, h) {
     const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 600;
@@ -51,6 +51,8 @@
     bars(ctx, hz, bw, faded) {
       ctx.save(); if (faded) ctx.globalAlpha = 0.42;
       hz.el.forEach((e, i) => { const y = gy(Math.min(e, MAXEL)); ctx.fillStyle = OV.TYCOL[(hz.ty && hz.ty[i]) || 0]; ctx.fillRect(g.ml + i * bw, y, Math.ceil(bw), g.mt + g.ph - y); });
+      // the solid base under the obstruction, drawn over its upper part in the solid colour
+      if (hz.sb) hz.sb.forEach((b, i) => { if (!(b > 0)) return; const y = gy(Math.min(b, MAXEL)); ctx.fillStyle = OV.TYCOL[0]; ctx.fillRect(g.ml + i * bw, y, Math.ceil(bw), g.mt + g.ph - y); });
       ctx.restore();
       // how sure each direction's type is: bright = you confirmed it, amber = unsure guess, pale = confident guess
       if (hz.tq) hz.el.forEach((e, i) => { const q = hz.tq[i]; if (q < 0 || !(e > 0)) return; ctx.fillStyle = OV.tickColor(q); ctx.fillRect(g.ml + i * bw, g.mt + g.ph - 5, Math.ceil(bw) - 1, 5); });
@@ -59,6 +61,10 @@
       ctx.strokeStyle = '#ff9a3c'; ctx.lineWidth = 1.5; ctx.beginPath();
       hz.el.forEach((e, i) => { const y = gy(Math.min(e, MAXEL)); if (i === 0) ctx.moveTo(g.ml, y); else ctx.lineTo(g.ml + i * bw, y); ctx.lineTo(g.ml + (i + 1) * bw, y); });
       ctx.stroke();
+      if (!hz.sb) return;
+      ctx.strokeStyle = '#ffffffcc'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.2; ctx.beginPath();
+      hz.sb.forEach((b, i) => { if (b > 0) { const y = gy(Math.min(b, MAXEL)); ctx.moveTo(g.ml + i * bw, y); ctx.lineTo(g.ml + (i + 1) * bw, y); } });
+      ctx.stroke(); ctx.setLineDash([]);
     },
     draw() {
       const S = read(), hz = work || S.horizon, cv = $('hz');
@@ -102,7 +108,7 @@
   function render() {
     const S = read(), site = S.activeSite && (S.sites || []).find(s => s.id === S.activeSite);
     $('who').innerHTML = OV.whoHtml(site, site ? M.latLonToLoc(site.lat, site.lon) : '');
-    $('brush').value = S.brush; $('bin').value = S.horizon.bin; $('paintType').value = paintType;
+    $('brush').value = S.brush; $('bin').value = S.horizon.bin; $('paintType').value = paintType; $('paintLayer').value = paintLayer;
     $('tyLegend').innerHTML = OV.legendHtml();
     $('tySummary').textContent = OV.typeSummary(S.horizon);
     syncBackdrop(S.horizon.photo);
@@ -116,7 +122,7 @@
   // Paint under the pointer (dragging from bin `from`, or only the bin under it when null); returns the bin under the pointer.
   function paintAt(cv, e, from) {
     const p = chartPos(cv, e), c = Math.floor(gAz(p.x) / work.bin), half = OV.brushHalf(read().brush, work.bin);
-    return OV.paintRun(work, c, from, half, { el: Math.round(gEl(p.y)), type: paintType, depth: paintDepth });
+    return OV.paintRun(work, c, from, half, { el: Math.round(gEl(p.y)), type: paintType, depth: paintDepth, layer: paintLayer });
   }
   function bindChart() {
     const cv = $('hz'); let dragging = false, lastBin = null;
@@ -125,7 +131,7 @@
       const p = chartPos(cv, e);
       if (dragging) { lastBin = paintAt(cv, e, lastBin); chart.draw(); }
       if (p.x >= g.ml && p.x <= g.ml + g.pw && p.y >= g.mt && p.y <= g.mt + g.ph) {
-        const hz = work || read().horizon; $('hzReadout').textContent = 'az ' + gAz(p.x).toFixed(0) + '°  ·  obstruction there ' + M.horizonAt(hz, gAz(p.x)) + '°';
+        const hz = work || read().horizon; $('hzReadout').textContent = OV.readoutText(gAz(p.x), M.horizonAt(hz, gAz(p.x)), M.baseAt(hz, gAz(p.x)));
       }
     });
     const end = () => { if (!dragging) return; dragging = false; lastBin = null; const w = work; work = null; mutate(S => { S.horizon = w; }); };
@@ -144,12 +150,14 @@
       const depthOpts = OV.depthOptions(M.DEPTHS);
       $('paintDepth').innerHTML = depthOpts; $('blkDp').innerHTML = depthOpts;
       $('paintDepth').addEventListener('change', () => { paintDepth = +$('paintDepth').value; });
+      $('paintLayer').addEventListener('change', () => { paintLayer = $('paintLayer').value; });
       $('paintType').addEventListener('change', () => { paintType = $('paintType').value; });
       $('bin').addEventListener('change', () => mutate(S => { S.horizon = M.resampleHorizon(S.horizon, +$('bin').value); }));
       $('blkAdd').addEventListener('click', () => {
         const a = ((+$('blkFrom').value % 360) + 360) % 360, b = ((+$('blkTo').value % 360) + 360) % 360, e = clamp(+$('blkEl').value, 0, 90);
+        const base = +$('blkBase').value > 0 ? clamp(+$('blkBase').value, 0, e) : null;
         const ty = $('blkTy').value === 'keep' ? null : +$('blkTy').value, dp = ty === 1 || ty === 2 ? +$('blkDp').value : null;
-        mutate(S => { M.paintBlock(S.horizon, a, b, e, { force: false, ty, dp }); });
+        mutate(S => { M.paintBlock(S.horizon, a, b, e, { force: false, ty, dp, base }); });
       });
     },
     loss() {

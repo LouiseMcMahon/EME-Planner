@@ -10,6 +10,7 @@
     const hz = { bin: j.bin || 360 / j.el.length, el: j.el.map(Number) };
     // Stryker disable next-line MethodExpression: the copy of the types is never observed apart from the parsed text it came from
     if (Array.isArray(j.ty) && j.ty.length === hz.el.length && j.ty.every(v => v === 0 || v === 1 || v === 2)) hz.ty = j.ty.slice();
+    if (Array.isArray(j.sb) && j.sb.length === hz.el.length && j.sb.every(v => isFinite(v) && v >= 0 && v <= 90)) hz.sb = j.sb.map((v, i) => Math.min(+v, hz.el[i]));
     return hz;
   }
   // Lines of azimuth,elevation (comma, space or semicolon separated) become a profile with the given bin width.
@@ -24,7 +25,7 @@
     if (!(hz.bin >= 1 && 360 % hz.bin === 0 && hz.el.length === 360 / hz.bin && hz.el.every(v => isFinite(v) && v >= 0 && v <= 90))) throw new Error('not a profile');
     return hz;
   }
-  const exportJson = S => JSON.stringify({ lat: S.lat, lon: S.lon, bin: S.horizon.bin, el: S.horizon.el, ty: S.horizon.ty }, null, 1);
+  const exportJson = S => JSON.stringify({ lat: S.lat, lon: S.lon, bin: S.horizon.bin, el: S.horizon.el, ty: S.horizon.ty, sb: S.horizon.sb }, null, 1);
 
   // Panorama import dialog: the four controls as numbers (raw are their text values).
   const photoVals = raw => ({ span: clamp(+raw.span || 360, 10, 360), left: wrap360(+raw.left || 0), hz: +raw.hz / 100, sens: +raw.sens });

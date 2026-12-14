@@ -27,6 +27,9 @@
   <div class="row2" style="margin-top:8px">
     <label>Brush width °<select id="brush"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>30</option></select></label>
     <label>Bin size °<select id="bin"><option>2</option><option selected>5</option><option>10</option></select></label>
+    <label>Paint the
+      <select id="paintLayer"><option value="top">Obstruction (its top edge)</option><option value="base">Solid base under it (a wall, building or hill)</option></select>
+    </label>
     <label>Painting also sets the type
       <select id="paintType"><option value="keep">No, height only</option><option value="0">Building / solid</option><option value="1">Deciduous foliage</option><option value="2">Evergreen foliage</option></select>
     </label>
@@ -61,7 +64,8 @@
       <label>To az<input id="blkTo" type="number" value="200" min="0" max="360"></label>
       <label>Height °<input id="blkEl" type="number" value="25" min="0" max="90"></label>
     </div>
-    <label>Type<select id="blkTy"><option value="0">Building / solid</option><option value="1">Deciduous foliage</option><option value="2">Evergreen foliage</option><option value="keep">Leave type as it is</option></select></label>
+    <label>Solid base up to ° (0 = none; for foliage standing on a wall or building)<input id="blkBase" type="number" value="0" min="0" max="90"></label>
+    <label>Type of the part above the base<select id="blkTy"><option value="0">Building / solid</option><option value="1">Deciduous foliage</option><option value="2">Evergreen foliage</option><option value="keep">Leave type as it is</option></select></label>
     <label>Foliage depth<select id="blkDp"></select></label>
     <div class="btnrow">
       <button id="blkAdd">Add block</button>

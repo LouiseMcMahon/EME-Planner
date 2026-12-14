@@ -37,7 +37,7 @@
     <tr><td><span class="tag t-assume">Our assumption</span></td><td>A value or simplification we chose. Not from a paper, not measured. Editable where the planner allows.</td></tr>
     <tr><td><span class="tag t-unver">Not verified</span></td><td>Believed to come from a source, but we could not check it against the original document, or it has not been compared with measurements.</td></tr>
   </table>
-  <p class="note">Last reviewed: <b id="reviewed">2026-12-13</b>. Numbers in the tables below are read live from the code, so they match what the planner is using.</p>
+  <p class="note">Last reviewed: <b id="reviewed">2026-12-14</b>. Numbers in the tables below are read live from the code, so they match what the planner is using.</p>
   <p><b>Nothing here has been validated against real EME measurements.</b> The planner tells you when the Moon is above your obstructions and how hot the sky is behind it, relatively. Section 4 adds a link budget from the <a href="https://wsjt.sourceforge.io/Hbk_2010_Ch30_EME.pdf">ARRL Handbook</a> method, using the antennas you enter; it has not been compared with a real contact.</p>
 </section>
 
@@ -246,6 +246,7 @@
     <li><b>Leaf state.</b> We use multipliers of <b><span id="mBare"></span></b> (bare deciduous), <b><span id="mLeaf"></span></b> (in leaf) and <b><span id="mEver"></span></b> (evergreen) on γ. The 1.22 ratio comes from the 20 % figure above. We found no published split for evergreens, so they equal in-leaf. These are editable on the obstructions page.</li>
     <li><b>Season.</b> Automatic leaf season is a simple date rule for the hemisphere (northern: roughly late April to mid-October).</li>
     <li><b>Budget.</b> A foliage direction counts as usable if its loss is within your "Max loss through foliage" setting (default 3 dB). Buildings, hills and anything not tagged are treated as fully blocking.</li>
+    <li><b>Solid base under foliage.</b> A direction can have a solid base (a wall, building or hill) up to one height, with foliage above it up to the top of the obstruction. The Moon below the top of the base plus your margin is fully blocked, whatever loss you allow; above it, the foliage loss above applies. This is a two-layer simplification: one base and one upper type per direction, and the foliage depth is the same wherever the Moon crosses it. A solid column needs no base. Nothing here is sourced; the layering is our modelling choice.</li>
     <li><b>Noise.</b> Foliage also adds noise, because a lossy path radiates. Not modelled.</li>
   </ul>
   <p class="note">We searched for amateur EME measurements of tree loss and found none. If you have measurements, enter your own depth and multipliers.</p>

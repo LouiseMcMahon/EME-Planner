@@ -47,6 +47,18 @@ const r2 = recorder(); SD.sky(r2.ctx, g, skyData({ labels: false }));
 check('sky: labels add drawing', r.calls.length > r2.calls.length);
 r = recorder(); SD.sky(r.ctx, g, skyData({ horizon: Object.assign({}, hz, { ty: undefined }) }));
 check('sky: a profile without types is all solid', r.sets('fillStyle').includes('rgba(8,10,12,0.78)') && !r.sets('fillStyle').includes('rgba(70,120,40,0.62)'));
+// a solid base under foliage: drawn over the foliage tint, in the solid tint, from the ground up to the base
+const based = M.cloneHorizon(hz); based.sb = new Array(hz.el.length).fill(0); based.sb[11] = 6;
+const baseRect = (rr, tintSet) => { const i = rr.calls.findIndex(c => c[0] === 'fillRect' && c[2] === g.Y(6)); return i < 0 ? null : { rect: rr.calls[i], fill: rr.calls.slice(0, i).reverse().find(c => c[0] === 'set:fillStyle')[1], tintSet }; };
+r = recorder(); SD.sky(r.ctx, g, skyData({ horizon: based }));
+let br = baseRect(r);
+check('sky: a solid base is a rectangle from the ground to the base height over its direction, in the solid tint',
+  !!br && br.rect[1] === g.X(55) && Math.abs(br.rect[3] - (g.X(60) - g.X(55) + 0.5)) < 1e-9 && br.rect[4] === g.Y(0) - g.Y(6) && br.fill === 'rgba(8,10,12,0.78)', JSON.stringify(br && br.rect));
+r = recorder(); SD.sky(r.ctx, g, skyData({ horizon: based, photo: (c, rect) => c.rect(rect.x, rect.y, rect.w, rect.h) }));
+br = baseRect(r);
+check('sky: with a scan photo the base uses the lighter solid tint', !!br && br.fill === 'rgba(8,10,12,0.22)');
+r = recorder(); SD.sky(r.ctx, g, skyData());
+check('sky: no base rectangles without a base', baseRect(r) === null);
 const night = samples.findIndex(s => s.sunEl < -10);
 r = recorder(); SD.sky(r.ctx, g, skyData({ cur: samples[night] }));
 check('sky: no Sun marker at night', !r.sets('fillStyle').includes('#ffd34d'));

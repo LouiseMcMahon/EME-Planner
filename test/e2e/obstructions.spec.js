@@ -62,6 +62,36 @@ test('obstruction page: panorama and saved-profile dialogs open without a backen
   expect(errors).toEqual([]);
 });
 
+test('obstruction page: a solid base under deciduous foliage, from the form and by painting', async ({ page }) => {
+  const errors = await openSandbox(page, 'obstructions.html');
+  // deciduous foliage up to 40 degrees standing on a solid base up to 15 degrees, azimuth 150 to 200
+  await fill(page, 'blkEl', '40'); await fill(page, 'blkBase', '15'); await choose(page, 'blkTy', '1'); await page.locator('#blkAdd').click();
+  await expect(page.locator('#tySummary')).toContainText(/[1-9]\d*° deciduous foliage/);
+  await expect(page.locator('#tySummary')).toContainText(/[1-9]\d*° have a solid base under the obstruction/);
+  // the readout names the base when the pointer is over it
+  await page.locator('#hz').scrollIntoViewIfNeeded();
+  const box = await page.locator('#hz').boundingBox();
+  await page.mouse.move(box.x + 10, box.y + 10); await page.mouse.move(box.x + 34 + (box.width - 42) * (175 / 360), box.y + box.height * 0.5, { steps: 3 });
+  await expect(page.locator('#hzReadout')).toContainText('solid up to 15°');
+  // paint a solid base with the mouse over a bare stretch: it appears in the summary
+  await choose(page, 'paintLayer', 'base');
+  await page.mouse.move(box.x + 34 + (box.width - 42) * 0.8, box.y + box.height * 0.6);
+  await page.mouse.down(); await page.mouse.move(box.x + 34 + (box.width - 42) * 0.85, box.y + box.height * 0.6, { steps: 4 }); await page.mouse.up();
+  await expect(page.locator('#tySummary')).toContainText('solid base');
+  expect(errors).toEqual([]);
+});
+
+test('sites page: "Edit obstruction map" makes the site active and opens the obstruction editor', async ({ page }) => {
+  const errors = await openSandbox(page, 'sites.html');
+  await fill(page, 'nName', 'Garden'); await fill(page, 'nLoc', 'IO82xj'); await page.locator('#nAdd').click();
+  await fill(page, 'nName', 'Field'); await fill(page, 'nLoc', 'IO83aa'); await page.locator('#nAdd').click();
+  await expect(page.locator('.site')).toHaveCount(2);
+  await page.locator('.site').nth(1).locator('[data-act="edit"]').click();
+  await expect(page).toHaveURL(/obstructions\.html/);
+  await expect(page.locator('body')).toContainText('Editing the obstructions of site Field');
+  expect(errors).toEqual([]);
+});
+
 test('sites page: add, rename, relocate, duplicate, make active, delete', async ({ page }) => {
   const errors = await openSandbox(page, 'sites.html');
   await fill(page, 'nName', 'Garden'); await fill(page, 'nLoc', 'IO82xj');
