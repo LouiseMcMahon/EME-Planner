@@ -6,7 +6,7 @@
   // The SNR in 2.7 Hz below is OUR derivation from those two statements (same signal-to-noise-density minus 10 dB).
   // txS: how long one decode integrates, used for the fading allowance (CW: 1 s, ours, roughly what a listener integrates).
   const CW = { id: 'cw', name: 'CW (marginal copy)', bw: 50, snr: 3, txS: 1 };
-  const JT65A = { id: 'jt65a', name: 'JT65A (Handbook)', bw: 2.7, snr: CW.snr + 10 * Math.log10(CW.bw) - 10 - 10 * Math.log10(2.7), txS: 46.8 };
+  const JT65A = { id: 'jt65a', name: 'JT65A', bw: 2.7, snr: CW.snr + 10 * Math.log10(CW.bw) - 10 - 10 * Math.log10(2.7), txS: 46.8 };
   /* WSJT-X 2.7.0 User Guide (https://wsjt.sourceforge.io/wsjtx-doc/wsjtx-main-2.7.0.html): Table 7 gives each slow mode's S/N threshold in a
    * 2500 Hz reference bandwidth "above which the probability of decoding is 50% or higher" and its Tx duration; Table 8 gives JT4 and JT65
    * submode thresholds "when spreading is comparable to tone spacing"; section 18.2.7 and Table 9 give the Q65 tone spacings (submodes A-E

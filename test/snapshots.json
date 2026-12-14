@@ -46,7 +46,7 @@
  "chips: system noise chip": "427c777e42d4dbad",
  "chips: verdict": "1ce727a439b88c82",
  "chips: weather chip": "5d7ad395bd3c9978",
- "chips: whole cards": "e651118fc05cb615",
+ "chips: whole cards": "90f06ba1f5b764c3",
  "datatables: band without a typical station": "f73d332969e17341",
  "datatables: bands far from their nearest row": "935ca3edc253bfc4",
  "datatables: echo spread from the year of samples": "248d3a6454ab515e",
@@ -329,7 +329,7 @@
  "orient: pixel rays": "f7c84fd4901bbc55",
  "orient: rotation matrices": "e218b0cb1422df0c",
  "pageview: QRZ results": "1a5c1ac3033cae3d",
- "pageview: antenna hint": "ae7cf8d18c8318b5",
+ "pageview: antenna hint": "a024dfa3ccd81066",
  "pageview: base station": "bd9e7441fdd68611",
  "pageview: beam hint": "f27415bab6d0638b",
  "pageview: callsign test": "9b293613326ad748",
@@ -492,8 +492,8 @@
  "tagger: the model owns its weights": "3b6a727e06e6920d",
  "tagger: weights are clamped": "e5ee0d3c9590a190",
  "wsjtmodes: wsjtmodes CW": "e93c0fa6b2f9070f",
- "wsjtmodes: wsjtmodes JT65A": "03bb057b26a38105",
- "wsjtmodes: wsjtmodes MODES": "ebb308947252cde4",
+ "wsjtmodes: wsjtmodes JT65A": "077d8e6b9a1d7296",
+ "wsjtmodes: wsjtmodes MODES": "5f21fdfa053a10c4",
  "wsjtmodes: wsjtmodes Q65_ADVICE": "8a24763bf026b740",
  "wsjtmodes: wsjtmodes keys": "8e3f62bbc3d4ce38"
 }

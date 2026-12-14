@@ -25,7 +25,7 @@ test('link budget: Handbook station gives margins, and the modes suited to the b
   await expect(page.locator('#linkOut')).toContainText(/your echo/i);
   const modes = await page.locator('#lkMode option').allTextContents();
   for (const m of ['CW (marginal copy)', 'JT65B', 'Q65-60A', 'Q65-60B', 'Q65-60C', 'Custom']) expect(modes).toContain(m);
-  for (const m of ['JT65A (Handbook)', 'Q65-120E', 'JT4G']) expect(modes).not.toContain(m);
+  for (const m of ['JT65A', 'Q65-120E', 'JT4G']) expect(modes).not.toContain(m);
   await choose(page, 'lkMode', 'q65-60b');
   await expect(page.locator('#linkOut')).toContainText('Q65-60B on this band');
   await noBadText(page);
@@ -37,10 +37,10 @@ test('changing band changes the mode list and moves an unsuited mode to the advi
   await choose(page, 'band', 10368);
   const modes = await page.locator('#lkMode option').allTextContents();
   for (const m of ['JT4F', 'JT4G', 'Q65-60E']) expect(modes).toContain(m);
-  expect(modes).not.toContain('JT65A (Handbook)');
+  expect(modes).not.toContain('JT65A');
   await expect(page.locator('#lkMode')).toHaveValue('q65-60d');
   await choose(page, 'band', 144);
-  expect(await page.locator('#lkMode option').allTextContents()).toContain('JT65A (Handbook)');
+  expect(await page.locator('#lkMode option').allTextContents()).toContain('JT65A');
 });
 
 test('settings persist after a reload', async ({ page }) => {
