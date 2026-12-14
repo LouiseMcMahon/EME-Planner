@@ -17,7 +17,8 @@
   ],
   "js/skydraw.js": [
    "test/draw-test.js",
-   "test/draw-snapshot-test.js"
+   "test/draw-snapshot-test.js",
+   "test/layers-test.js"
   ],
   "js/daydraw.js": [
    "test/draw-test.js",
@@ -41,11 +42,13 @@
   ],
   "js/obstructview.js": [
    "test/obstructview-test.js",
-   "test/obstructview-snapshot-test.js"
+   "test/obstructview-snapshot-test.js",
+   "test/layers-test.js"
   ],
   "js/obstructio.js": [
    "test/obstructview-test.js",
-   "test/obstructio-snapshot-test.js"
+   "test/obstructio-snapshot-test.js",
+   "test/layers-test.js"
   ],
   "js/scanlogic.js": [
    "test/scanlogic-test.js",
@@ -92,7 +95,8 @@
    "test/locator-snapshot-test.js"
   ],
   "js/horizon.js": [
-   "test/horizon-snapshot-test.js"
+   "test/horizon-snapshot-test.js",
+   "test/layers-test.js"
   ],
   "js/linktables.js": [
    "test/linktables-snapshot-test.js"
@@ -126,7 +130,8 @@
    "test/link-snapshot-test.js"
   ],
   "js/model.js": [
-   "test/model-snapshot-test.js"
+   "test/model-snapshot-test.js",
+   "test/layers-test.js"
   ],
   "js/skymap.js": [
    "test/skymap-snapshot-test.js"

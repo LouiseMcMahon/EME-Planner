@@ -107,6 +107,8 @@
       const x0 = g.X(i * hz.bin), x1 = g.X((i + 1) * hz.bin);
       ctx.fillStyle = tint(hz.ty ? hz.ty[i] : 0, !!d.photo);
       ctx.fillRect(x0, g.Y(e), x1 - x0 + 0.5, g.Y(0) - g.Y(e));
+      const b = hz.sb ? hz.sb[i] : 0;   // solid base under foliage, drawn in the solid colour
+      if (b > 0) { ctx.fillStyle = tint(0, !!d.photo); ctx.fillRect(x0, g.Y(b), x1 - x0 + 0.5, g.Y(0) - g.Y(b)); }
     }
     ctx.strokeStyle = '#ff9a3c'; ctx.lineWidth = 2; steppedLine(ctx, g, hz, i => hz.el[i]);
     if (!(d.margin > 0 || d.minEl > 0)) return;

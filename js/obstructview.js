@@ -9,6 +9,8 @@
   // The sentence above the chart: who is being edited.
   const whoHtml = (site, loc) => (site ? 'Editing the obstructions of site <b>' + esc(site.name) + '</b> (' + esc(loc) + '). <a href="sites.html">Switch or manage sites</a>'
     : 'Editing your <b>working profile</b> (not saved as a site). <a href="sites.html">Manage sites</a>');
+  // What the pointer is over on the chart: the direction, the obstruction's top and, if there is one, the solid base under it.
+  const readoutText = (az, el, base) => 'az ' + az.toFixed(0) + '°  ·  obstruction there ' + el + '°' + (base > 0 ? ' (solid up to ' + base + '°)' : '');
   const legendHtml = () => TYNAME.map((n, i) => '<span><i style="background:' + TYCOL[i] + '"></i>' + n + '</span>').join('');
 
   // How much of the horizon is solid, deciduous or evergreen, and how much has its own foliage depth.
@@ -17,7 +19,13 @@
     h.el.forEach((e, i) => { if (e > 0) cnt[typeOf(h, i)]++; });
     const deg = c => Math.round(c * h.bin) + '°';
     return 'Obstructed directions: ' + deg(cnt[0]) + ' solid, ' + deg(cnt[1]) + ' deciduous foliage, ' + deg(cnt[2]) + ' evergreen foliage. Anything not tagged counts as solid.' +
-      (ownDepth ? ' ' + Math.round(ownDepth * h.bin) + '° have their own foliage depth; the rest use the default.' : '');
+      (ownDepth ? ' ' + Math.round(ownDepth * h.bin) + '° have their own foliage depth; the rest use the default.' : '') + baseSummary(h);
+  }
+
+  // How many directions have a solid base under the obstruction (a wall or building with foliage above it): a sentence, or nothing.
+  function baseSummary(h) {
+    const n = h.sb ? h.sb.filter(b => b > 0).length : 0;
+    return n ? ' ' + Math.round(n * h.bin) + '° have a solid base under the obstruction (solid up to the dashed line, the type above it).' : '';
   }
 
   // Bins whose type was guessed by the suggester (not typed by you): { i, q } with q the confidence in percent.
@@ -56,24 +64,35 @@
 
   // Elevations of the painting brush: how many bins either side of the centre bin the brush covers.
   const brushHalf = (brushDeg, bin) => Math.max(0, Math.round(brushDeg / bin / 2 - 0.0001));
-  // Paint one bin. o = { el, type ('keep' or '0'/'1'/'2'), depth }: elevation under 1 degree clears the bin.
-  function paintCell(work, j, o) {
+  // Paint one bin. o = { el, type ('keep' or '0'/'1'/'2'), depth, layer ('base' paints the solid base under the obstruction; anything else the obstruction) }: elevation under 1 degree clears the bin.
+  function paintBase(work, j, o) {
+    work.sb[j] = o.el < 1 ? 0 : o.el;
+    work.el[j] = Math.max(work.el[j], work.sb[j]);
+  }
+  function paintTop(work, j, o) {
     work.el[j] = o.el < 1 ? 0 : o.el;
     if (o.type !== 'keep') work.ty[j] = o.el < 1 ? 0 : +o.type;
+    if (work.sb) work.sb[j] = Math.min(work.sb[j], work.el[j]);   // the base never rises above the top of the obstruction
+    paintDepth(work, j, o);
+  }
+  // Foliage depth of a painted bin: cleared with the bin, set when foliage is painted, otherwise left alone.
+  function paintDepth(work, j, o) {
     if (o.el < 1) { if (work.dp) work.dp[j] = 0; }
     else if (o.type === '1' || o.type === '2') { if (!work.dp) work.dp = new Array(work.el.length).fill(0); work.dp[j] = o.depth; }
   }
+  const paintCell = (work, j, o) => (o.layer === 'base' ? paintBase : paintTop)(work, j, o);
   // Paint from bin `from` (or just `c` when null) to bin `c`, the brush covering `half` bins either side; returns c.
   function paintRun(work, c, from, half, o) {
     // Stryker disable next-line EqualityOperator: with one bin (c equal to f) either direction visits just that bin
     const n = work.el.length, f = from === null ? c : from, step = c >= f ? 1 : -1;
     if (o.type !== 'keep' && !work.ty) work.ty = new Array(n).fill(0);
+    if (o.layer === 'base' && !work.sb) work.sb = new Array(n).fill(0);
     // Stryker disable next-line ArithmeticOperator: the brush covers bins symmetrically either side, so k - off paints the same set of bins
     for (let k = f; k !== c + step; k += step) for (let off = -half; off <= half; off++) paintCell(work, ((k + off) % n + n) % n, o);
     return c;
   }
 
-  const api = { TYCOL, TYNAME, whoHtml, legendHtml, typeSummary, guesses, reviewText, reviewListHtml, tickColor, lossForm, depthOptions, lossNowText, lossTableFrom,
+  const api = { TYCOL, TYNAME, whoHtml, legendHtml, typeSummary, readoutText, guesses, reviewText, reviewListHtml, tickColor, lossForm, depthOptions, lossNowText, lossTableFrom,
     brushHalf, paintCell, paintRun };
   // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ObstructView = api;

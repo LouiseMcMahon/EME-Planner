@@ -6,7 +6,7 @@
   const get = (name, file) => ((typeof module !== 'undefined' && module.exports) ? require('./' + file + '.js') : root[name]);
   // Stryker disable next-line StringLiteral: the global names are only used in the browser; a wrong file name fails every test
   const A = get('Astro', 'astro'), H = get('Horizon', 'horizon'), F = get('Foliage', 'foliage'), Lc = get('Locator', 'locator'), K = get('SkyMap', 'skymap');
-  const { horizonAt, typeAt, depthAt } = H, { seasonAt, lossDb } = F, { skyRatio, tSky, gradeOf } = K;
+  const { horizonAt, typeAt, depthAt, baseAt } = H, { seasonAt, lossDb } = F, { skyRatio, tSky, gradeOf } = K;
   // state: 0 below true horizon, 1 blocked by obstruction, 2 Sun in beam, 3 usable
   // Whether the Moon can be used at this sample, from where it is relative to the obstruction and the Sun: { state, loss (dB through foliage) }.
   function classify(c, me, freq, sunKeep) {
@@ -15,7 +15,8 @@
     if (c.el >= c.ceiling) return { state: ok, loss: 0 };
     // Behind an obstruction. Foliage may be passable at a cost in dB; solid obstructions (and anything below the minimum elevation) are not.
     // (c.ceiling = max(hz + margin, minEl), so below the ceiling and at or above minEl the Moon is always below hz + margin)
-    const L = c.el >= me.minEl ? lossDb(c.ty, freq, seasonAt(c.t, me.lat, me.season), me.lossTable, depthAt(me.horizon, c.az)) : Infinity;
+    // A solid base (a wall or building under the foliage) blocks completely up to its own top plus the margin.
+    const L = c.el >= me.minEl && !(c.base > 0 && c.el < c.base + me.margin) ? lossDb(c.ty, freq, seasonAt(c.t, me.lat, me.season), me.lossTable, depthAt(me.horizon, c.az)) : Infinity;
     return L <= (me.maxLoss || 0) ? { state: ok, loss: L } : { state: 1, loss: 0 };
   }
   // The Moon seen from `me` (and from the DX station) at time t.
@@ -25,8 +26,8 @@
     // Apparent (radio-refracted) elevations, ITU-R P.834: the Moon clears an obstruction a little earlier than its geometric position says.
     const elGeom = tm.el; if (me.refraction !== false) { tm.el += A.refractionDeg(tm.el, me.altKm); ts.el += A.refractionDeg(ts.el, me.altKm); }
     const sep = A.angleBetween(tm.v, ts.v), rd = A.vecToRaDec(mv), gal = A.eqToGal(rd.ra, rd.dec), ratio = skyRatio(gal.l, gal.b, freq, me.beam);
-    const hz = horizonAt(me.horizon, tm.az), ty = typeAt(me.horizon, tm.az), ceiling = Math.max(hz + me.margin, me.minEl);
-    const { state, loss } = classify({ el: tm.el, az: tm.az, sep, hz, ty, ceiling, t }, me, freq, sunKeep);
+    const hz = horizonAt(me.horizon, tm.az), ty = typeAt(me.horizon, tm.az), base = baseAt(me.horizon, tm.az), ceiling = Math.max(hz + me.margin, me.minEl);
+    const { state, loss } = classify({ el: tm.el, az: tm.az, sep, hz, ty, base, ceiling, t }, me, freq, sunKeep);
     const s = { t, az: tm.az, el: tm.el, elGeom, hz, ceiling, sep, sunEl: ts.el, sunAz: ts.az, d: Math.hypot(mv[0], mv[1], mv[2]), ratio,
       T: tSky(gal.l, gal.b, freq, me.beam), l: gal.l, b: gal.b, grade: gradeOf(ratio), state, dec: rd.dec, loss, ty };
     if (dx) {

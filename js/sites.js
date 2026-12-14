@@ -53,6 +53,7 @@
       '<div class="meta bad" data-err></div>' +
       '<div class="acts">' +
       (active ? '' : '<button data-act="use">Make active</button>') +
+      '<button data-act="edit" class="primary">Edit obstruction map</button>' +
       '<button data-act="dup">Duplicate</button>' +
       '<button data-act="attach">Use a saved scan…</button>' +
       '<button data-act="del">Delete</button></div>' +
@@ -116,6 +117,8 @@
   // What each button on a site card does: (card element, site id, site) -> maybe a promise.
   const ACTIONS = {
     use: (el, id, s) => { mutate(S2 => { S2.activeSite = id; }); toast('Active site: ' + s.name); },
+    // The obstruction page edits the active site, so make this one active first, then open the page.
+    edit: (el, id) => { if (mutate(S2 => { S2.activeSite = id; })) window.location.href = 'obstructions.html'; },
     dup: (el, id, s) => { mutate(S2 => { S2.sites.push({ id: newId(), name: (s.name + ' copy').slice(0, 60), lat: s.lat, lon: s.lon, horizon: cloneHz(s.horizon) }); }); toast('Duplicated'); },
     del: (el, id, s) => {
       if (!confirm('Delete the site "' + s.name + '"?\n\nIts obstruction profile is removed from the planner. Saved scans stay in the backend, and the server keeps automatic snapshots.')) return;
