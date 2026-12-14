@@ -1,7 +1,7 @@
 // The hosted app's two ways of being used, against a FAKE hosted backend (the browser's network calls are answered by the test, so nothing leaves the machine):
 // as a guest (everything stays in this browser) and signed in (saved to the account). Always in sandbox mode, like the other E2E tests.
 const { test, expect } = require('@playwright/test');
-const { openSandbox, choose } = require('./helpers.js');
+const { openSandbox, useStation } = require('./helpers.js');
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 // A hosted backend: me = answers for /auth/me in order (the last one repeats); state = what the server holds; calls = every request it saw.
@@ -159,7 +159,17 @@ test('delete my account: asks first, deletes on the server, then signs out', asy
 test('guests still get the ionosphere maps for the Faraday estimate', async ({ page }) => {
   const backend = await hosted(page);
   await openSandbox(page);
-  await choose(page, 'band', 432); await page.locator('#antBase').click();
+  await useStation(page, 432);
   await page.locator('#faraBtn').click();
   await expect.poll(() => backend.count('GET', '/api/ionosphere')).toBeGreaterThan(0);
 });
+
+for (const page of ['index.html', 'bands.html', 'qsomap.html', 'sites.html', 'obstructions.html', 'scan.html']) {
+  test('hosted: ' + page + ' loads as a guest, with the sync button and banner and no errors', async ({ page: pg }) => {
+    await hosted(pg);
+    const errors = await openSandbox(pg, page);
+    await expect(pg.locator('#syncBtn')).toHaveText('☁ Not saved: sign in');
+    await expect(pg.locator('#guestBar')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+}

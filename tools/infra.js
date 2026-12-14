@@ -7,7 +7,7 @@
 const { spawnSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), INFRA = path.join(ROOT, 'infra');
 const ROOTS = ['bootstrap', 'envs/staging', 'envs/prod'];
-const PAGES = ['index.html', 'scan.html', 'sites.html', 'obstructions.html', 'data.html', 'style.css'];
+const PAGES = ['index.html', 'scan.html', 'sites.html', 'bands.html', 'qsomap.html', 'obstructions.html', 'data.html', 'style.css'];
 
 const siteFiles = () => PAGES.concat(fs.readdirSync(path.join(ROOT, 'js')).filter(f => /^[A-Za-z0-9_.-]+\.js$/.test(f)).map(f => 'js/' + f));
 const has = cmd => spawnSync(cmd, ['--version'], { stdio: 'ignore', shell: process.platform === 'win32' }).status === 0;

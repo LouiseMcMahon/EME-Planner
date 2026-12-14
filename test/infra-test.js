@@ -11,8 +11,15 @@ const bad = files.filter(f => !ALLOWED.test('/' + f));
 check('every uploaded file is one the server allows', bad.length === 0, bad.join(', '));
 const missing = files.filter(f => !fs.existsSync(path.join(__dirname, '..', f)));
 check('every uploaded file exists', missing.length === 0, missing.join(', '));
-for (const page of ['index.html', 'scan.html', 'sites.html', 'obstructions.html', 'data.html', 'style.css', 'js/app.js', 'js/sync.js']) check('uploads ' + page, files.includes(page));
+for (const page of ['index.html', 'scan.html', 'sites.html', 'bands.html', 'qsomap.html', 'obstructions.html', 'data.html', 'style.css', 'js/app.js', 'js/sync.js']) check('uploads ' + page, files.includes(page));
 check('nothing outside the app is uploaded', !files.some(f => /^((server|data|test|tools|infra|node_modules)\/|\.)/.test(f)));
+// every page the local server serves is uploaded, and every page that uses the sync module loads the sign-in logic first
+const served = [...src.match(/const ALLOWED = \/\^\\\/\(([^)]+)\)/)[1].split('|')].filter(x => x.endsWith('.html') || x.endsWith('.css')).map(x => x.replace(/\\/g, ''));
+check('every page and style the server allows is uploaded', served.every(f => files.includes(f)), served.filter(f => !files.includes(f)).join(', '));
+for (const f of fs.readdirSync(path.join(__dirname, '..')).filter(f => f.endsWith('.html'))) {
+  const h = fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), i = h.indexOf('js/sync.js');
+  if (i >= 0) check(f + ' loads authflow.js before sync.js', h.indexOf('js/authflow.js') >= 0 && h.indexOf('js/authflow.js') < i);
+}
 // Terraform's CloudFront headers must match what the local server sends.
 const tfEdge = fs.readFileSync(path.join(__dirname, '..', 'infra', 'modules', 'edge', 'main.tf'), 'utf8');
 const csp = /'Content-Security-Policy': "([^"]+)"/.exec(src)[1];
@@ -20,7 +27,7 @@ const tfCsp = /\bcsp\s*=\s*"([^"]+)"/.exec(tfEdge);
 check('CloudFront CSP is the same as the local server\'s', !!tfCsp && tfCsp[1] === csp);
 
 // ---- the Lambda settings Terraform provides are exactly the ones the entry files read ----
-const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');   // Windows checkouts use CRLF
 const tfApi = read('infra/modules/api/main.tf'), fnBlocks = {};
 for (const name of ['api', 'auth', 'iono', 'migrate', 'purge']) {
   const start = tfApi.indexOf('    ' + name + ' = {'), end = tfApi.indexOf('\n    }\n', start);
