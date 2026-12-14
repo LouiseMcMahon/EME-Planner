@@ -280,6 +280,7 @@
     <li><b>Ionosphere maps</b> (only if you ask for the Faraday prototype): your backend downloads NOAA's public global maps and keeps a compact copy; the request contains nothing about you. See section 5.</li>
     <li><b>Callsign lookups (QRZ):</b> if you configure it, your backend logs in to QRZ with your account and sends <b>only the callsign</b> you typed. Your QRZ password stays on your computer and is never sent to the browser. The result is cached for 24 hours. QRZ only returns a grid or coordinates to accounts that include them.</li>
     <li><b>Sky map, ITU table and coastlines</b> ship with the page; nothing is fetched at run time.</li>
+    <li><b>Guided tour:</b> the page remembers only whether you finished or skipped the tour (and which version of it), under one key in your browser (<code>eme-tour</code>). It is never sent anywhere, not even to your own backend. The tour shows small pop-ups using the <a href="https://driverjs.com">Driver.js</a> library (MIT licence), which ships with the page, so nothing is fetched at run time. <span class="tag t-assume">Our assumption</span> Someone who already has saved planner settings is treated as a returning user and is not offered the tour on its own; the Tour button at the top always starts it.</li>
     <li><b>QSO map</b> is worked out in your browser from your own settings; nothing is sent anywhere. A spot you click becomes a DX station stored with your other settings.</li>
   </ul>
 </section>
@@ -336,6 +337,7 @@
     <li>A. A. Burns, <i>Lunar radar scattering at 6 and 12 meter wavelengths</i>, Stanford Electronics Laboratories SEL-68-005 (1968). <a href="https://ntrs.nasa.gov/citations/19680019139">NASA NTRS</a>.</li>
     <li>NAIF, generic planetary constants kernel <a href="https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00010.tpc">pck00010.tpc</a>, with values from the IAU WGCCRE 2009 report (Archinal et al., <i>Celestial Mechanics and Dynamical Astronomy</i> 109, 2011; the report itself was not read).</li>
     <li><a href="https://www.qrz.com/XML/current_spec.html">QRZ.com XML data service</a> (callsign lookup).</li>
+    <li>K. Ahmed, <a href="https://driverjs.com">Driver.js</a> 1.14.0 (MIT licence), the library behind the guided tour. Source: <a href="https://github.com/kamranahmedse/driver.js">github.com/kamranahmedse/driver.js</a>. Its licence text is in <code>js/vendor/driver.js-LICENSE.txt</code>. We use it unmodified (checked: the licence file in the published npm package is MIT).</li>
   </ol>
   <p class="note">Source code and tests for every calculation are in this project (<code>js/astro.js</code>, <code>js/model.js</code>, <code>tools/build-skymap.js</code>, <code>test/</code>).</p>
 </section>

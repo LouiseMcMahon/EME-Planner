@@ -5,7 +5,8 @@
   const AS = window.AppState, SL = window.SkedLoss, SD = window.SkyDraw, DD = window.DayDraw, T = AS.time, clamp = AS.clamp, DAY = AS.DAY;
   const $ = id => document.getElementById(id), ENV = window.EME_ENV || { key: k => k };
   const STORE_KEY = ENV.key('eme-planner-v1'), SKYPH_KEY = ENV.key('eme-skyphoto'), SKYLAB_KEY = ENV.key('eme-skylabels'), STEP = 2, perDay = () => 1440 / STEP;
-  const S = AS.fromSaved((() => { try { return JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { return null; } })());
+  const savedRaw = localStorage.getItem(STORE_KEY), TOUR_KEY = ENV.key('eme-tour');   // savedRaw: is this a returning user? (decided before anything is saved)
+  const S = AS.fromSaved((() => { try { return JSON.parse(savedRaw || 'null'); } catch (e) { return null; } })());
   const run = { samples: [], passes: [], mutuals: [], startMs: 0, scrubT: Date.now() };
   const ion = { io: null, busy: false, msg: '' };
   const save = () => {
@@ -267,6 +268,29 @@
     ['siteClose', 'click', () => $('siteDlg').close()], ['cmpDays', 'change', () => sites.compute()], ['cmpTable', 'click', e => sites.click(e)]]); },
   };
 
+  // The guided tour (steps and decisions: js/tour.js; popovers: vendored Driver.js). Only the outcome (done or skipped) is remembered, on this device.
+  const tour = {
+    saved() { try { return JSON.parse(localStorage.getItem(TOUR_KEY) || 'null'); } catch (e) { return null; } },
+    remember(outcome) { try { localStorage.setItem(TOUR_KEY, JSON.stringify(Tour.nextState(outcome))); } catch (e) { /* ignore */ } },
+    // The welcome popover gets a second button to skip the whole tour.
+    addSkip(pop, d) {
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'tourSkip'; b.textContent = Tour.LABELS.skip; b.className = 'driver-popover-footer-btn';
+      b.addEventListener('click', () => { tour.remember('skipped'); d.destroy(); }); pop.footerButtons.prepend(b);
+    },
+    start() {
+      const steps = Tour.visibleSteps(Tour.STEPS, sel => document.querySelector(sel)), L = Tour.LABELS;
+      const list = [{ popover: { title: Tour.WELCOME.title, description: Tour.WELCOME.text, nextBtnText: L.start, showButtons: ['next', 'close'], showProgress: false, onPopoverRender: p => tour.addSkip(p, d) } }]
+        .concat(steps.map(s => ({ element: s.target, popover: { title: s.title, description: s.text, side: s.side } })));
+      const d = window.driver.js.driver({ steps: list, showProgress: true, progressText: L.progress, nextBtnText: L.next, prevBtnText: L.prev, doneBtnText: L.done, smoothScroll: true,
+        onDestroyStarted: () => { tour.remember(Tour.outcomeOnClose(d.isLastStep())); d.destroy(); } });
+      d.drive();
+    },
+    init() {
+      $('tourBtn').addEventListener('click', () => tour.start());
+      if (Tour.shouldAutoStart({ saved: tour.saved(), hasSavedPlanner: savedRaw !== null })) tour.start();
+    },
+  };
+
   function init() {
     [settings, linkInputs, qrz, timeInputs, sites].forEach(o => o.bind());
     for (const [id, key] of [['skyLabels', SKYLAB_KEY], ['skyPhoto', SKYPH_KEY]]) {
@@ -274,6 +298,7 @@
       $(id).addEventListener('change', () => { localStorage.setItem(key, $(id).checked ? '1' : '0'); chart.sky(); });
     }
     recompute();
+    tour.init();
     if (location.hash === '#mutualCard' && dx()) $('mutualCard').scrollIntoView();   // arriving from a click on the QSO map
     if (window.Sync) { window.Sync.mountButton($('syncBtn')); window.Sync.start().then(r => { if (r && r.changed) location.reload(); else { chart.photo.id = null; chart.sky(); } }); }
     // keep the day rollover honest if the page is left open

@@ -302,7 +302,7 @@ async function api(req, res, url) {
 
 
 /* ---------- static files (strict allowlist: never the server, data or tests) ---------- */
-const ALLOWED = /^\/(index\.html|scan\.html|sites\.html|bands\.html|qsomap\.html|obstructions\.html|data\.html|style\.css|js\/[A-Za-z0-9_.-]+\.js)$/;
+const ALLOWED = /^\/(index\.html|scan\.html|sites\.html|bands\.html|qsomap\.html|obstructions\.html|data\.html|style\.css|js\/[A-Za-z0-9_.-]+\.js|js\/vendor\/[A-Za-z0-9_.-]+\.(js|css))$/;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 function serveStatic(req, res, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') throw err(405, 'method not allowed');

@@ -24,6 +24,9 @@
    "test/draw-test.js",
    "test/draw-snapshot-test.js"
   ],
+  "js/tour.js": [
+   "test/tour-test.js"
+  ],
   "js/appstate.js": [
    "test/appstate-test.js",
    "test/pageview-test.js"
