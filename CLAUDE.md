@@ -10,7 +10,7 @@ Anything that blocks the Moon (trees, buildings, hedges, sheds, hills, masts) is
 
 ## Protecting real data
 
-Never test against the user's real data (`data/state.json`, `data/scans/`). Use `?sandbox=1` in the browser (separate storage and `data/sandbox/` on the server). Automated tests use a throwaway data folder. Take `node server/restore.js snapshot` before risky changes. See README, "Keeping your data safe while testing".
+Never test against the user's real data (`data/state.json`, `data/scans/`). Use `?sandbox=1` in the browser (separate storage and `data/sandbox/` on the server). Automated tests use a throwaway data folder. Take `node server/restore.js snapshot` before risky changes. See docs/DEVELOPMENT.md, "Keeping your data safe while testing".
 
 ## Servers
 
@@ -51,11 +51,11 @@ The Faraday rotation estimate is a prototype: opt-in, one-ended, thin-shell, and
 
 ## Tests: unit, mutation, end-to-end
 
-- Run `npm test` (all unit files), `npm run test:mutation` and `npm run test:e2e` (use `E2E_CHANNEL=msedge` if Chromium is not installed). See README, "Running everything".
+- Run `npm test` (all unit files), `npm run test:mutation` and `npm run test:e2e` (use `E2E_CHANNEL=msedge` if Chromium is not installed). See docs/DEVELOPMENT.md, "Running everything".
 - **Zero surviving mutants** in every module in `tools/mutation-modules.json`. Never lower the Stryker threshold. When you change a module that is listed, rerun `node tools/mutate.js js/<file>.js`. Kill a mutant with a better test (or a small refactor that makes the logic testable); exclude it with `// Stryker disable next-line <mutator>: <why it is equivalent>` only if it truly cannot change behaviour.
 - New `js/*.js` files must be added to `modules` (with their tests) or, if not yet done, to `pending`; the list of pending modules only shrinks.
 - E2E tests always run in sandbox mode on their own port (8815) with a throwaway data folder. Add an E2E test for any new visible input or readout.
-- Do not set up GitHub Actions yet (the user said later); keep everything runnable headless from `npm` scripts.
+- GitHub Actions (`.github/workflows/ci.yml`) runs lint, unit, E2E and mutation tests on every PR; `main` is protected by `.github/rulesets/main.json` (PRs only, checks required). Never push directly to `main`. If you rename a CI job, update the ruleset's required check names. Keep everything runnable headless from `npm` scripts.
 
 ## Logic is separate from the page
 
