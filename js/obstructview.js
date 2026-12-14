@@ -9,6 +9,17 @@
   // The sentence above the chart: who is being edited.
   const whoHtml = (site, loc) => (site ? 'Editing the obstructions of site <b>' + esc(site.name) + '</b> (' + esc(loc) + '). <a href="sites.html">Switch or manage sites</a>'
     : 'Editing your <b>working profile</b> (not saved as a site). <a href="sites.html">Manage sites</a>');
+  // The type keys you click to choose what painting sets: "Height only" plus one per type, each with its colour. `sel` is the chosen one
+  // ('keep', '0', '1' or '2'). With the solid base being painted they are greyed out, since a base is always solid, and say why when hovered.
+  const BASE_WHY = 'A solid base is always solid (a wall, building or hill), so there is no type to choose.';
+  function keysHtml(sel, baseMode) {
+    const shown = baseMode ? '0' : String(sel);
+    const key = (v, swatch, name, tip) => '<button type="button" class="tykey' + (shown === v ? ' on' : '') + '" data-type="' + v + '" aria-pressed="' + (shown === v) + '"' +
+      (baseMode ? ' disabled title="' + BASE_WHY + '"' : ' title="' + tip + '"') + '>' + swatch + name + '</button>';
+    const sw = i => '<i style="background:' + TYCOL[i] + '"></i>';
+    return key('keep', '', 'Height only', 'Painting changes only the height and leaves each direction\'s type as it is.') +
+      TYNAME.map((n, i) => key(String(i), sw(i), n, 'Painting also marks the obstruction as ' + n.toLowerCase() + '.')).join('');
+  }
   // What the pointer is over on the chart: the direction, the obstruction's top and, if there is one, the solid base under it.
   const readoutText = (az, el, base) => 'az ' + az.toFixed(0) + '°  ·  obstruction there ' + el + '°' + (base > 0 ? ' (solid up to ' + base + '°)' : '');
   const legendHtml = () => TYNAME.map((n, i) => '<span><i style="background:' + TYCOL[i] + '"></i>' + n + '</span>').join('');
@@ -92,7 +103,7 @@
     return c;
   }
 
-  const api = { TYCOL, TYNAME, whoHtml, legendHtml, typeSummary, readoutText, guesses, reviewText, reviewListHtml, tickColor, lossForm, depthOptions, lossNowText, lossTableFrom,
+  const api = { TYCOL, TYNAME, whoHtml, legendHtml, keysHtml, BASE_WHY, typeSummary, readoutText, guesses, reviewText, reviewListHtml, tickColor, lossForm, depthOptions, lossNowText, lossTableFrom,
     brushHalf, paintCell, paintRun };
   // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ObstructView = api;

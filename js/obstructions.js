@@ -108,8 +108,8 @@
   function render() {
     const S = read(), site = S.activeSite && (S.sites || []).find(s => s.id === S.activeSite);
     $('who').innerHTML = OV.whoHtml(site, site ? M.latLonToLoc(site.lat, site.lon) : '');
-    $('brush').value = S.brush; $('bin').value = S.horizon.bin; $('paintType').value = paintType; $('paintLayer').value = paintLayer;
-    $('tyLegend').innerHTML = OV.legendHtml();
+    $('brush').value = S.brush; $('bin').value = S.horizon.bin; $('paintLayer').value = paintLayer;
+    $('tyKeys').innerHTML = OV.keysHtml(paintType, paintLayer === 'base');
     $('tySummary').textContent = OV.typeSummary(S.horizon);
     syncBackdrop(S.horizon.photo);
     renderReview(S.horizon);
@@ -150,8 +150,8 @@
       const depthOpts = OV.depthOptions(M.DEPTHS);
       $('paintDepth').innerHTML = depthOpts; $('blkDp').innerHTML = depthOpts;
       $('paintDepth').addEventListener('change', () => { paintDepth = +$('paintDepth').value; });
-      $('paintLayer').addEventListener('change', () => { paintLayer = $('paintLayer').value; });
-      $('paintType').addEventListener('change', () => { paintType = $('paintType').value; });
+      $('paintLayer').addEventListener('change', () => { paintLayer = $('paintLayer').value; render(); });
+      $('tyKeys').addEventListener('click', e => { const b = e.target.closest('button[data-type]'); if (!b || b.disabled) return; paintType = b.dataset.type; render(); });
       $('bin').addEventListener('change', () => mutate(S => { S.horizon = M.resampleHorizon(S.horizon, +$('bin').value); }));
       $('blkAdd').addEventListener('click', () => {
         const a = ((+$('blkFrom').value % 360) + 360) % 360, b = ((+$('blkTo').value % 360) + 360) % 360, e = clamp(+$('blkEl').value, 0, 90);

@@ -6,10 +6,12 @@ test('obstruction page: paint, add a block, set foliage depth', async ({ page })
   const errors = await openSandbox(page, 'obstructions.html');
   await expect(page.locator('#who')).toContainText('working profile');
   await expect(page.locator('#tySummary')).toContainText('Obstructed directions: 0° solid, 0° deciduous foliage, 0° evergreen foliage');
-  await expect(page.locator('#tyLegend span')).toHaveCount(3);
+  await expect(page.locator('#tyKeys button')).toHaveCount(4);
+  await expect(page.locator('#tyKeys button[data-type="keep"]')).toHaveAttribute('aria-pressed', 'true');
   // paint with the mouse on the chart: a drag raises the profile and the readout follows the pointer
   const box = await page.locator('#hz').boundingBox();
-  await choose(page, 'paintType', '1');
+  await page.locator('#tyKeys button[data-type="1"]').click();
+  await expect(page.locator('#tyKeys button[data-type="1"]')).toHaveAttribute('aria-pressed', 'true');
   await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5);
   await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 5 }); await page.mouse.up();
   await expect(page.locator('#hzReadout')).toContainText('obstruction there');
@@ -75,6 +77,10 @@ test('obstruction page: a solid base under deciduous foliage, from the form and 
   await expect(page.locator('#hzReadout')).toContainText('solid up to 15°');
   // paint a solid base with the mouse over a bare stretch: it appears in the summary
   await choose(page, 'paintLayer', 'base');
+  // with the base chosen the type keys are greyed out, solid shows as the type, and the tooltip says why
+  for (const t of ['keep', '0', '1', '2']) await expect(page.locator('#tyKeys button[data-type="' + t + '"]')).toBeDisabled();
+  await expect(page.locator('#tyKeys button[data-type="0"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#tyKeys button[data-type="1"]')).toHaveAttribute('title', /always solid/);
   await page.mouse.move(box.x + 34 + (box.width - 42) * 0.8, box.y + box.height * 0.6);
   await page.mouse.down(); await page.mouse.move(box.x + 34 + (box.width - 42) * 0.85, box.y + box.height * 0.6, { steps: 4 }); await page.mouse.up();
   await expect(page.locator('#tySummary')).toContainText('solid base');

@@ -62,6 +62,11 @@ canvas { width: 100%; display: block; border-radius: 5px; }
 .scrub { display: flex; align-items: center; gap: 8px; color: var(--dim); font-family: var(--mono); font-size: 12px; margin-top: 6px; }
 .scrub input { flex: 1; padding: 0; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--dim); margin: 6px 0; }
+.tykeys { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.tykey { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 13px; border-radius: 6px; cursor: pointer; }
+.tykey i { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+.tykey.on { outline: 2px solid #ff9a3c; outline-offset: 1px; font-weight: 600; }
+.tykey:disabled { opacity: 0.4; cursor: not-allowed; }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -2px; margin-right: 5px; }
 .tablewrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
