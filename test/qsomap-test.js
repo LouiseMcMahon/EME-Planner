@@ -166,6 +166,12 @@ check('geometry: back from pixels, kept on the map', g.Lon(360) === 0 && g.Lat(1
   check('key: shade wording', ['no mutual Moon time', 'about 10%', 'about 25%', 'about 50%', 'about 75%', 'all of it (100%)'].every((t, i) => swatches[i].endsWith('</i>' + t)));
   check('key: markers use the colours of the markers drawn', h.includes('background:' + PV.COL.sun + ';border-radius:50%"></i>You') && h.includes('background:' + PV.COL.dx + ';border-radius:50%"></i>a DX station in your list')
     && h.includes('border:2px solid #fff') && h.includes('the selected DX station') && h.includes('land') && h.includes('Maidenhead fields'));
+  const sw = (c, l) => '<span><i style="background:' + c + '"></i>' + l + '</span>', cells = [sw(Q.shade(0, 600), 'no mutual Moon time')]
+    .concat(Q.SHARES.map(f => sw(Q.shade(f * 600, 600), f === 1 ? 'all of it (100%)' : 'about ' + Math.round(f * 100) + '%')));
+  check('key: the shades sit together in one row, no separators', h.includes('<div class="legend">' + cells.join('') + '</div>'));
+  check('key: the marker row opens its own row and lists the markers in order', h.includes('</div><div class="legend">' + sw(PV.COL.sun + ';border-radius:50%', 'You')
+    + sw(PV.COL.dx + ';border-radius:50%', 'a DX station in your list') + sw(PV.COL.dx + ';border-radius:50%;border:2px solid #fff;box-sizing:border-box', 'the selected DX station')));
+  check('key: ends with the land swatch and the Maidenhead note', h.endsWith(sw('#ffffff17;border:1px solid #dce6f0b0;box-sizing:border-box', 'land') + '<span>faint lines = Maidenhead fields (two letters)</span></div>'));
   check('key: explains what the colour means', h.includes('share of <b>your</b> usable Moon time'));
 }
 
