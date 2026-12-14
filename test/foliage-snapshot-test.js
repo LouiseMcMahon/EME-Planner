@@ -15,6 +15,11 @@ const dates = [[0, 1], [3, 23], [3, 24], [3, 25], [3, 26], [9, 14], [9, 15], [9,
 const seasons = [];
 for (const t of dates) for (const lat of [51, 0, -0.001, -34, 89, -89]) seasons.push(F.seasonAt(t, lat, 'auto'), F.seasonAt(t, lat, undefined));
 snap('seasons', seasons);
+// every day of a year, for latitudes across the clamps and the tropics edge: catches a shifted edge by a single day
+const everyDay = (year, lat) => Array.from({ length: year % 4 ? 365 : 366 }, (_, i) => (F.seasonAt(Date.UTC(year, 0, 1 + i, 12), lat, 'auto') === 'leaf' ? 'L' : 'b')).join('');
+snap('season every day', [2026, 2024].flatMap(y => [57.5, 52, 45, 40, 30, 29, 25, 23.45, 60.6, 61, 75, -23.45, -25, -30, -34, -52, -57.5, -75].map(lat => everyDay(y, lat))));
+// tropics: either side of the edge and well inside it, both hemispheres, summer and winter
+snap('seasons in the tropics', [day(0, 15), day(6, 15)].flatMap(t => [0, 5, -5, 23.43, -23.43, F.TROPICS_DEG, -F.TROPICS_DEG, 23.45, -23.45, 30, -30].map(lat => F.seasonAt(t, lat, 'auto'))));
 snap('season settings', [['leaf', 'bare', 'auto', 'x', undefined, null, ''].map(s => F.seasonAt(day(0, 1), 51, s)), ['leaf', 'bare'].map(s => F.seasonAt(day(6, 1), -34, s)), ['leaf', 'bare'].map(s => F.seasonAt(day(6, 1), 51, s)), ['leaf', 'bare'].map(s => F.seasonAt(day(0, 1), -34, s))]);
 snap('season in leap years and at midnight', [Date.UTC(2024, 3, 24, 0), Date.UTC(2024, 3, 24, 23, 59), Date.UTC(2024, 3, 25, 0), Date.UTC(2024, 3, 25, 1), Date.UTC(2024, 9, 14, 23, 59), Date.UTC(2024, 9, 15, 0), Date.UTC(2025, 3, 24, 12), Date.UTC(2025, 3, 25, 12), Date.UTC(2025, 9, 15, 12), Date.UTC(2025, 9, 16, 12), Date.UTC(2024, 11, 31, 12), Date.UTC(2025, 0, 1, 0)].map(t => [F.seasonAt(t, 52, 'auto'), F.seasonAt(t, -52, 'auto')]));
 const loss = [];

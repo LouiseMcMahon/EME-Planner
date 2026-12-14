@@ -1,0 +1,118 @@
+# Runs every test on each pull request and on pushes to main.
+# Job names are what the branch ruleset (.github/rulesets/main.json) requires, so renaming a job means updating the ruleset.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * *'   # nightly full mutation run from scratch
+  workflow_dispatch:
+
+# A newer push to the same PR cancels the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  unit-and-lint:
+    name: Unit tests and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: test-results/
+          if-no-files-found: ignore
+
+  # Mutation testing, one job per listed module (read from tools/mutation-modules.json, so new modules are picked up automatically).
+  mutation-plan:
+    name: Mutation plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      modules: ${{ steps.list.outputs.modules }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: echo "modules=$(node -p "JSON.stringify(Object.keys(require('./tools/mutation-modules.json').modules))")" >> "$GITHUB_OUTPUT"
+
+  mutation-module:
+    name: Mutation (${{ matrix.module }})
+    needs: mutation-plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.mutation-plan.outputs.modules) }}
+    env:
+      # Pull requests reuse the last clean result for a module whose inputs are unchanged (tools/mutate.js fingerprints the module,
+      # its tests, what they require, fixtures, snapshots, runner and Stryker settings). main, the nightly run and manual runs
+      # always mutate everything from scratch (--force), so a stale cache cannot hide a regression for long.
+      FORCE: ${{ github.event_name != 'pull_request' && '--force' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Restore last clean result
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v4
+        with:
+          path: reports/mutation/passed.json
+          key: mutation-passed-${{ matrix.module }}-${{ github.sha }}
+          restore-keys: mutation-passed-${{ matrix.module }}-
+      - run: node tools/mutate.js $FORCE ${{ matrix.module }}
+      - name: Save clean result
+        if: success() && github.event_name != 'pull_request'
+        uses: actions/cache/save@v4
+        with:
+          path: reports/mutation/passed.json
+          key: mutation-passed-${{ matrix.module }}-${{ github.sha }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: mutation-report-${{ strategy.job-index }}
+          path: reports/mutation/
+          if-no-files-found: ignore
+
+  # The single check the ruleset requires: passes only if every module job passed.
+  mutation:
+    name: Mutation tests
+    if: always()
+    needs: [mutation-plan, mutation-module]
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          test "${{ needs.mutation-plan.result }}" = success && test "${{ needs.mutation-module.result }}" = success
