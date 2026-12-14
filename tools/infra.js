@@ -2,14 +2,13 @@
 //   node tools/infra.js lint              terraform fmt + validate (no AWS access needed), then tflint and checkov when installed
 //   node tools/infra.js deploy staging    build the Lambda bundles, terraform apply, run the database migrations, upload the static app,
 //                                         invalidate CloudFront (needs AWS_PROFILE and EME_TF_STATE_BUCKET)
-// Only the files the local server is allowed to serve are uploaded (siteFiles below; test/infra-test.js keeps it in step with server.js).
+// Only the files the local server is allowed to serve are uploaded (server/site-files.js: top-level *.html and *.css, and js/*.js).
 'use strict';
 const { spawnSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), INFRA = path.join(ROOT, 'infra');
 const ROOTS = ['bootstrap', 'envs/staging', 'envs/prod'];
-const PAGES = ['index.html', 'scan.html', 'sites.html', 'bands.html', 'qsomap.html', 'obstructions.html', 'data.html', 'style.css'];
 
-const siteFiles = () => PAGES.concat(fs.readdirSync(path.join(ROOT, 'js')).filter(f => /^[A-Za-z0-9_.-]+\.js$/.test(f)).map(f => 'js/' + f));
+const siteFiles = () => require('../server/site-files.js').siteFiles(ROOT);      // the same rule the local server uses: nothing to add by hand
 const has = cmd => spawnSync(cmd, ['--version'], { stdio: 'ignore', shell: process.platform === 'win32' }).status === 0;
 function run(cmd, args, opts = {}) {
   console.log('> ' + cmd + ' ' + args.join(' '));

@@ -5,7 +5,8 @@ let fail = 0;
 const check = (name, ok, extra) => { if (!ok) fail++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? ': ' + extra : '')); };
 
 const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
-const ALLOWED = new RegExp(/const ALLOWED = \/(.+)\/;/.exec(src)[1]);
+const { ALLOWED } = require('../server/site-files.js');
+check('the local server uses the shared site-file rule', /require\('\.\/site-files\.js'\)/.test(src) && !/const ALLOWED =/.test(src));
 const files = siteFiles();
 const bad = files.filter(f => !ALLOWED.test('/' + f));
 check('every uploaded file is one the server allows', bad.length === 0, bad.join(', '));
@@ -14,8 +15,8 @@ check('every uploaded file exists', missing.length === 0, missing.join(', '));
 for (const page of ['index.html', 'scan.html', 'sites.html', 'bands.html', 'qsomap.html', 'obstructions.html', 'data.html', 'style.css', 'js/app.js', 'js/sync.js']) check('uploads ' + page, files.includes(page));
 check('nothing outside the app is uploaded', !files.some(f => /^((server|data|test|tools|infra|node_modules)\/|\.)/.test(f)));
 // every page the local server serves is uploaded, and every page that uses the sync module loads the sign-in logic first
-const served = [...src.match(/const ALLOWED = \/\^\\\/\(([^)]+)\)/)[1].split('|')].filter(x => x.endsWith('.html') || x.endsWith('.css')).map(x => x.replace(/\\/g, ''));
-check('every page and style the server allows is uploaded', served.every(f => files.includes(f)), served.filter(f => !files.includes(f)).join(', '));
+const served = fs.readdirSync(path.join(__dirname, '..')).filter(f => /\.(html|css)$/.test(f));
+check('every top-level page and style is uploaded without being listed anywhere', served.every(f => files.includes(f)), served.filter(f => !files.includes(f)).join(', '));
 for (const f of fs.readdirSync(path.join(__dirname, '..')).filter(f => f.endsWith('.html'))) {
   const h = fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), i = h.indexOf('js/sync.js');
   if (i >= 0) check(f + ' loads authflow.js before sync.js', h.indexOf('js/authflow.js') >= 0 && h.indexOf('js/authflow.js') < i);
