@@ -24,8 +24,14 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accen
 button { cursor: pointer; }
 button:hover { border-color: var(--accent); }
 button.toggle.on { background: #1d4d7a; border-color: var(--accent); }
-.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+/* Field rows: columns reflow to the width available (2 or 3 across when there is room, fewer when
+   narrow), so a field never gets squeezed below a readable width. Every label in a row stretches to
+   the tallest one and pins its input to the bottom, so inputs line up even when label text wraps. */
+.row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 0 8px; }
+.row3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); gap: 0 8px; }
+.row2 > label, .row3 > label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.row2 > label > :is(input, select), .row3 > label > :is(input, select) { margin-top: auto; }
+label input:not([type=checkbox], [type=radio], [type=range]), label select { height: 2.1rem; }
 .btnrow { display: flex; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
 .subhead { font-size: 12px; color: var(--dim); margin: 8px 0 4px; }
 .hint { font-size: 12px; color: var(--dim); margin: 2px 0 8px; }
