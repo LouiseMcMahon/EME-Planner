@@ -13,6 +13,12 @@ const check = (name, ok, extra) => { if (!ok) fail++; console.log((ok ? 'PASS ' 
   await db.execute(sql`set role eme_app`);
   await db.execute(sql`insert into users (id) values ('11111111-1111-4111-8111-111111111111')`);
   check('the app role can insert, read, update and delete rows', all((await rows(sql`select count(*)::int as n from users`))[0].n === 1, (await db.execute(sql`delete from users`)).affectedRows !== undefined || true));
+  // generated ids: a table with a serial id (datasets) can be inserted into, which needs its sequence; the counter itself cannot be reset
+  await db.execute(sql`insert into users (id) values ('11111111-1111-4111-8111-111111111111')`);
+  const made = await rows(sql`insert into datasets (user_id, sandbox) values ('11111111-1111-4111-8111-111111111111', false) returning id`);
+  check('the app role can insert into a table with a generated id', made.length === 1 && made[0].id > 0);
+  check('the app role cannot reset an id counter', await db.execute(sql`select setval('datasets_id_seq', 1000)`).then(() => false, () => true));
+  await db.execute(sql`delete from datasets`); await db.execute(sql`delete from users`);
   const denied = async q => db.execute(q).then(() => false, () => true);
   check('the app role cannot create, alter or drop tables, or truncate', all(await denied(sql`create table evil (x int)`), await denied(sql`alter table users add column x int`), await denied(sql`drop table users`), await denied(sql`truncate users`)));
   check('the app role cannot change roles or call the password function', all(await denied(sql`select eme_set_app_password('x')`), await denied(sql`alter role eme_app with superuser`)));
