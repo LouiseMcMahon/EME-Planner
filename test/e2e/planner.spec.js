@@ -254,3 +254,14 @@ test('all bands table: edit one band, it shows in the planner, and the table fol
   await expect(page.locator('#antGain')).toHaveValue('31.5');
   expect(errors).toEqual([]);
 });
+
+test('usable-window rules say they start on sensible values and name what you change', async ({ page }) => {
+  const errors = await openSandbox(page);
+  await expect(page.locator('#rulesNote')).toContainText('Sensible starting values are already set');
+  await expect(page.locator('#rulesNote')).toContainText('leave them as they are');
+  await fill(page, 'minEl', 5);
+  await expect(page.locator('#rulesNote')).toContainText('You have changed: minimum elevation.');
+  await fill(page, 'minEl', 0);
+  await expect(page.locator('#rulesNote')).toContainText('leave them as they are');
+  expect(errors).toEqual([]);
+});

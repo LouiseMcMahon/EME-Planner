@@ -120,7 +120,7 @@
       this.fields(); this.lists(); this.now(); this.day(); chart.all();
       const f = { fmtD, fmtT, tzLabel: T.label(S.tz) };
       $('passTable').innerHTML = PG.windowsTable(run.passes, false, f); $('mutualTable').innerHTML = PG.windowsTable(run.mutuals, true, f);
-      $('obsSummary').textContent = PG.obsSummary(S);
+      $('obsSummary').textContent = PG.obsSummary(S); $('rulesNote').textContent = PG.rulesNote(S, AS.defaults());
     },
     fast() { this.now(); chart.all(); this.day(); },
   };
