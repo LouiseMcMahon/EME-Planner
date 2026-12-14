@@ -36,6 +36,13 @@ module "waf" {
   rate_limit_per_5min = var.rate_limit_per_5min
 }
 
+module "domain" {
+  source      = "../../modules/domain"
+  providers   = { aws.us_east_1 = aws.us_east_1 }
+  domain_name = var.domain_name
+  zone_name   = var.zone_name
+}
+
 module "edge" {
   source              = "../../modules/edge"
   name_prefix         = local.name_prefix
@@ -46,8 +53,8 @@ module "edge" {
   web_acl_arn         = module.waf.web_acl_arn
   api_domain          = module.apigw.domain
   domain_name         = var.domain_name
-  acm_certificate_arn = var.acm_certificate_arn
-  route53_zone_id     = var.route53_zone_id
+  acm_certificate_arn = module.domain.certificate_arn
+  route53_zone_id     = module.domain.zone_id
 }
 
 module "database" {

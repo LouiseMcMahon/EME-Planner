@@ -88,9 +88,15 @@ where `prod-environment.json` is `{"reviewers":[{"type":"User","id":<your GitHub
 
 `terraform destroy -var-file=staging.tfvars` in `infra/envs/staging` removes the site and cache buckets (emptied first, as `allow_destroy = true` there). The photos bucket and KMS key have `prevent_destroy` in every environment, because they hold or protect user data: to remove them from staging, empty the bucket yourself and run `terraform state rm module.storage.module.photos module.storage.aws_kms_key.data` first, then delete them in the console, knowing that the KMS key waits 30 days before it is really deleted.
 
-## Custom domain (later)
+## Custom domain (emeplanner.com)
 
-Set `domain_name`, `acm_certificate_arn` (an ACM certificate in **us-east-1**) and optionally `route53_zone_id` in the env's `*.tfvars`. Cognito's callback and logout URLs follow from the same value.
+`emeplanner.com` is registered in Route 53, so its hosted zone already exists and Terraform only adds records to it (`modules/domain`, `modules/edge`):
+
+- **prod** is `https://emeplanner.com`, **staging** is `https://staging.emeplanner.com` (`domain_name` in each `*.tfvars`; `zone_name` defaults to `emeplanner.com`).
+- Terraform requests the HTTPS certificate in us-east-1 (the only region CloudFront accepts), proves ownership with a DNS record in the zone, then points the name at CloudFront with A and AAAA alias records. The first apply waits a few minutes for the certificate to validate.
+- Cognito's callback and logout addresses, the cookies and the photo-upload CORS follow the same address automatically. Nothing else needs changing.
+- Not done: `www.emeplanner.com` (add it as a second name on the certificate and distribution if you want it to redirect or work), email on the domain, and passkeys tied to the domain (they currently use the Cognito sign-in address; see `modules/auth`).
+- Setting `domain_name = ""` goes back to the `*.cloudfront.net` address.
 
 ## After the first deploy (checks to do by hand)
 

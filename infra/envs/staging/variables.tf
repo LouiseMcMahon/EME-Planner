@@ -43,17 +43,13 @@ variable "monthly_budget_usd" {
 }
 
 variable "domain_name" {
-  description = "Custom domain: none chosen yet."
+  description = "The site's address on the registered domain; empty keeps the *.cloudfront.net address."
   type        = string
   default     = ""
 }
 
-variable "acm_certificate_arn" {
-  type    = string
-  default = ""
-}
-
-variable "route53_zone_id" {
-  type    = string
-  default = ""
+variable "zone_name" {
+  description = "The Route 53 hosted zone that already holds the domain."
+  type        = string
+  default     = "emeplanner.com"
 }
