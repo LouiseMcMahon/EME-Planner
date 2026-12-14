@@ -1,6 +1,7 @@
 // Infrastructure checks and deploys (Terraform in infra/). See infra/README.md.
 //   node tools/infra.js lint              terraform fmt + validate (no AWS access needed), then tflint and checkov when installed
-//   node tools/infra.js deploy staging    build the Lambda bundles, terraform apply, run the database migrations, upload the static app,
+//   node tools/infra.js deploy staging    (on GitHub: .github/workflows/deploy.yml runs this with --ci, signed in by OIDC, no stored keys)
+//                                         build the Lambda bundles, terraform apply, run the database migrations, upload the static app,
 //                                         invalidate CloudFront (needs AWS_PROFILE and EME_TF_STATE_BUCKET)
 // Only the files the local server is allowed to serve are uploaded (server/site-files.js: top-level *.html and *.css, and js/*.js).
 'use strict';
@@ -44,15 +45,25 @@ function migrate(fn) {
   console.log('Database migrated.');
 }
 
-function deploy(env) {
-  if (!['staging', 'prod'].includes(env)) { console.error('usage: node tools/infra.js deploy staging|prod'); process.exit(1); }
-  if (!process.env.AWS_PROFILE) { console.error('Set AWS_PROFILE to an AWS SSO profile first (aws sso login --profile <name>). Long-lived keys are not used.'); process.exit(1); }
-  const bucket = process.env.EME_TF_STATE_BUCKET;
-  if (!bucket) { console.error('Set EME_TF_STATE_BUCKET to the state bucket created by infra/bootstrap.'); process.exit(1); }
+// How this run signs in and applies: on your machine an SSO profile and a confirmation prompt; on GitHub Actions (--ci) the workflow has already
+// signed in with OIDC, and the environment's approval rule (prod) is the confirmation. Returns { error } when something is missing.
+function deployMode(env, args, environ) {
+  if (!['staging', 'prod'].includes(env)) return { error: 'usage: node tools/infra.js deploy staging|prod [--ci]' };
+  const ci = args.includes('--ci');
+  if (ci && environ.GITHUB_ACTIONS !== 'true') return { error: '--ci is only for GitHub Actions. Run without it on your own machine.' };
+  if (!ci && !environ.AWS_PROFILE) return { error: 'Set AWS_PROFILE to an AWS SSO profile first (aws sso login --profile <name>). Long-lived keys are not used.' };
+  if (!environ.EME_TF_STATE_BUCKET) return { error: 'Set EME_TF_STATE_BUCKET to the state bucket created by infra/bootstrap.' };
+  return { ci, bucket: environ.EME_TF_STATE_BUCKET, applyArgs: ['apply', '-var-file=' + env + '.tfvars'].concat(ci ? ['-auto-approve', '-input=false'] : []) };
+}
+
+function deploy(env, args) {
+  const mode = deployMode(env, args, process.env);
+  if (mode.error) { console.error(mode.error); process.exit(1); }
+  const bucket = mode.bucket;
   const dir = path.join(INFRA, 'envs', env);
   run('node', ['tools/build-lambda.js']);
   run('terraform', ['-chdir=' + dir, 'init', '-input=false', '-backend-config=bucket=' + bucket]);
-  run('terraform', ['-chdir=' + dir, 'apply', '-var-file=' + env + '.tfvars']);    // asks for confirmation after showing the plan
+  run('terraform', ['-chdir=' + dir].concat(mode.applyArgs));    // on your machine it shows the plan and asks for confirmation
   const out = outputs(dir);
   migrate(out.function_names.migrate);
   const includes = siteFiles().flatMap(f => ['--include', f]);
@@ -62,9 +73,9 @@ function deploy(env) {
 }
 
 if (require.main === module) {
-  const [cmd, arg] = process.argv.slice(2);
+  const [cmd, arg, ...rest] = process.argv.slice(2);
   if (cmd === 'lint') lint();
-  else if (cmd === 'deploy') deploy(arg);
-  else { console.error('usage: node tools/infra.js lint | deploy staging|prod'); process.exit(1); }
+  else if (cmd === 'deploy') deploy(arg, rest);
+  else { console.error('usage: node tools/infra.js lint | deploy staging|prod [--ci]'); process.exit(1); }
 }
-module.exports = { siteFiles };
+module.exports = { siteFiles, deployMode };

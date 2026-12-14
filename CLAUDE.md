@@ -55,7 +55,7 @@ The Faraday rotation estimate is a prototype: opt-in, one-ended, thin-shell, and
 - **Zero surviving mutants** in every module in `tools/mutation-modules.json`. Never lower the Stryker threshold. When you change a module that is listed, rerun `node tools/mutate.js js/<file>.js`. Kill a mutant with a better test (or a small refactor that makes the logic testable); exclude it with `// Stryker disable next-line <mutator>: <why it is equivalent>` only if it truly cannot change behaviour.
 - New `js/*.js` files must be added to `modules` (with their tests) or, if not yet done, to `pending`; the list of pending modules only shrinks.
 - E2E tests always run in sandbox mode on their own port (8815) with a throwaway data folder. Add an E2E test for any new visible input or readout.
-- GitHub Actions (`.github/workflows/ci.yml`) runs lint, unit, E2E and mutation tests on every PR; `main` is protected by `.github/rulesets/main.json` (PRs only, checks required). Never push directly to `main`. If you rename a CI job, update the ruleset's required check names. Keep everything runnable headless from `npm` scripts.
+- GitHub Actions (`.github/workflows/ci.yml`) runs lint, unit, E2E and mutation tests on every PR; `main` is protected by `.github/rulesets/main.json` (PRs only, checks required). Never push directly to `main`. If you rename a CI job, update the ruleset's required check names. Deploys to AWS run from GitHub (`.github/workflows/deploy.yml`: staging after CI on `main`, prod only by hand with approval, signed in by OIDC with no stored AWS keys); never add AWS access keys to GitHub or the repo, and never loosen the role trust in `infra/modules/github-oidc`. Keep everything runnable headless from `npm` scripts.
 
 ## Logic is separate from the page
 

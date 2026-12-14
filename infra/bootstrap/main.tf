@@ -27,6 +27,18 @@ variable "state_bucket_name" {
   type        = string
 }
 
+variable "github_repo" {
+  description = "owner/name of the GitHub repository that may deploy."
+  type        = string
+  default     = "LouiseMcMahon/EME-Planner"
+}
+
+variable "create_github_provider" {
+  description = "False if this AWS account already has a GitHub OpenID Connect provider."
+  type        = bool
+  default     = true
+}
+
 module "state_bucket" {
   source        = "../modules/bucket"
   name          = var.state_bucket_name
@@ -36,4 +48,16 @@ module "state_bucket" {
 
 output "state_bucket" {
   value = module.state_bucket.id
+}
+
+# Sign-in for GitHub Actions (no stored AWS keys): see modules/github-oidc.
+module "github" {
+  source          = "../modules/github-oidc"
+  github_repo     = var.github_repo
+  create_provider = var.create_github_provider
+}
+
+output "github_deploy_roles" {
+  description = "Set each as the AWS_ROLE_ARN variable of the GitHub environment with the same name."
+  value       = module.github.role_arns
 }

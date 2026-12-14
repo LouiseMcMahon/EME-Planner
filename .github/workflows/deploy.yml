@@ -1,0 +1,62 @@
+# Deploys to AWS with tools/infra.js (build the Lambdas, terraform apply, run the database migrations, upload the site, clear CloudFront).
+#   staging: automatically after CI passes on main.
+#   prod:    only when someone starts this workflow by hand (Actions > Deploy > Run workflow > prod) AND the "prod" environment's approval is given.
+# It signs in to AWS with OpenID Connect (no stored AWS keys): the role comes from the AWS_ROLE_ARN variable of the GitHub environment.
+# One-time setup is in infra/README.md ("Deploying from GitHub").
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy (main as it is now)
+        type: choice
+        options: [staging, prod]
+        default: staging
+
+# Never two deploys of one environment at once, and never cancel one half way through.
+concurrency:
+  group: deploy-${{ github.event.inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write   # lets the job ask GitHub for the OpenID Connect token AWS checks
+
+jobs:
+  deploy:
+    name: Deploy ${{ github.event.inputs.environment || 'staging' }}
+    # Automatic runs only follow a CI run on main that passed; manual runs must be on main too.
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: ${{ github.event.inputs.environment || 'staging' }}
+    env:
+      EME_ENV: ${{ github.event.inputs.environment || 'staging' }}
+      EME_TF_STATE_BUCKET: ${{ vars.EME_TF_STATE_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # exactly the commit CI tested (a later push to main must not slip in between)
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - run: npm ci
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-arn: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: eu-west-1
+          role-session-name: eme-deploy-${{ github.run_id }}
+      - run: node tools/infra.js deploy "$EME_ENV" --ci

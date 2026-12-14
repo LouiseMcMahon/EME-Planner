@@ -111,6 +111,10 @@ npm run test:e2e           # front-end tests in a real browser (Playwright), aga
 - **E2E** (`test/e2e/*.spec.js`) opens the real pages in sandbox mode (`?sandbox=1`) with a throwaway data folder, so your data and your running servers are never touched. It uses Playwright's Chromium (`npx playwright install chromium`); set `E2E_CHANNEL=msedge` or `chrome` to use a browser you already have.
 - Neither needs a display or anything beyond Node and a browser, so both run unchanged on a GitHub runner.
 
+### GitHub: deploying to AWS
+
+`.github/workflows/deploy.yml` deploys staging after CI passes on `main` and prod only by hand with approval, signed in to AWS by OpenID Connect (no stored keys). Setup and the safety rules are in [infra/README.md](../infra/README.md#deploying-from-github). CI also has an **Infrastructure checks** job (Terraform format/validate and the Lambda build).
+
 ### GitHub: CI and protected main
 
 - `.github/workflows/ci.yml` runs on every pull request and on pushes to `main`, as three checks: **Unit tests and lint** (`npm run lint`, `npm test`), **End-to-end tests** (`npm run test:e2e`, Playwright Chromium) and **Mutation tests**. Mutation runs as one parallel job per module in `tools/mutation-modules.json` (the list is read at run time), and the "Mutation tests" check passes only when all of them do. On pull requests each job restores the last clean result from the Actions cache, so `tools/mutate.js` skips a module whose inputs are unchanged. Pushes to `main`, a nightly run (03:17 UTC) and manual runs use `--force` and refresh the cache.
