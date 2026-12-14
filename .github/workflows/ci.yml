@@ -31,7 +31,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npm test
+      - run: npm run test:coverage
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: coverage-summary
+          path: coverage/coverage-summary.json
 
   e2e:
     name: End-to-end tests
@@ -106,6 +111,13 @@ jobs:
           name: mutation-report-${{ strategy.job-index }}
           path: reports/mutation/
           if-no-files-found: ignore
+      # On main and the nightly run every module is mutated from scratch, so these reports feed the mutation score badge.
+      - uses: actions/upload-artifact@v4
+        if: success() && github.event_name != 'pull_request'
+        with:
+          name: mutation-json-${{ strategy.job-index }}
+          path: reports/mutation/*.json
+          if-no-files-found: ignore
 
   # The single check the ruleset requires: passes only if every module job passed.
   mutation:
@@ -116,3 +128,38 @@ jobs:
     steps:
       - run: |
           test "${{ needs.mutation-plan.result }}" = success && test "${{ needs.mutation-module.result }}" = success
+
+  # Publishes the README badge data (coverage and mutation score) to the `badges` branch. Never runs for pull requests.
+  badges:
+    name: Update badges
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [unit-and-lint, mutation]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-summary
+          path: coverage
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mutation-json-*
+          path: mutation-reports
+      - name: Build badge files
+        run: |
+          mkdir all-mutation && find mutation-reports -name '*.json' ! -name passed.json -exec sh -c 'cp "$1" all-mutation/$(echo "$1" | tr / _)' _ {} \;
+          node tools/badges.js coverage/coverage-summary.json all-mutation badges-out
+      - name: Push to the badges branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin badges || true
+          git checkout --orphan badges-new
+          git rm -rf --quiet . || true
+          cp badges-out/*.json .
+          git add coverage.json mutation.json
+          git commit -m "Update badges"
+          git push --force origin badges-new:badges

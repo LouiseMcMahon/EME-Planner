@@ -7,3 +7,4 @@ reports/
 /data/
 .stryker-run-*.json
 .stryker-tmp-*/
+coverage/
