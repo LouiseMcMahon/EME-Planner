@@ -2,12 +2,11 @@
  * Edits the working horizon of the stored planner state (and mirrors it into the active site). */
 (function () {
   'use strict';
-  const M = window.Model, P = window.Photo, OV = window.ObstructView, OIO = window.ObstructIO, ENV = window.EME_ENV || { key: k => k };
+  const M = window.Model, P = window.Photo, OV = window.ObstructView, OIO = window.ObstructIO, Tour = window.Tour, ENV = window.EME_ENV || { key: k => k };
   const KEY = ENV.key('eme-planner-v1');
   const $ = id => document.getElementById(id);
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-  const cloneHz = h => M.cloneHorizon(h);
-  const MAXEL = 60;
+  const cloneHz = h => M.cloneHorizon(h), MAXEL = 60;
 
   const read = () => {
     let S = {}; try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { S = {}; }
@@ -292,8 +291,32 @@
     },
   };
 
+  /* ---------- guided tour (steps and decisions: js/tour.js; popovers: vendored Driver.js) ---------- */
+  const tour = {
+    KEY: ENV.key('eme-tour-obstructions'),
+    saved() { try { return JSON.parse(localStorage.getItem(tour.KEY) || 'null'); } catch (e) { return null; } },
+    remember(outcome) { try { localStorage.setItem(tour.KEY, JSON.stringify(Tour.nextState(outcome))); } catch (e) { /* ignore */ } },
+    // Extra buttons in the popover footer: skip the whole tour (welcome), or go straight to the phone scan (scan steps).
+    addSkip(pop, d) {
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'tourSkip'; b.textContent = Tour.LABELS.skip; b.className = 'driver-popover-footer-btn';
+      b.addEventListener('click', () => { tour.remember('skipped'); d.destroy(); }); pop.footerButtons.prepend(b);
+    },
+    addScan(pop) {
+      const a = document.createElement('a'); a.href = 'scan.html'; a.className = 'driver-popover-footer-btn tourscan'; a.textContent = '📱 Open the phone scan'; pop.footerButtons.prepend(a);
+    },
+    start() {
+      const list = Tour.popoverList(Tour.OBSTRUCTIONS_WELCOME, Tour.OBSTRUCTIONS_STEPS, sel => document.querySelector(sel), { welcome: p => tour.addSkip(p, d), scan: tour.addScan });
+      const d = window.driver.js.driver(Object.assign(Tour.driverOptions(list), { onDestroyStarted: () => { tour.remember(Tour.outcomeOnClose(d.isLastStep())); d.destroy(); } }));
+      d.drive();
+    },
+    init(hasObstructions) {
+      $('tourBtn').addEventListener('click', () => tour.start());
+      if (Tour.shouldAutoStartObstructions({ saved: tour.saved(), hasObstructions })) tour.start();
+    },
+  };
+
   async function init() {
-    bindChart(); bindTools(); photoDlg.bind(); profiles.bind(); render();
+    bindChart(); bindTools(); photoDlg.bind(); profiles.bind(); render(); tour.init(read().horizon.el.some(e => e > 0));
     window.addEventListener('storage', e => { if (e.key === KEY) render(); });
     if (window.Sync) { window.Sync.mountButton($('syncBtn')); await window.Sync.start(); bdropId = null; render(); }
   }

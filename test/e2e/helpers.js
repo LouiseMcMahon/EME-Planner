@@ -2,7 +2,7 @@ const { expect } = require('@playwright/test');
 // Opens a page in sandbox mode and collects console errors and uncaught exceptions so a test can assert there were none.
 async function openSandbox(page, file, opts) {
   // The first-run tour would cover the page, so tests mark it as already seen (the tour spec passes { tour: true } to see it).
-  if (!(opts && opts.tour)) await page.addInitScript(() => { try { localStorage.setItem('eme-tour-sandbox', JSON.stringify({ version: 1, outcome: 'skipped' })); } catch (e) { /* ignore */ } });
+  if (!(opts && opts.tour)) await page.addInitScript(() => { try { for (const k of ['eme-tour-sandbox', 'eme-tour-obstructions-sandbox']) localStorage.setItem(k, JSON.stringify({ version: 1, outcome: 'skipped' })); } catch (e) { /* ignore */ } });
   const errors = []; page.on('console', m => { if (m.type() === 'error' && !/status of 404/.test(m.text())) errors.push(m.text()); }); page.on('response', r => { if (r.status() === 404) errors.push('404 ' + r.url()); }); page.on('pageerror', e => errors.push(String(e)));
   await page.goto('/' + (file || 'index.html') + '?sandbox=1');
   return errors;

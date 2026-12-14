@@ -36,4 +36,23 @@ check('step targets are unique', new Set(T.STEPS.map(s => s.target)).size === T.
 const all = JSON.stringify([T.WELCOME, T.STEPS, T.LABELS]);
 check('wording says "obstruction", never "tree"', !/\btrees?\b|treeline|treetop/i.test(all) && /obstruction/.test(all));
 check('welcome and button labels are present', T.WELCOME.title && T.WELCOME.text && T.LABELS.start && T.LABELS.skip && T.LABELS.next && T.LABELS.prev && T.LABELS.done && /\{\{current\}\}/.test(T.LABELS.progress) && /\{\{total\}\}/.test(T.LABELS.progress));
+
+// ---- the obstruction page tour ----
+const OS = T.OBSTRUCTIONS_STEPS, oall = JSON.stringify([T.OBSTRUCTIONS_WELCOME, OS]);
+check('obstruction tour: every step has a target, title, text and a side', OS.every(s => /^#\w+$/.test(s.target) && s.title && s.text.length > 20 && ['top', 'bottom', 'left', 'right'].includes(s.side)));
+check('obstruction tour: the phone scan is pointed to early and again at the end', OS[1].scan === true && OS[1].target === '#scanBtn' && OS[OS.length - 1].scan === true && OS.filter(s => s.scan).length === 2);
+check('obstruction tour: wording says obstruction, never tree', !/\btrees?\b|treeline|treetop/i.test(oall) && /obstruction/.test(oall) && /phone/.test(T.OBSTRUCTIONS_WELCOME.text));
+check('obstruction tour: has its own welcome title', T.OBSTRUCTIONS_WELCOME.title === 'Describing your obstructions' && T.OBSTRUCTIONS_WELCOME.text.length > 20);
+check('obstruction tour: not offered to someone who already has obstructions, offered otherwise', T.shouldAutoStartObstructions({ saved: null, hasObstructions: false }) === true && T.shouldAutoStartObstructions({ saved: null, hasObstructions: true }) === false
+  && T.shouldAutoStartObstructions({ saved: cur, hasObstructions: false }) === false);
+
+// ---- Driver.js steps ----
+const hooks = { welcome: () => 'w', scan: () => 's' }, list = T.popoverList({ title: 'W', text: 'wt' }, [{ target: '#a', title: 'A', text: 'at', side: 'top' }, { target: '#b', title: 'B', text: 'bt', side: 'left', scan: true }, { target: '#c', title: 'C', text: 'ct', side: 'top' }], s => s !== '#c', hooks);
+check('popover list: welcome first, then present steps only', list.length === 3 && !list[0].element && list[1].element === '#a' && list[2].element === '#b');
+check('popover list: welcome popover has start button, close, no progress and its hook', list[0].popover.title === 'W' && list[0].popover.description === 'wt' && list[0].popover.nextBtnText === T.LABELS.start
+  && JSON.stringify(list[0].popover.showButtons) === '["next","close"]' && list[0].popover.showProgress === false && list[0].popover.onPopoverRender === hooks.welcome);
+check('popover list: a step carries title, text and side; only scan steps get the scan hook', list[1].popover.title === 'A' && list[1].popover.description === 'at' && list[1].popover.side === 'top' && !('onPopoverRender' in list[1].popover)
+  && list[2].popover.side === 'left' && list[2].popover.onPopoverRender === hooks.scan);
+const o = T.driverOptions(list);
+check('driver options: steps and the button wording', o.steps === list && o.showProgress === true && o.progressText === T.LABELS.progress && o.nextBtnText === T.LABELS.next && o.prevBtnText === T.LABELS.prev && o.doneBtnText === T.LABELS.done && o.smoothScroll === true);
 process.exit(fail ? 1 : 0);
