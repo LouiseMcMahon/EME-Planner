@@ -39,12 +39,30 @@
   const weissberger = (fMHz, d) => { const g = fMHz / 1000; return d <= 14 ? 0.45 * Math.pow(g, 0.284) * d : 1.33 * Math.pow(g, 0.284) * Math.pow(d, 0.588); };
   const AM_FITS = [{ place: 'Rio de Janeiro (park, tropical trees)', a1: 0.18, alpha: 0.752 }, { place: 'Mulhouse (forest)', a1: 1.15, alpha: 0.43 },
     { place: 'St Petersburg (mixed forest)', a1: 1.37, alpha: 0.42 }];
-  // 'leaf' or 'bare' on a given date; setting 'auto' uses the hemisphere and date (northern leaf season roughly 25 Apr to 15 Oct)
+  // Inside the tropics (|latitude| below this) there is no winter to lose leaves in, so 'auto' ignores the date and says 'leaf'.
+  // 23.44 degrees is the obliquity of the ecliptic, i.e. the Tropics of Cancer and Capricorn. Wet/dry-season leaf drop is not modelled.
+  const TROPICS_DEG = 23.44;
+  /* Leaf season outside the tropics, northern-hemisphere day numbers (the south is the same window half a year later).
+   * Our assumption: at the reference latitude the leaf season is day 115 to 288 (about 25 Apr to 15 Oct); this anchor has no source.
+   * Published data: away from it the dates shift linearly with latitude. Richardson et al. 2019 (Applications in Plant Sciences 7(3): e01228,
+   * PhenoCam sites in the US and Canada, 29.9 to 60.6 degrees N) found deciduous broadleaf green-up 2.65 +/- 0.20 days later per degree north
+   * (R^2 0.81) and green-down 2.01 +/- 0.49 days earlier per degree north (R^2 0.23). Hopkins' bioclimatic law, which the paper tests, says 4 days per degree.
+   * Our assumption: latitude is clamped to minLat..maxLat (about the range those sites cover), so nothing is extrapolated; between the tropics
+   * and 30 degrees the 30-degree dates are used. The southern hemisphere has no such measurements here; we mirror the north. */
+  const SEASON = { refLat: 52, start: 115, end: 288, startPerDeg: 2.65, endPerDeg: 2.01, minLat: 30, maxLat: 60.6 };
+  function leafWindow(lat) {
+    const a = Math.min(SEASON.maxLat, Math.max(SEASON.minLat, Math.abs(lat))) - SEASON.refLat;
+    return { start: SEASON.start + SEASON.startPerDeg * a, end: SEASON.end - SEASON.endPerDeg * a };
+  }
+  // 'leaf' or 'bare' on a given date; setting 'auto' uses the latitude and date (tropics: always leaf; elsewhere the window above, shifted half a year in the south)
   function seasonAt(t, lat, setting) {
     if (setting === 'leaf' || setting === 'bare') return setting;
+    if (Math.abs(lat) < TROPICS_DEG) return 'leaf';
     const d = new Date(t), doy = Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 86400000);
-    const leafN = doy >= 115 && doy <= 288;
-    return ((lat >= 0) ? leafN : !leafN) ? 'leaf' : 'bare';
+    // In the south the seasons are half a year apart, so look the date up 182 days on (day 1 becomes day 183, day 183 becomes day 1).
+    // Stryker disable next-line EqualityOperator: latitude 0 is inside the tropics and returned above, so lat > 0 and lat >= 0 cannot differ here
+    const w = leafWindow(lat), day = lat >= 0 ? doy : (doy + 181) % 365 + 1;
+    return day >= w.start && day <= w.end ? 'leaf' : 'bare';
   }
   // extra loss in dB for passing through an obstruction of this type; Infinity = completely blocked
   function lossDb(ty, freq, season, table, depth) {
@@ -55,7 +73,7 @@
     return w.am * (1 - Math.exp(-t.depth * w.gamma * k / w.am));
   }
 
-  const api = { TYPES, DEF_LOSS, DEPTHS, ITU_WOODLAND, woodland, ituSlant, weissberger, AM_FITS, seasonAt, lossDb };
+  const api = { TYPES, DEF_LOSS, DEPTHS, ITU_WOODLAND, woodland, ituSlant, weissberger, AM_FITS, TROPICS_DEG, SEASON, leafWindow, seasonAt, lossDb };
   // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Foliage = api;
 })(globalThis);   // globalThis is window in a browser

@@ -116,6 +116,19 @@ function columnPreds(kind, model) {
   check('auto season north: Jan bare, Jul leaf', M.seasonAt(jan, 52, 'auto') === 'bare' && M.seasonAt(jul, 52, 'auto') === 'leaf');
   check('auto season south is flipped', M.seasonAt(jan, -33, 'auto') === 'leaf' && M.seasonAt(jul, -33, 'auto') === 'bare');
   check('explicit season overrides', M.seasonAt(jan, 52, 'leaf') === 'leaf');
+  check('auto season in the tropics ignores the date', ['seasonAt'].every(() => [jan, jul].every(t => [0, 10, -10, 23.43, -23.43, 0.1, -0.1].every(l => M.seasonAt(t, l, 'auto') === 'leaf'))));
+  check('auto season just outside the tropics follows the date', M.seasonAt(jan, 23.45, 'auto') === 'bare' && M.seasonAt(jul, 23.45, 'auto') === 'leaf' && M.seasonAt(jan, -23.45, 'auto') === 'leaf' && M.seasonAt(jul, -23.45, 'auto') === 'bare');
+  check('tropics edge is the Tropic of Cancer', M.TROPICS_DEG === 23.44 && M.seasonAt(jan, 23.44, 'auto') === 'bare' && M.seasonAt(jan, -23.44, 'auto') === 'leaf' && M.seasonAt(jul, -23.44, 'auto') === 'bare');
+  check('explicit bare still wins in the tropics', M.seasonAt(jan, 0, 'bare') === 'bare');
+  const near = (a, b) => Math.abs(a - b) < 1e-9, W = M.leafWindow, S = M.SEASON;
+  check('leaf window at the reference latitude is the anchor dates', W(52).start === 115 && W(52).end === 288 && W(-52).start === 115 && S.refLat === 52);
+  check('leaf window: later start and earlier end per degree north (Richardson et al. 2019 slopes)', S.startPerDeg === 2.65 && S.endPerDeg === 2.01 && near(W(57.5).start, 115 + 2.65 * 5.5) && near(W(57.5).end, 288 - 2.01 * 5.5) && near(W(40).start, 115 - 2.65 * 12) && near(W(40).end, 288 + 2.01 * 12));
+  check('leaf window is clamped to 30..60.6 degrees', S.minLat === 30 && S.maxLat === 60.6 && near(W(70).start, W(60.6).start) && near(W(89).end, W(60.6).end) && near(W(25).start, W(30).start) && near(W(-25).end, W(30).end) && near(W(-70).start, W(60.6).start) && !near(W(60.6).start, W(60).start) && !near(W(30).start, W(31).start));
+  const at = (m, d) => Date.UTC(2026, m, d, 12);
+  check('Scotland leafs out later than London, Florida earlier', M.seasonAt(at(2, 1), 57.5, 'auto') === 'bare' && M.seasonAt(at(2, 1), 28.5, 'auto') === 'leaf' && M.seasonAt(at(4, 1), 57.5, 'auto') === 'bare' && M.seasonAt(at(4, 1), 52, 'auto') === 'leaf');
+  check('Scotland drops leaves before London, Florida after', M.seasonAt(at(9, 10), 57.5, 'auto') === 'bare' && M.seasonAt(at(9, 10), 52, 'auto') === 'leaf' && M.seasonAt(at(10, 20), 28.5, 'auto') === 'leaf' && M.seasonAt(at(11, 1), 28.5, 'auto') === 'bare');
+  check('southern hemisphere is the north window half a year later, with the same latitude shift', M.seasonAt(at(8, 1), -57.5, 'auto') === 'bare' && M.seasonAt(at(0, 15), -28.5, 'auto') === 'leaf'
+    && M.seasonAt(at(5, 1), -28.5, 'auto') === 'bare' && M.seasonAt(at(2, 1), -57.5, 'auto') === 'leaf' && M.seasonAt(at(6, 15), -28.5, 'auto') === 'bare' && M.seasonAt(at(2, 1), -28.5, 'auto') === 'leaf');
 
   // Same obstruction, three types: usable hours must order solid <= evergreen <= bare, and a missing ty equals all-solid.
   const run = (ty, maxLoss, season) => {

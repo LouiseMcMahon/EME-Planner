@@ -20,6 +20,9 @@
     out.text.mBare = M.DEF_LOSS.decid_bare;
     out.text.mLeaf = M.DEF_LOSS.decid_leaf;
     out.text.mEver = M.DEF_LOSS.evergreen;
+    out.text.tropicsDeg = M.TROPICS_DEG;
+    const Z = M.SEASON;
+    out.text.seasonRule = 'leaf from day ' + Z.start + ' to ' + Z.end + ' at ' + Z.refLat + '° latitude; the start is ' + Z.startPerDeg + ' days later and the end ' + Z.endPerDeg + ' days earlier per degree of latitude away from the equator, held at ' + Z.minLat + '° and ' + Z.maxLat + '°';
     out.text.depthList = M.DEPTHS.map(d => d.label.replace(/ \(.*/, '') + ' ' + d.m + ' m').join(', ');
     out.text.tagConf = T.MIN_CONF.map((v, i) => Math.round(v * 100) + '% (' + T.NAMES[i] + ')').join(', ');
   }
