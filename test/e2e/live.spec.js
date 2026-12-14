@@ -77,12 +77,12 @@ async function saveAndRestore(page) {
 
 // A saved profile round trip through the API, the database and back.
 async function profileRoundTrip(page) {
-  const made = await page.evaluate(() => window.Sync.scans.create({ label: 'live test', source: 'test', bin: 5, el: [1, 2, 3], lat: 52.25, lon: -1.5 }));
+  const made = await page.evaluate(() => window.Sync.scans.create({ label: 'live test', source: 'manual', bin: 5, el: Array.from({ length: 72 }, (_, i) => i % 7), lat: 52.25, lon: -1.5 }));
   expect(made.ok).toBe(true);
   const list = await page.evaluate(() => window.Sync.scans.list());
   const mine = list.json.find(x => x.label === 'live test');
   expect(mine).toBeTruthy();
-  expect((await page.evaluate(i => window.Sync.scans.get(i), mine.id)).json.el).toEqual([1, 2, 3]);
+  expect((await page.evaluate(i => window.Sync.scans.get(i), mine.id)).json.el).toEqual(Array.from({ length: 72 }, (_, i) => i % 7));
   expect((await page.evaluate(i => window.Sync.scans.del(i), mine.id)).ok).toBe(true);
 }
 
