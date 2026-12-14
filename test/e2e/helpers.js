@@ -3,6 +3,8 @@ const base = require('@playwright/test'), { expect } = base;
 async function openSandbox(page, file) {
   const errors = []; page.on('console', m => { if (m.type() === 'error' && !/status of 404/.test(m.text())) errors.push(m.text()); }); page.on('response', r => { if (r.status() === 404) errors.push('404 ' + r.url()); }); page.on('pageerror', e => errors.push(String(e)));
   await page.goto('/' + (file || 'index.html') + '?sandbox=1');
+  // Let the first sync with the backend finish before the test starts typing, as a person would (a sync that lands later can replace what was just entered).
+  await page.waitForFunction(() => { const b = document.getElementById('syncBtn'); return !b || /Synced|Not saved|Sign in|Offline|error/i.test(b.textContent) || b.hidden; }, null, { timeout: 5000 }).catch(() => null);
   return errors;
 }
 // Sets a field the way a user would (type, then leave the field so the change event fires).
@@ -42,7 +44,11 @@ async function hosted(page, { me = [{ signedIn: false, canRefresh: false }], sta
     if (q.method() === 'PUT') { const b = JSON.parse(q.postData()); state = { rev: state.rev + 1, updatedAt: 'now', data: b.data }; return json(r, { rev: state.rev, updatedAt: 'now' }); }
     return json(r, state);
   });
-  await page.route(/\/api\/qrz(\?.*)?$/, r => { log(r); json(r, { configured: qrzConfigured }); });
+  await page.route(/\/api\/qrz(\?.*)?$/, r => {
+    log(r);
+    const call = new URL(r.request().url()).searchParams.get('call');
+    json(r, call ? { call, name: 'Test Operator', lat: 41.7148, lon: -72.7272, grid: 'FN31pr', geoloc: 'user' } : { configured: qrzConfigured });   // a lookup answers like QRZ does for a station with its own position
+  });
   await page.route('**/api/qrz/credentials', r => { log(r); qrzConfigured = r.request().method() === 'PUT'; json(r, { ok: true, configured: qrzConfigured }); });
   await page.route('**/api/account', r => { log(r); json(r, { ok: true }); });
   // Saved scans and photos, in memory: enough for the pages that list, save, load and delete them.
