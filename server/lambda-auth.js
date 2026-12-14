@@ -14,4 +14,5 @@ async function build() {
   return createLambdaHandler({ auth, origin: env.APP_ORIGIN, store: {}, qrz: {}, iono: async () => { throw new Error('not served here'); } });
 }
 let handler;
-exports.handler = async event => { handler = handler || await build(); return handler(event); };
+const { guardOrigin } = require('./origin-guard.js');
+exports.handler = guardOrigin(process.env.ORIGIN_SECRET, async event => { handler = handler || await build(); return handler(event); });

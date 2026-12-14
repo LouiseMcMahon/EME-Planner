@@ -26,4 +26,5 @@ function build() {
   });
 }
 let handler;
-exports.handler = event => { handler = handler || build(); return handler(event); };
+const { guardOrigin } = require('./origin-guard.js');
+exports.handler = guardOrigin(env.ORIGIN_SECRET, event => { handler = handler || build(); return handler(event); });

@@ -14,3 +14,7 @@ reports/
 *.tfstate.*
 crash.log
 dist/
+
+# Terraform plan files can hold state (never commit them)
+tfplan
+*.tfplan

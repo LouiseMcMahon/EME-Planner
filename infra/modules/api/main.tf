@@ -19,6 +19,8 @@ locals {
   common_env = {
     APP_ORIGIN = var.app_origin
     DB_NAME    = var.db_name
+    # the API and sign-in refuse requests that did not come through CloudFront (server/origin-guard.js)
+    ORIGIN_SECRET = var.origin_secret
   }
   db_env = merge(local.common_env, { DB_CLUSTER_ARN = var.db_cluster_arn, DB_SECRET_ARN = var.db_app_secret_arn })
 

@@ -51,3 +51,10 @@ variable "route53_zone_id" {
   type    = string
   default = ""
 }
+
+variable "origin_secret" {
+  description = "Header value CloudFront adds to every request to the API, so the API can tell it came through CloudFront (and the firewall)."
+  type        = string
+  sensitive   = true
+  default     = ""
+}

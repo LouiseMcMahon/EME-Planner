@@ -86,3 +86,9 @@ variable "reserved_concurrency" {
   type        = number
   default     = -1
 }
+
+variable "origin_secret" {
+  description = "The value of the x-origin-verify header the Lambdas require (from the apigw module)."
+  type        = string
+  sensitive   = true
+}

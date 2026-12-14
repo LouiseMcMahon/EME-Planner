@@ -75,6 +75,7 @@ module "edge" {
   photos_bucket_id    = module.storage.photos_bucket_id
   web_acl_arn         = module.waf.web_acl_arn
   api_domain          = module.apigw.domain
+  origin_secret       = module.apigw.origin_secret
   domain_name         = var.domain_name
   acm_certificate_arn = module.domain.certificate_arn
   route53_zone_id     = module.domain.zone_id
@@ -109,6 +110,7 @@ module "api" {
   name_prefix         = local.name_prefix
   build_dir           = var.build_dir
   app_origin          = "https://${module.edge.domain_name}"
+  origin_secret       = module.apigw.origin_secret
   api_id              = module.apigw.api_id
   api_execution_arn   = module.apigw.execution_arn
   db_cluster_arn      = module.database.cluster_arn

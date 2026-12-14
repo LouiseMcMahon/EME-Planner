@@ -103,6 +103,10 @@ resource "aws_cloudfront_distribution" "this" {
     content {
       origin_id   = "api"
       domain_name = var.api_domain
+      custom_header {
+        name  = "x-origin-verify"
+        value = var.origin_secret
+      }
       custom_origin_config {
         http_port              = 80
         https_port             = 443
