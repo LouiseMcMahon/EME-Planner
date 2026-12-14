@@ -107,8 +107,6 @@ check('ionosphere message: error text, sign-in, or plain', AS.ionMsg({ json: { e
   B.sunKeepUser = true; AS.setBeam(B, 9, keep); check('setBeam: your own keep-out is kept', B.beam === 9 && B.ants[144].beam === 9 && B.sunKeep === 151);
   const D = { freq: 1296, ants: {} }; AS.setDish(D, 3, { beam: 5.4, gain: 30 });
   check('setDish: beamwidth, dish size and gain', D.beam === 5.4 && JSON.stringify(D.ants[1296]) === '{"beam":5.4,"dish":3,"gain":30}');
-  AS.setBase(D, { ant: { gain: 25, pw: 500 }, beam: 8 });
-  check('setBase: Handbook figures replace the dish', D.beam === 8 && JSON.stringify(D.ants[1296]) === '{"beam":5.4,"gain":25,"pw":500}');
 }
 {
   const S = AS.defaults(); AS.stations.add(S, 'a', { lat: 1, lon: 1 }, 'manual'); AS.stations.add(S, 'b', { lat: 2, lon: 2 }, 'manual');

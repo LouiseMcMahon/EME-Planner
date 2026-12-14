@@ -10,4 +10,10 @@ async function fill(page, id, value) { await page.locator('#' + id).fill(String(
 async function choose(page, id, value) { await page.locator('#' + id).selectOption(String(value)); }
 async function scrubTo(page, minutes) { await page.locator('#scrub').evaluate((el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, minutes); }
 const noBadText = async page => expect(await page.locator('body').innerText()).not.toMatch(/NaN|undefined|Infinity/);
-module.exports = { openSandbox, fill, choose, scrubTo, noBadText };
+// Types a published station's figures (test/fixtures.js) into the planner's antenna fields for the band, as a user with that station would.
+async function useStation(page, band) {
+  const b = require('../fixtures.js').baseStation(band);
+  await choose(page, 'band', band);
+  for (const [id, v] of [['antGain', b.ant.gain], ['antPw', b.ant.pw], ['antTx', 0], ['antRx', 0], ['antNf', b.ant.nf], ['beam', b.ant.beam]]) await fill(page, id, v);
+}
+module.exports = { openSandbox, fill, choose, scrubTo, noBadText, useStation };

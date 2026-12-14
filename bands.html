@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EME Planner · All bands</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { padding: 14px; max-width: 1400px; margin: 0 auto; display: block; }
+  .bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .bar h1 { font-size: 20px; margin: 0; } .bar a.back { margin-left: auto; color: var(--accent); }
+  .meta { font-size: 12px; color: var(--muted, #8aa); margin: 6px 0; }
+  .wrap { overflow-x: auto; }
+  .bandtable { border-collapse: collapse; font-size: 12px; }
+  .bandtable th, .bandtable td { padding: 3px 4px; border-bottom: 1px solid var(--line, #263042); text-align: left; white-space: nowrap; }
+  .bandtable thead th { position: sticky; top: 0; background: var(--panel, #10151d); font-weight: 600; }
+  .bandtable input { width: 78px; } .bandtable select { width: 150px; }
+  .bandtable tr.cur th, .bandtable tr.cur td { background: rgba(80,140,220,.12); }
+  .tag { display: inline-block; background: var(--accent); color: #04121f; border-radius: 4px; padding: 0 6px; font-size: 11px; margin-left: 6px; }
+  #toast { position: fixed; right: 12px; bottom: 12px; background: #3a1616; color: #ffb4b4; padding: 8px 12px; border-radius: 8px; display: none; }
+</style>
+</head>
+<body>
+<div class="bar"><h1>📡 Antenna &amp; radio, all bands</h1><button id="syncBtn" class="syncbtn" hidden></button><a class="back" href="index.html">← Planner</a></div>
+<p class="meta">One row per band, the same settings as My antenna &amp; radio in the planner. Changes save as you leave a field and sync to the backend. A dish diameter sets that band&rsquo;s beamwidth and gain (as in the planner); overtype either if you know better.</p>
+<div class="wrap" id="table"></div>
+<div id="toast"></div>
+
+<script src="js/env.js"></script>
+<script src="js/astro.js"></script>
+<script src="js/echo.js"></script>
+<script src="js/skymap-data.js"></script>
+<script src="js/skyfeatures.js"></script>
+<script src="js/horizon.js"></script>
+<script src="js/foliage.js"></script>
+<script src="js/locator.js"></script>
+<script src="js/skymap.js"></script>
+<script src="js/model.js"></script>
+<script src="js/atmos.js"></script>
+<script src="js/linktables.js"></script>
+<script src="js/wsjtmodes.js"></script>
+<script src="js/modeband.js"></script>
+<script src="js/sunnoise.js"></script>
+<script src="js/link.js"></script>
+<script src="js/groundprop.js"></script>
+<script src="js/rainprop.js"></script>
+<script src="js/prop.js"></script>
+<script src="js/wmm.js"></script>
+<script src="js/faraday.js"></script>
+<script src="js/linkcalc.js"></script>
+<script src="js/showrules.js"></script>
+<script src="js/planview.js"></script>
+<script src="js/skedloss.js"></script>
+<script src="js/skydraw.js"></script>
+<script src="js/daydraw.js"></script>
+<script src="js/linkchips.js"></script>
+<script src="js/linkview.js"></script>
+<script src="js/planpage.js"></script>
+<script src="js/appstate.js"></script>
+<script src="js/bandtable.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/bands.js"></script>
+</body>
+</html>

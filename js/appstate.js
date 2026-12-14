@@ -56,8 +56,6 @@
   function setBeam(S, beam, keepOut) { S.beam = beam; antFor(S).beam = beam; if (!S.sunKeepUser) S.sunKeep = keepOut(S.freq, beam); }
   // A dish diameter D with the beamwidth and gain it implies (d = PageView.dishSettings).
   function setDish(S, D, d) { const a = antFor(S); S.beam = d.beam; a.beam = d.beam; a.dish = D; a.gain = d.gain; }
-  // The Handbook's typical station for this band (b = PageView.baseStation): its antenna figures and beamwidth, and no dish size.
-  function setBase(S, b) { const a = antFor(S); Object.assign(a, b.ant); delete a.dish; S.beam = b.beam; }
 
   // Times shown in UTC or the browser's local time (tz = 'utc' | 'local').
   const time = {
@@ -116,7 +114,7 @@
   // The text for why the ionosphere maps could not be loaded (r = the backend's answer).
   const ionMsg = r => 'Could not get ionosphere data' + (r.json && r.json.error ? ': ' + r.json.error : r.status === 401 ? ': sign in to the backend first' : '') + '.';
 
-  const api = { DAY, clamp, defaults, fromSaved, linkOf, modeOf, syncSite, meFor, fieldValues, setBand, antFor, setBeam, setDish, setBase, time, stations, sites, clean, ionMsg };
+  const api = { DAY, clamp, defaults, fromSaved, linkOf, modeOf, syncSite, meFor, fieldValues, setBand, antFor, setBeam, setDish, time, stations, sites, clean, ionMsg };
   // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AppState = api;
 })(globalThis);   // globalThis is window in a browser

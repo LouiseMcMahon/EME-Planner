@@ -1,6 +1,7 @@
 // Exact wording of the link-budget chips and card (js/linkchips.js, js/linkview.js), compared with stored snapshots (see test/snap.js).
 // Inputs sit on both sides of every threshold, and exactly on it. Run: node test/chips-snapshot-test.js
 const LCH = require('../js/linkchips.js'), LV = require('../js/linkview.js'), LC = require('../js/linkcalc.js'), Link = require('../js/link.js'), M = require('../js/model.js'), AS = require('../js/appstate.js'), PG = require('../js/planpage.js');
+const FX = require('./fixtures.js');
 let fail = 0;
 const check = (name, ok, extra) => { if (!ok) fail++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? ': ' + extra : '')); };
 const snap = require('./snap.js')(check);
@@ -55,7 +56,7 @@ far.push(LV.faraday(fctx(false, null), fcur, ''), LV.faraday(fctx(true, null), f
 for (const [deg, o] of [[100, {}], [15, {}], [14.99, {}], [90, {}], [89.99, {}], [-200, {}], [5, { r: { real: false } }], [5, { rate: null }], [5, { rate: 0 }], [5, { rate: 7.5 }], [5, { turns: 1 }], [5, { turns: 0.99 }], [5, { mins: 120 }], [5, { mins: 119 }], [5, { mins: 0 }]]) { FC.faradayRate = fr(deg, o); far.push(LV.faraday(fctx(true, {}), fcur, '')); }
 FC.faradayRate = () => null; far.push(LV.faraday(fctx(true, {}), fcur, '')); FC.faradayRate = orig;
 snap('Faraday chips', far);
-const ants = { 144: PG.baseStation(144).ant, 432: PG.baseStation(432).ant, 1296: PG.baseStation(1296).ant };
+const ants = { 144: FX.baseStation(144).ant, 432: FX.baseStation(432).ant, 1296: FX.baseStation(1296).ant };
 const bt = [];
 for (const a of [{ 432: ants[432] }, { 432: ants[432], 1296: ants[1296] }, ants]) for (const id of ['jt65a', 'cw']) bt.push(LV.bandTable({ S: O(S, { ants: a }), dx, iono: null }, fcur, modeOf(id)));
 const BR = FC.bandRows;
@@ -75,7 +76,7 @@ card({ ground: 'medium', ants: { 432: O(ants[432], { hM: 6 }) } }, { el: 3, hz: 
 card({ wx: { rain: 8, cloud: 1 } }, {}); card({ wx: { rain: 8 } }, {}); card({ wx: { cloud: 1 } }, {});
 card({ ants: { 432: O(ants[432], { pointErr: 3, pol: 'h' }) } }, {}); card({ ants: { 432: O(ants[432], { pol: 'v' }) } }, { el: 20 }); card({ ants: { 432: O(ants[432], { pol: 'c' }) } }, {});
 card({ faraday: true }, {}); card({}, {}, 'q65-60b'); card({}, {}, 'cw'); card({}, {}, 'jt4g'); card({}, {}, 'q65-120e');
-card({ freq: 144, ants: { 144: ants[144] } }, {}); card({ freq: 1296, ants: { 1296: ants[1296] } }, {}); card({ freq: 10368, ants: { 10368: PG.baseStation(10368).ant } }, {});
+card({ freq: 144, ants: { 144: ants[144] } }, {}); card({ freq: 1296, ants: { 1296: ants[1296] } }, {}); card({ freq: 10368, ants: { 10368: FX.baseStation(10368).ant } }, {});
 card({ ants: { 432: ants[432], 144: ants[144], 1296: ants[1296] } }, {});
 card({ link: O(lk, { mode: 'custom', bw: 20, snr: 1 }) }, {}, 'custom'); card({ link: O(lk, { partner: 'custom', pGain: 20, pPw: 100 }) }, {});
 card({}, {}, 'jt65a', undefined); card({ ants: {} }, {}, 'jt65a', {}); card({ ants: { 432: { gain: 10 } } }, {}, 'jt65a', { gain: 10 });

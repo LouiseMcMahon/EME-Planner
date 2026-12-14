@@ -64,8 +64,8 @@
       + Math.abs(r.margin).toFixed(1) + ' dB</td></tr>');
     return rows.length > 1 ? '<table style="margin-top:8px"><tr><th>Band</th><th>Gain</th><th>Power</th><th>Sys noise</th><th>Your echo margin</th></tr>' + rows.join('') + '</table>' : '';
   }
-  const NO_ANTENNA = freq => '<div class="hint">Enter your antenna gain and transmit power for <b>' + freq + ' MHz</b> in &ldquo;My antenna &amp; radio&rdquo;, or press '
-    + '&ldquo;Fill with a typical station&rdquo;. Nothing is calculated until you do, because no default would be your station.</div>';
+  const NO_ANTENNA = freq => '<div class="hint">Enter your antenna gain and transmit power for <b>' + freq + ' MHz</b> in &ldquo;My antenna &amp; radio&rdquo;. '
+    + 'Nothing is calculated until you do, because no default would be your station.</div>';
 
   // The chips between the headline three and the path loss: polarisation, ground, weather, pointing, atmosphere, beam, spread, fading.
   function extras(ctx, cur, a, b, mode) {

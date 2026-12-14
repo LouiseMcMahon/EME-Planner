@@ -144,6 +144,10 @@
   ],
   "js/modeband.js": [
    "test/modeband-test.js"
+  ],
+  "js/bandtable.js": [
+   "test/bandtable-test.js",
+   "test/bandtable-snapshot-test.js"
   ]
  },
  "pending": [],

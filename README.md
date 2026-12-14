@@ -101,6 +101,8 @@ The tests never touch your real data (`data/`) or the network. `test/data/` hold
 
 ## Site manager
 
+`bands.html` ("📡 All bands table…" under My antenna & radio) shows the antenna and radio settings for every band in one table (beamwidth, dish, gain, power, feed losses, noise figure, height, polarisation, pointing error). It edits the same saved settings as the planner.
+
 `sites.html` ("📍 Manage sites…" in the planner) lists every site with its name, locator/lat-lon and an obstruction preview. You can add a site (flat horizon, a copy of the working profile, or a saved scan), rename it, change its location, duplicate it, apply a saved scan to it, make it active, or delete it.
 
 ## Keeping your data safe while testing

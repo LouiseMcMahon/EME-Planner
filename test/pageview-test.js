@@ -1,5 +1,6 @@
 // The planner page's wording and tables, and the link-budget card: js/planpage.js, js/linkchips.js, js/linkview.js. Run: node test/pageview-test.js
 const PG = require('../js/planpage.js'), LV = require('../js/linkview.js'), LCH = require('../js/linkchips.js'), M = require('../js/model.js'), Link = require('../js/link.js'), AS = require('../js/appstate.js');
+const FX = require('./fixtures.js');
 let fail = 0;
 const check = (name, ok, extra) => { if (!ok) fail++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? ': ' + extra : '')); };
 const has = (s, ...parts) => parts.every(p => s.includes(p));
@@ -29,8 +30,6 @@ check('path loss card is signed', has(PG.nowGrid(Object.assign({}, s, { d: 38440
 check('beam hint with and without a beam', has(PG.beamHint({ freq: 144, beam: 10 }), 'averaged over a 10° beam', 'about 49°') && has(PG.beamHint({ freq: 1296, beam: 0 }), 'No beam averaging', 'about 5°'));
 check('antenna hint names the typical station; nearest band is flagged; dish note', has(PG.antHint({ freq: 432 }, {}), 'Typical station on 432 MHz', 'see Data & sources') && has(PG.antHint({ freq: 1000 }, {}), 'No published typical station found for 1000 MHz', 'nearest is 902 MHz') && has(PG.antHint({ freq: 400 }, {}), 'Typical station on 432 MHz') && has(PG.antHint({ freq: 432 }, { dish: 3 }), 'set from the dish size'));
 check('W5LUA bands say so', Object.keys(Link.BASE).some(b => Link.BASE[b].src === 'w5lua' && PG.antHint({ freq: +b }, {}).includes('W5LUA')));
-const base = PG.baseStation(432);
-check('base station: gain, power, beam and a noise figure from the receiver temperature', base.ant.gain === Link.BASE[432].gain && base.ant.pw === Link.BASE[432].pw && base.ant.txLoss === 0 && base.ant.nf === +Link.nfFromTr(Link.NOISE[432].tr).toFixed(2) && base.beam === (Link.BASE[432].hpbw >= 2 ? Math.round(Link.BASE[432].hpbw) : +Link.BASE[432].hpbw.toFixed(2)));
 check('dish settings: wide beams round to degrees, narrow keep two decimals, capped at 90', PG.dishSettings(3, 144).beam === Math.round(70 * 299.792458 / 144 / 3) && PG.dishSettings(3, 10368).beam === +(70 * 299.792458 / 10368 / 3).toFixed(2) && PG.dishSettings(0.1, 144).beam === 90 && PG.dishSettings(3, 432).gain === +Link.dishGainDb(3, 432).toFixed(1));
 
 // ---- legends, lists, summary ----
@@ -67,7 +66,7 @@ check('compare table with a station ranks by mutual hours and names it', has(PG.
 check('compare empty and hints', PG.compare.empty().includes('No sites yet') && PG.compare.hint(1, null, 30).includes('Save more sites') && has(PG.compare.hint(2, null, 30), 'usable Moon hours', '30 days') && has(PG.compare.hint(2, dxs, 14), 'both you and DL1ABC'));
 
 // ---- link-budget card ----
-const lk = AS.linkOf(S), mode = Link.MODES.find(m => m.id === 'jt65a'), ant = PG.baseStation(432).ant;
+const lk = AS.linkOf(S), mode = Link.MODES.find(m => m.id === 'jt65a'), ant = FX.baseStation(432).ant;
 const cur = samples.find(x => x.state === 3 && x.el > 15) || samples[300];
 const ctx = { S, dx: dxs, iono: null };
 check('no antenna: asks for one and calculates nothing', LV.card(ctx, cur, undefined, lk, mode, '').html.includes('Nothing is calculated until you do') && LV.card(ctx, cur, {}, lk, mode, '').needIono === false);
@@ -121,7 +120,7 @@ check('system noise chip: ground, weather and the disk temperature above 5 GHz',
   return has(a, '120 K', 'sky 30 + Moon 5.5 + sidelobes 10 + atm 3, receiver 40') && !a.includes('disk') && has(b, 'disk', 'K at this phase', '+ ground 6', '+ rain/cloud 4'); })());
 check('fading chip words', has(LCH.fadeChip({ fade: 4, fadeN: 12.4, mIn: 3, mOut: -1 }, { txS: 60 }), '−4.0 dB', '60 s transmissions', 'about 12 independent', '\u22121.0', 'var(--poor)') && has(LCH.fadeChip({ fade: 0.5, fadeN: 2.34, mIn: 3, mOut: 1 }, { txS: 1 }), '1 s of listening', 'about 2.3', 'var(--good)'));
 check('verdict words and classes', has(LV.verdict('both', { name: 'JT65A' }), 's3g0', 'QSO looks possible with this partner (JT65A)') && has(LV.verdict('hearThem', {}), 's3g1', 'you can hear them') && has(LV.verdict('theyHearYou', {}), 'they would hear you') && has(LV.verdict('neither', { name: 'CW' }), 's3g2', 'Not possible with this partner in CW'));
-check('band table: only with more than one band; margins coloured', (() => { S.ants = { 432: ant }; const one = LV.bandTable({ S, dx: dxs, iono: null }, cur, mode); S.ants = { 432: ant, 1296: PG.baseStation(1296).ant }; const two = LV.bandTable({ S, dx: dxs, iono: null }, cur, mode); S.ants = { 432: ant }; return one === '' && has(two, '<table', '432 MHz', '1296 MHz', 'Your echo margin', 'var(--'); })());
+check('band table: only with more than one band; margins coloured', (() => { S.ants = { 432: ant }; const one = LV.bandTable({ S, dx: dxs, iono: null }, cur, mode); S.ants = { 432: ant, 1296: FX.baseStation(1296).ant }; const two = LV.bandTable({ S, dx: dxs, iono: null }, cur, mode); S.ants = { 432: ant }; return one === '' && has(two, '<table', '432 MHz', '1296 MHz', 'Your echo margin', 'var(--'); })());
 
 if (fail) { console.log(fail + ' check(s) failed'); process.exit(1); }
 console.log('All page view tests passed');

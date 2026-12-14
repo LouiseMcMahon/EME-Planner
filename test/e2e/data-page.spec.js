@@ -18,7 +18,7 @@ test('every external link on the page is a real URL', async ({ page }) => {
 });
 
 test('the other pages load without errors', async ({ page }) => {
-  for (const f of ['sites.html', 'obstructions.html', 'scan.html']) {
+  for (const f of ['sites.html', 'bands.html', 'obstructions.html', 'scan.html']) {
     const errors = await openSandbox(page, f);
     await expect(page.locator('body')).not.toBeEmpty();
     expect(errors.filter(e => !/getUserMedia|camera|permission|NotAllowed|NotFound|DeviceOrientation/i.test(e)), f).toEqual([]);
