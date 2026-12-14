@@ -90,7 +90,7 @@
       <label>Polarisation<select id="antPol"><option value="h">Linear, fixed horizontal</option><option value="v">Linear, fixed vertical</option><option value="adj">Linear, rotatable or dual (adaptive)</option><option value="c">Circular</option></select></label>
       <label id="antPeLbl">Pointing error (°)<input id="antPe" type="number" step="0.1" min="0" placeholder="0"></label>
     </div>
-    <button id="antBase" type="button">Fill with the Handbook&rsquo;s typical station</button>
+    <button id="antBase" type="button">Fill with a typical station</button>
     <div class="hint" id="antHint"></div>
   </section>
 
@@ -142,7 +142,7 @@
       <a href="data.html#link" class="hint" style="margin:0">how this is calculated</a></div>
     <div class="row3">
       <label>Mode<select id="lkMode"></select></label>
-      <label>Partner station<select id="lkPartner"><option value="base">Handbook typical station for this band</option><option value="custom">My own figures</option></select></label>
+      <label>Partner station<select id="lkPartner"><option value="base">Typical station for this band</option><option value="custom">My own figures</option></select></label>
       <label id="lkCustomRow" style="display:none">Partner gain dBi / power W<span style="display:flex;gap:6px"><input id="lkPGain" type="number" step="0.1" placeholder="dBi"><input id="lkPPw" type="number" step="1" min="0" placeholder="W"></span></label>
     </div>
     <div class="row2" id="lkCustomMode" style="display:none"><label>Bandwidth (Hz)<input id="lkBw" type="number" step="0.1" min="0.1"></label><label>Needed SNR in that bandwidth (dB)<input id="lkSnr" type="number" step="0.1"></label></div>

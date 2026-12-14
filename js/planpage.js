@@ -56,16 +56,16 @@
       + 'Rule of thumb: beamwidth ≈ 70 × wavelength / diameter, so a 3 m dish is about ' + Math.round(70 * lam / 3)
       + '° at this band. Use your antenna\'s published figure if you have it.';
   }
-  // The hint under "My antenna": the Handbook's (or W5LUA's) typical station nearest this band.
+  // The hint under "My antenna": the published (Handbook or W5LUA) typical station nearest this band.
   function antHint(S, a) {
     const nb = Link.nearestBand(S.freq, Link.BASE), b = Link.BASE[nb];
-    const who = b.src === 'w5lua' ? 'from W5LUA’s 2021 EME talk (gain and beam ours, see Data & sources)' : 'per the ARRL Handbook';
+    const who = b.src === 'w5lua' ? 'from W5LUA’s 2021 EME talk (gain and beam ours, see Data & sources)' : '(see Data & sources)';
     // Stryker disable next-line EqualityOperator: the log of a frequency ratio never lands exactly on 0.1
     return (Math.abs(Math.log(nb / S.freq)) > 0.1 ? 'No published typical station found for ' + S.freq + ' MHz; the nearest is ' : 'Typical station on ')
       + nb + ' MHz ' + who + ': ' + b.ant + ', ' + b.gain + ' dBi, ' + b.hpbw + '°, ' + b.pw + ' W, receiver noise ' + Link.NOISE[nb].tr + ' K.'
-      + (a.dish ? ' Gain was set from the dish size (55% efficient, Handbook eq. 11); overwrite it if you know better.' : '');
+      + (a.dish ? ' Gain was set from the dish size (55% efficient, see Data & sources); overwrite it if you know better.' : '');
   }
-  // Antenna settings that "Fill with the Handbook's typical station" writes for this band; returns { ant, beam }.
+  // Antenna settings that "Fill with a typical station" writes for this band; returns { ant, beam }.
   function baseStation(freq) {
     const nb = Link.nearestBand(freq, Link.BASE), b = Link.BASE[nb];
     // Stryker disable next-line EqualityOperator: at exactly 2 degrees both ways of rounding give 2

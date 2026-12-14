@@ -27,7 +27,7 @@ check('path loss card is signed', has(PG.nowGrid(Object.assign({}, s, { d: 38440
 
 // ---- hints ----
 check('beam hint with and without a beam', has(PG.beamHint({ freq: 144, beam: 10 }), 'averaged over a 10° beam', 'about 49°') && has(PG.beamHint({ freq: 1296, beam: 0 }), 'No beam averaging', 'about 5°'));
-check('antenna hint names the typical station; nearest band is flagged; dish note', has(PG.antHint({ freq: 432 }, {}), 'Typical station on 432 MHz', 'ARRL Handbook') && has(PG.antHint({ freq: 1000 }, {}), 'No published typical station found for 1000 MHz', 'nearest is 902 MHz') && has(PG.antHint({ freq: 400 }, {}), 'Typical station on 432 MHz') && has(PG.antHint({ freq: 432 }, { dish: 3 }), 'set from the dish size'));
+check('antenna hint names the typical station; nearest band is flagged; dish note', has(PG.antHint({ freq: 432 }, {}), 'Typical station on 432 MHz', 'see Data & sources') && has(PG.antHint({ freq: 1000 }, {}), 'No published typical station found for 1000 MHz', 'nearest is 902 MHz') && has(PG.antHint({ freq: 400 }, {}), 'Typical station on 432 MHz') && has(PG.antHint({ freq: 432 }, { dish: 3 }), 'set from the dish size'));
 check('W5LUA bands say so', Object.keys(Link.BASE).some(b => Link.BASE[b].src === 'w5lua' && PG.antHint({ freq: +b }, {}).includes('W5LUA')));
 const base = PG.baseStation(432);
 check('base station: gain, power, beam and a noise figure from the receiver temperature', base.ant.gain === Link.BASE[432].gain && base.ant.pw === Link.BASE[432].pw && base.ant.txLoss === 0 && base.ant.nf === +Link.nfFromTr(Link.NOISE[432].tr).toFixed(2) && base.beam === (Link.BASE[432].hpbw >= 2 ? Math.round(Link.BASE[432].hpbw) : +Link.BASE[432].hpbw.toFixed(2)));
