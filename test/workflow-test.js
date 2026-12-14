@@ -37,7 +37,7 @@ check('the infrastructure checks are required', required.includes('Infrastructur
 
 // Terraform: who may assume the deploy roles
 const tf = read('infra/modules/github-oidc/main.tf');
-check('roles can be assumed only by this repository, in their own environment, from their own workflow', /:sub"/.test(tf) && /repo:\$\{var\.github_repo\}:environment:\$\{each\.key\}/.test(tf) && /job_workflow_ref/.test(tf)
+check('roles can be assumed only by this repository, in their own environment, from their own workflow', /:sub"/.test(tf) && /\$\{var\.github_subject_prefix\}:environment:\$\{each\.key\}/.test(tf) && /job_workflow_ref/.test(tf)
   && /deploy\.yml@refs\/heads\/main/.test(tf) && /preview\.yml@refs\/pull\/\*/.test(tf) && /sts\.amazonaws\.com/.test(tf));
 check('the preview role is explicitly denied prod and the deploy roles themselves', /sid\s*=\s*"NotProd"/.test(tf) && /effect\s*=\s*"Deny"/.test(tf) && /eme-deploy-prod/.test(tf) && /NotTheDeployRoles/.test(tf));
 

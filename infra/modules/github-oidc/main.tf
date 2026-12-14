@@ -51,7 +51,7 @@ data "aws_iam_policy_document" "trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.url}:sub"
-      values   = ["repo:${var.github_repo}:environment:${each.key}"]
+      values   = ["${var.github_subject_prefix}:environment:${each.key}"]
     }
     condition {
       test     = each.value.test

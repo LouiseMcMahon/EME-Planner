@@ -66,10 +66,11 @@ output "state_bucket" {
 
 # Sign-in for GitHub Actions (no stored AWS keys): see modules/github-oidc.
 module "github" {
-  source            = "../modules/github-oidc"
-  github_repo       = var.github_repo
-  create_provider   = var.create_github_provider
-  state_bucket_name = var.state_bucket_name
+  source                = "../modules/github-oidc"
+  github_repo           = var.github_repo
+  github_subject_prefix = var.github_subject_prefix
+  create_provider       = var.create_github_provider
+  state_bucket_name     = var.state_bucket_name
 }
 
 # Shared by every pull request preview, so each preview does not need its own VPC (an account may have only 5 per region).
@@ -89,4 +90,10 @@ module "preview_certificate" {
 output "github_deploy_roles" {
   description = "Set each as the AWS_ROLE_ARN variable of the GitHub environment with the same name."
   value       = module.github.role_arns
+}
+
+variable "github_subject_prefix" {
+  description = "The start of GitHub's OIDC token subject for this repository (gh api repos/<owner>/<name>/actions/oidc/customization/sub, sub_claim_prefix)."
+  type        = string
+  default     = "repo:LouiseMcMahon@21160245/EME-Planner@1496244096"
 }

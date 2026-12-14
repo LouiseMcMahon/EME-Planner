@@ -18,3 +18,8 @@ variable "deploy_policy_arn" {
   type    = string
   default = "arn:aws:iam::aws:policy/AdministratorAccess"
 }
+
+variable "github_subject_prefix" {
+  description = "How GitHub starts this repository's token subject. New repositories use immutable ids: repo:Owner@<owner id>/Name@<repo id>. Read it with: gh api repos/<owner>/<name>/actions/oidc/customization/sub"
+  type        = string
+}
