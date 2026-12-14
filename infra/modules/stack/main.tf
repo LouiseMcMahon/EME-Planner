@@ -97,12 +97,19 @@ module "apigw" {
   name_prefix = local.name_prefix
 }
 
+data "aws_sesv2_email_identity" "mail" {
+  count          = var.send_from_domain ? 1 : 0
+  email_identity = var.zone_name
+}
+
 module "auth" {
   source              = "../auth"
   name_prefix         = local.name_prefix
   app_origin          = "https://${module.edge.domain_name}"
   kms_key_arn         = module.storage.kms_key_arn
   deletion_protection = !var.disposable
+  ses_identity_arn    = var.send_from_domain ? data.aws_sesv2_email_identity.mail[0].arn : ""
+  from_email          = "EME Planner <noreply@${var.zone_name}>"
 }
 
 module "api" {

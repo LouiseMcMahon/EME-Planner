@@ -94,6 +94,11 @@ where `prod-environment.json` is `{"deployment_branch_policy":{"protected_branch
 
 Cognito (`modules/auth`): email and password, passkeys, optional authenticator-app code. Passwords need at least 8 characters with a lower-case letter, an upper-case letter and a number (the choice is ours: this is a hobby site, and passkeys are the stronger option). There is no check against leaked-password lists (that is a paid Cognito feature). Sign-in attempts are limited by Cognito itself, and requests by the firewall (1000 per 5 minutes per address on prod).
 
+## Email and the sign-in pages
+
+- **Email from our own domain.** Cognito's sign-up and password-reset emails go out through Amazon SES from `EME Planner <noreply@emeplanner.com>`, with the subject and text written for this app (`modules/auth`). The SES identity for the domain is made once in the bootstrap (`modules/ses`): DKIM (3 DNS records), a `mail.emeplanner.com` return domain (MX and SPF) and a DMARC record, all in the Route 53 zone. It is shared by prod and the previews. A preview sends real emails to whatever address someone signs up with; the end-to-end tests use `@example.com` accounts made by an admin call, so they send nothing. SES must be out of its sandbox (account-level, checked with `aws sesv2 get-account`: it is) or it only sends to verified addresses. Replies to `noreply@` go nowhere (no mailbox is set up).
+- **Sign-in pages in the app's look.** Cognito's managed login is branded with the app's dark palette, the logo and the favicon (`modules/auth/branding/`): `settings.json` is Cognito's own default settings with the colours from `style.css` applied (`test/infra-test.js` checks they still match), `logo.svg` and `favicon.ico` are the assets. To change the look, edit those files and deploy. Cognito does not let the pages load the app's own CSS or fonts, so the match is by colour and logo, not identical.
+
 ## Destroying things
 
 A preview is destroyed completely by the workflow when its pull request closes (`node tools/infra.js destroy preview --pr <number>`; it refuses prod). Its key is scheduled for deletion in 7 days and its secrets are deleted at once, so the same pull request number can be built again.
