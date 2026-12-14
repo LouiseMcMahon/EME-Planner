@@ -43,7 +43,7 @@ jobs:
       - run: npm ci
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-arn: ${{ vars.AWS_ROLE_ARN }}
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: eu-west-1
           role-session-name: eme-preview-${{ github.event.pull_request.number }}
       - id: deploy
@@ -100,7 +100,7 @@ jobs:
       - run: npm ci
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-arn: ${{ vars.AWS_ROLE_ARN }}
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: eu-west-1
           role-session-name: eme-preview-destroy-${{ github.event.pull_request.number }}
       - run: node tools/infra.js destroy preview --pr "$PR" --ci

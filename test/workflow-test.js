@@ -10,7 +10,7 @@ const deploy = read('.github/workflows/deploy.yml'), preview = read('.github/wor
 const files = fs.readdirSync(path.join(__dirname, '..', '.github', 'workflows')).map(f => read('.github/workflows/' + f));
 
 check('no workflow uses stored AWS keys', !files.some(t => /AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|secrets\.AWS/i.test(t)));
-check('both deploying workflows sign in with OpenID Connect: id-token permission and a role to assume', [deploy, preview].every(t => /id-token:\s*write/.test(t) && /role-to-arn:\s*\$\{\{\s*vars\.AWS_ROLE_ARN\s*\}\}/.test(t)));
+check('both deploying workflows sign in with OpenID Connect: id-token permission and a role to assume', [deploy, preview].every(t => /id-token:\s*write/.test(t) && /role-to-assume:\s*\$\{\{\s*vars\.AWS_ROLE_ARN\s*\}\}/.test(t)));
 check('no workflow can write to the repository contents', files.every(t => !/contents:\s*write/.test(t)) && /contents:\s*read/.test(deploy) && /contents:\s*read/.test(preview));
 check('every action is pinned to a major version', [...files.join('\n').matchAll(/uses:\s*([^\s]+)/g)].every(m => /@v\d+$/.test(m[1])));
 

@@ -48,7 +48,7 @@ jobs:
       - run: npm ci
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-arn: ${{ vars.AWS_ROLE_ARN }}
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: eu-west-1
           role-session-name: eme-deploy-${{ github.run_id }}
       - run: node tools/infra.js deploy prod --ci
