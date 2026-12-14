@@ -21,11 +21,6 @@ snap('now grid', [PG.nowGrid(samp, dxs, Sx, 123.4, 0.456), PG.nowGrid(samp, null
 // ---- hints ----
 snap('beam hint', [{ freq: 144, beam: 10 }, { freq: 1296, beam: 0 }, { freq: 432, beam: 0.5 }, { freq: 10368, beam: 3.25 }].map(PG.beamHint));
 snap('antenna hint', [[{ freq: 432 }, {}], [{ freq: 1000 }, {}], [{ freq: 400 }, {}], [{ freq: 432 }, { dish: 3 }], [{ freq: 902 }, {}], [{ freq: 3400 }, {}], [{ freq: 77184 }, { dish: 1 }], [{ freq: 144 }, {}], [{ freq: 50 }, {}], [{ freq: 432 * Math.exp(0.11) }, {}], [{ freq: 432 / Math.exp(0.09) }, {}]].map(([S, a]) => PG.antHint(S, a)));
-const saved = Link.BASE[432], saved2 = Link.BASE[144];
-const base = [144, 432, 902, 1296, 10368, 47088].map(PG.baseStation);
-Link.BASE[432] = O(saved, { hpbw: 2 }); Link.BASE[144] = O(saved2, { hpbw: 1.999 });
-base.push(PG.baseStation(432), PG.baseStation(144)); Link.BASE[432] = saved; Link.BASE[144] = saved2;
-snap('base station', base);
 snap('dish settings', [[3, 144], [3, 432], [1, 10368], [0.1, 144], [35, 299.792458], [34.99, 299.792458], [35.01, 299.792458], [2, 1296], [3, 5760], [0.5, 24048]].map(([D, fr]) => PG.dishSettings(D, fr)));
 
 // ---- legends, lists, summaries ----

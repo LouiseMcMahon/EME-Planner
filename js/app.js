@@ -167,7 +167,6 @@
   const linkInputs = {
     ant: (id, key) => () => { const v = AS.clean.field(parseFloat($(id).value)), a = AS.antFor(S); if (v === undefined) delete a[key]; else a[key] = v; save(); render.fast(); },
     wx: (id, key) => () => { const v = AS.clean.field(parseFloat($(id).value), true); S.wx = S.wx || {}; if (v === undefined) delete S.wx[key]; else S.wx[key] = v; save(); render.link(); },
-    base() { AS.setBase(S, PG.baseStation(S.freq)); save(); render.fields(); recompute(); },
     lk() { S.link = AS.linkOf(S); return S.link; },
     pick: (id, key) => () => { const v = parseFloat($(id).value); if (!isNaN(v)) { linkInputs.lk()[key] = v; save(); render.link(); } },
     chosen: id => () => { linkInputs.lk()[id === 'lkMode' ? 'mode' : 'partner'] = $(id).value; if (id === 'lkMode') linkInputs.lk().chosen = true; save(); render.link(); },
@@ -177,7 +176,7 @@
       for (const [id, key] of [['wxRain', 'rain'], ['wxCloud', 'cloud'], ['wxRainH', 'rainH']]) $(id).addEventListener('change', linkInputs.wx(id, key));
       for (const [id, key] of [['lkPGain', 'pGain'], ['lkPPw', 'pPw'], ['lkBw', 'bw'], ['lkSnr', 'snr']]) $(id).addEventListener('change', linkInputs.pick(id, key));
       // station height changes refraction, so the Moon track is recomputed; ground type and roughness only change the link budget
-      wire([['antPol', 'change', () => { AS.antFor(S).pol = $('antPol').value; save(); render.fast(); }], ['antBase', 'click', linkInputs.base],
+      wire([['antPol', 'change', () => { AS.antFor(S).pol = $('antPol').value; save(); render.fast(); }],
         ['altM', 'change', edit(() => { S.altM = AS.clean.altitude(parseFloat($('altM').value)); })], ['ground', 'change', () => { S.ground = $('ground').value; save(); render.link(); }],
         ['roughM', 'change', () => { S.roughM = AS.clean.roughness(parseFloat($('roughM').value)); save(); render.link(); }],
         ['lkMode', 'change', linkInputs.chosen('lkMode')], ['lkPartner', 'change', linkInputs.chosen('lkPartner')]]);

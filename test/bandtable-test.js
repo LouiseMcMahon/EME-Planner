@@ -1,0 +1,40 @@
+// The all-bands antenna table: js/bandtable.js. Run: node test/bandtable-test.js
+const BT = require('../js/bandtable.js');
+let fail = 0;
+const check = (name, ok, extra) => { if (!ok) fail++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? ': ' + extra : '')); };
+const ctx = { dishSettings: (D, f) => ({ beam: Math.round(70 * 300 / f / D), gain: 30 }), keepOut: (f, b) => 10 + b };
+
+const html = BT.tableHtml({ freq: 432, ants: { 144: { gain: 25.5, pol: 'c', beam: 12 } } });
+check('one row per band', (html.match(/data-row=/g) || []).length === BT.BANDS.length && BT.BANDS.length === 15);
+check('a saved value is shown, an empty one is blank', html.includes('data-f="144" data-k="gain" step="0.1" placeholder="" value="25.5"') && html.includes('data-f="144" data-k="pw" step="1" min="0" placeholder="" value=""'));
+check('gain may be negative, others may not', !/data-k="gain"[^>]*min=/.test(html) && /data-k="pw"[^>]*min="0"/.test(html));
+check('polarisation is selected', html.includes('<option value="c" selected>Circular'));
+check('the planner band is marked once', (html.match(/in planner/g) || []).length === 1 && html.includes('<tr data-row="432" class="cur">'));
+check('works with no saved antennas', BT.tableHtml({ freq: 144 }).includes('data-row="50"'));
+check('text is escaped', BT.tableHtml({ freq: 144, ants: { 50: { gain: '"><b>' } } }).includes('&quot;&gt;&lt;b&gt;'));
+check('parse', BT.parse('3', false) === 3 && BT.parse('-1', false) === undefined && BT.parse('-1', true) === -1 && BT.parse('', true) === undefined && BT.parse('x', false) === undefined && BT.parse('0', false) === 0);
+
+const S = { freq: 144, beam: 0, sunKeep: 15, ants: {} };
+BT.edit(S, 432, 'gain', '20', ctx);
+check('edit stores a number for that band only', S.ants[432].gain === 20 && S.beam === 0);
+BT.edit(S, 432, 'gain', '', ctx);
+check('an empty field clears it', !('gain' in S.ants[432]));
+BT.edit(S, 432, 'pw', '-5', ctx);
+check('a negative power is refused', !('pw' in S.ants[432]));
+BT.edit(S, 432, 'pol', 'v', ctx); check('polarisation is stored', S.ants[432].pol === 'v');
+BT.edit(S, 432, 'pol', '', ctx); check('polarisation can be cleared', !('pol' in S.ants[432]));
+BT.edit(S, 432, 'dish', '3', ctx);
+check('dish sets that band\'s beam and gain, not the planner\'s', S.ants[432].dish === 3 && S.ants[432].beam === 16 && S.ants[432].gain === 30 && S.beam === 0);
+BT.edit(S, 432, 'dish', '0', ctx); check('dish 0 keeps beam and gain', S.ants[432].beam === 16 && S.ants[432].dish === 0);
+BT.edit(S, 144, 'beam', '9', ctx);
+check('beam on the planner\'s band moves the planner and the Sun keep-out', S.beam === 9 && S.sunKeep === 19);
+S.sunKeepUser = true; BT.edit(S, 144, 'beam', '5', ctx);
+check('a keep-out set by hand is kept', S.beam === 5 && S.sunKeep === 19);
+BT.edit(S, 144, 'beam', '', ctx); check('clearing the beam gives 0 in the planner', S.beam === 0);
+BT.edit(S, 144, 'dish', '2', ctx); check('dish on the planner\'s band moves the beam', S.beam === Math.round(70 * 300 / 144 / 2));
+BT.edit(S, 432, 'gain', '-3', ctx); check('a negative gain is allowed', S.ants[432].gain === -3);
+const S4 = { freq: 144, beam: 7, sunKeep: 15, ants: { 144: { beam: 99 } } };
+BT.edit(S4, 144, 'gain', '20', ctx); check('editing another column on the planner band leaves the planner beam alone', S4.beam === 7 && S4.sunKeep === 15);
+BT.edit(S4, 144, 'pw', '5', ctx); BT.edit(S4, 144, 'hM', '5', ctx); check('so does power and height', S4.beam === 7);
+const S3 = {}; BT.edit(S3, 50, 'gain', '9', ctx); check('creates ants when none', S3.ants[50].gain === 9);
+process.exit(fail ? 1 : 0);

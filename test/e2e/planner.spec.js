@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 // a readout chip on the link card, found by its label (the explanatory text below the chips mentions the same words)
 const chip = (page, label) => page.locator('#linkOut .stat .k').filter({ hasText: label });
-const { openSandbox, fill, choose, scrubTo, noBadText } = require('./helpers');
+const { openSandbox, fill, choose, scrubTo, noBadText, useStation } = require('./helpers');
 
 test('planner loads in sandbox mode with no errors', async ({ page }) => {
   const errors = await openSandbox(page);
@@ -20,8 +20,7 @@ test('changing the location updates the Maidenhead locator', async ({ page }) =>
 
 test('link budget: Handbook station gives margins, and the modes suited to the band are selectable', async ({ page }) => {
   const errors = await openSandbox(page);
-  await choose(page, 'band', 432);
-  await page.locator('#antBase').click();
+  await useStation(page, 432);
   await expect(page.locator('#linkOut')).toContainText(/your echo/i);
   const modes = await page.locator('#lkMode option').allTextContents();
   for (const m of ['CW (marginal copy)', 'JT65B', 'Q65-60A', 'Q65-60B', 'Q65-60C', 'Custom']) expect(modes).toContain(m);
@@ -54,7 +53,7 @@ test('settings persist after a reload', async ({ page }) => {
 
 test('ground reflection appears for a low Moon with an open horizon, and not when the antenna height is empty', async ({ page }) => {
   const errors = await openSandbox(page);
-  await choose(page, 'band', 432); await page.locator('#antBase').click();
+  await useStation(page, 432);
   await choose(page, 'ground', 'medium'); await fill(page, 'antH', 6);
   // find a time with the Moon between 0.5 and 5 degrees up: scan the first day in 5-minute steps
   let found = false;
@@ -73,7 +72,7 @@ test('ground reflection appears for a low Moon with an open horizon, and not whe
 
 test('rain and cloud only show above 1 GHz and only when entered', async ({ page }) => {
   await openSandbox(page);
-  await choose(page, 'band', 10368); await page.locator('#antBase').click();
+  await useStation(page, 10368);
   await expect(chip(page, /^rain and cloud$/i)).toHaveCount(0);
   await fill(page, 'wxRain', 10);
   await scrubTo(page, 0);
@@ -85,7 +84,7 @@ test('rain and cloud only show above 1 GHz and only when entered', async ({ page
 
 test('the rain and cloud inputs are hidden on bands where weather cannot matter', async ({ page }) => {
   await openSandbox(page);
-  await choose(page, 'band', 432); await page.locator('#antBase').click();
+  await useStation(page, 432);
   await expect(page.locator('#wxRow')).toBeHidden();
   await choose(page, 'band', 10368);
   await expect(page.locator('#wxRow')).toBeVisible();
@@ -97,7 +96,7 @@ test('the rain and cloud inputs are hidden on bands where weather cannot matter'
 
 test('adding and selecting a DX station shows the polarisation chip for fixed linear antennas', async ({ page }) => {
   await openSandbox(page);
-  await choose(page, 'band', 432); await page.locator('#antBase').click();
+  await useStation(page, 432);
   await page.locator('#dxName').fill('TEST1'); await page.locator('#dxLoc').fill('FN20xx'); await page.locator('#dxAdd').click();
   await expect(page.locator('#dxList li .nm')).toHaveCount(1);
   // adding a station selects it (clicking it again would deselect it)
@@ -188,7 +187,7 @@ test('sites: save the working profile, compare, use and delete', async ({ page }
 
 test('Faraday button asks for the maps, and the antenna and ground fields reach the link card', async ({ page }) => {
   const errors = await openSandbox(page);
-  await choose(page, 'band', 432); await page.locator('#antBase').click();
+  await useStation(page, 432);
   await page.locator('#faraBtn').click();
   await expect(page.locator('#linkOut')).toContainText(/ionosphere|backend|Faraday/i);
   await fill(page, 'antPe', 2); await choose(page, 'antPol', 'h');
@@ -238,4 +237,20 @@ test('planner: usable windows show without a sked partner, mutual windows replac
   await fill(page, 'dxName', 'W1AW'); await fill(page, 'dxLoc', 'FN31pr'); await page.locator('#dxAdd').click();
   await expect(page.locator('#mutualCard')).toBeVisible();
   await expect(page.locator('#passCard')).toBeHidden();
+});
+
+test('all bands table: edit one band, it shows in the planner, and the table follows the planner band', async ({ page }) => {
+  const errors = await openSandbox(page);
+  await choose(page, 'band', 432);
+  await page.locator('#antAll').click();
+  await expect(page.locator('tr[data-row="432"]')).toHaveClass(/cur/);
+  await page.locator('input[data-f="432"][data-k="gain"]').fill('31.5');
+  await page.locator('input[data-f="432"][data-k="gain"]').blur();
+  await page.locator('input[data-f="1296"][data-k="pw"]').fill('200');
+  await page.locator('input[data-f="1296"][data-k="pw"]').blur();
+  await expect(page.locator('input[data-f="1296"][data-k="pw"]')).toHaveValue('200');
+  await expect(page.locator('body')).not.toContainText('Typical station');
+  await page.goto('/index.html?sandbox=1');
+  await expect(page.locator('#antGain')).toHaveValue('31.5');
+  expect(errors).toEqual([]);
 });

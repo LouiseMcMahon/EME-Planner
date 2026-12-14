@@ -65,12 +65,6 @@
       + nb + ' MHz ' + who + ': ' + b.ant + ', ' + b.gain + ' dBi, ' + b.hpbw + '°, ' + b.pw + ' W, receiver noise ' + Link.NOISE[nb].tr + ' K.'
       + (a.dish ? ' Gain was set from the dish size (55% efficient, see Data & sources); overwrite it if you know better.' : '');
   }
-  // Antenna settings that "Fill with a typical station" writes for this band; returns { ant, beam }.
-  function baseStation(freq) {
-    const nb = Link.nearestBand(freq, Link.BASE), b = Link.BASE[nb];
-    // Stryker disable next-line EqualityOperator: at exactly 2 degrees both ways of rounding give 2
-    return { ant: { gain: b.gain, pw: b.pw, beam: b.hpbw, txLoss: 0, rxLoss: 0, nf: +Link.nfFromTr(Link.NOISE[nb].tr).toFixed(2) }, beam: b.hpbw >= 2 ? Math.round(b.hpbw) : +b.hpbw.toFixed(2) };
-  }
   // Beamwidth (rule of thumb 70 x wavelength / diameter, up to 90) and gain of a dish of diameter D metres at freq MHz.
   function dishSettings(D, freq) {
     const bw0 = 70 * (299.792458 / freq) / D;
@@ -154,7 +148,7 @@
       + ' K (' + M.skyRatio(g.l, g.b, S.freq).toFixed(1) + '×)' + (labels ? PV.featureHint(PV.featurePositions(S.lat, lst), az, el) : '');
   }
 
-  const api = { esc, skyReadout, windowsTable, nowGrid, beamHint, antHint, baseStation, dishSettings, legend, siteOptions, dxListHtml, obsSummary, looksLikeCall, qrzResult,
+  const api = { esc, skyReadout, windowsTable, nowGrid, beamHint, antHint, dishSettings, legend, siteOptions, dxListHtml, obsSummary, looksLikeCall, qrzResult,
     dxAddHint, compare };
   // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PageView = api;
