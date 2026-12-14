@@ -30,12 +30,9 @@
     <label>Paint the
       <select id="paintLayer"><option value="top">Obstruction (its top edge)</option><option value="base">Solid base under it (a wall, building or hill)</option></select>
     </label>
-    <label>Painting also sets the type
-      <select id="paintType"><option value="keep">No, height only</option><option value="0">Building / solid</option><option value="1">Deciduous foliage</option><option value="2">Evergreen foliage</option></select>
-    </label>
     <label>Foliage depth when painting<select id="paintDepth"></select></label>
   </div>
-  <div class="legend" id="tyLegend"></div>
+  <div class="tykeys" id="tyKeys" role="group" aria-label="Painting also sets the type"></div>
   <div class="hint" id="tySummary"></div>
   <label id="phRow" style="display:none;gap:8px;align-items:center;font-size:13px;margin-top:6px"><input type="checkbox" id="showPhoto" checked> Show the scan's panorama picture behind the chart</label>
   <div id="review" class="review" hidden>
