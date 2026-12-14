@@ -44,6 +44,8 @@
   const BUTTON_TEXT = { none: '', unknown: '', signin: '☁ Sign in to backend', guest: '☁ Not saved: sign in', pending: '☁ Saving…', synced: '☁ Synced',
     offline: '☁ Offline — changes queued', error: '☁ Sync error' };
   const BUTTON_HINT = { token: ' Click to sync now; shift-click to sign out.', session: ' Click for your account.', guest: ' Click to sign in or create an account.' };
+  // Whether to show a plain "Sign out" button beside the sync button: only on the hosted app, and only for someone who is signed in (not a guest).
+  const showSignOut = (status, mode) => mode === 'session' && ['pending', 'synced', 'offline', 'error'].includes(status);
   // The sync button: view = { hidden, text, className, title }. lastText is the time of the last sync, already formatted ('' when never).
   function buttonView(status, { mode, lastText, detail }) {
     const hint = status === 'guest' ? BUTTON_HINT.guest : BUTTON_HINT[mode === 'session' ? 'session' : 'token'];
@@ -56,6 +58,7 @@
     guestBanner: 'Not saved to an account: if you clear this browser, your sites and obstruction profiles are lost. Create an account to keep them.',
     guestLink: 'Sign in or create an account',
     guestDismiss: 'Hide',
+    signOutButton: 'Sign out',
     signOutPrompt: 'Signed out. Also remove the copy of your sites and obstruction profiles kept in this browser?\n\nOK = remove it (shared computer)\nCancel = keep it here',
     deletePrompt: 'Delete your account?\n\nThis permanently deletes your saved sites, obstruction profiles, scans, photos and QRZ login from the server. It cannot be undone. A copy kept in this browser is not touched.',
     qrzNeedBoth: 'Enter your QRZ username and password.',
@@ -70,7 +73,7 @@
   const qrzFormError = (u, p) => (String(u || '').trim() && p ? null : TEXT.qrzNeedBoth);
   const failureText = (r, what) => (r && r.json && r.json.error) || what + ' (HTTP ' + (r ? r.status : '?') + ').';
 
-  const api = { modeFromPing, requestHeaders, startState, meAction, shouldRefresh, statusOn401, pullPlan, buttonView, TEXT, signinMessage, qrzStatusText, qrzFormError, failureText };
+  const api = { modeFromPing, requestHeaders, startState, meAction, shouldRefresh, statusOn401, pullPlan, buttonView, showSignOut, TEXT, signinMessage, qrzStatusText, qrzFormError, failureText };
   // Stryker disable next-line all: module wrapper (Node exports, browser global); both ends are exercised by the tests and the E2E suite
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AuthFlow = api;
 })(globalThis);

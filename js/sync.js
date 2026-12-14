@@ -201,7 +201,12 @@
         el.hidden = v.hidden; el.textContent = v.text; el.title = v.title; el.className = v.className;
         if (s === 'guest') mountBanner();
       };
-      listeners.push(paint); paint(status);
+      // a plain Sign out button next to it, for someone who is signed in (the same sign-out as in the account panel)
+      const out = make('button', { id: 'signOutBtn', className: 'syncbtn', textContent: AF.TEXT.signOutButton, hidden: true });
+      out.addEventListener('click', () => logoutTo(true));
+      el.after(out);
+      listeners.push((s, detail) => { paint(s, detail); out.hidden = !AF.showSignOut(s, mode); });
+      paint(status); out.hidden = !AF.showSignOut(status, mode);
       el.addEventListener('click', e => (mode === 'session' ? sessionClick() : tokenClick(e)));
     }
     return { mountButton };

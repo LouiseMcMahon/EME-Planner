@@ -55,10 +55,16 @@ eq('button: the title says when it last synced and any detail', [S('synced', { l
   ['Last synced 1/2/2026, 10:00:00. Click to sync now; shift-click to sign out.', ' HTTP 500 Click to sync now; shift-click to sign out.', 'Last synced now. x Click for your account.']);
 eq('button: an unknown status shows nothing', S('weird').text, '');
 
+// ---- the sign-out button ----
+const statuses = ['none', 'unknown', 'signin', 'guest', 'pending', 'synced', 'offline', 'error'];
+eq('sign-out button: shown on the hosted app for a signed-in person, in every state they can be in', statuses.map(x => AF.showSignOut(x, 'session')), [false, false, false, false, true, true, true, true]);
+eq('sign-out button: never for a guest, and never on the local server (it has its own sign-out)', [AF.showSignOut('guest', 'session'), ...statuses.map(x => AF.showSignOut(x, 'token')), AF.showSignOut('synced', undefined)], [false, ...statuses.map(() => false), false]);
+
 // ---- wording ----
 eq('texts', AF.TEXT, {
   guestBanner: 'Not saved to an account: if you clear this browser, your sites and obstruction profiles are lost. Create an account to keep them.',
   guestLink: 'Sign in or create an account', guestDismiss: 'Hide',
+  signOutButton: 'Sign out',
   signOutPrompt: 'Signed out. Also remove the copy of your sites and obstruction profiles kept in this browser?\n\nOK = remove it (shared computer)\nCancel = keep it here',
   deletePrompt: 'Delete your account?\n\nThis permanently deletes your saved sites, obstruction profiles, scans, photos and QRZ login from the server. It cannot be undone. A copy kept in this browser is not touched.',
   qrzNeedBoth: 'Enter your QRZ username and password.', qrzSaved: 'Saved. The password is not shown again.', qrzRemoved: 'Removed.',

@@ -115,6 +115,25 @@ test('sign out: the cookies are cleared by the server, and this browser\'s copy 
   expect(await page.evaluate(k => localStorage.getItem(k), SANDBOX_STATE)).toBeNull();
 });
 
+test('a Sign out button sits beside the sync button for someone signed in, and signs them out', async ({ page }) => {
+  const backend = await hosted(page, { me: [{ signedIn: true, email: 'amy@example.com' }] });
+  await openSandbox(page);
+  await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
+  await expect(page.locator('#signOutBtn')).toBeVisible();
+  await expect(page.locator('#signOutBtn')).toHaveText('Sign out');
+  page.once('dialog', d => d.dismiss());      // keep this browser's copy
+  await page.locator('#signOutBtn').click();
+  await expect(page).toHaveURL(/\/signed-out\.html$/);
+  expect(backend.count('POST', '/auth/logout')).toBe(1);
+});
+
+test('a guest has no Sign out button', async ({ page }) => {
+  await hosted(page);
+  await openSandbox(page);
+  await expect(page.locator('#syncBtn')).toHaveText('☁ Not saved: sign in');
+  await expect(page.locator('#signOutBtn')).toBeHidden();
+});
+
 test('delete my account: asks first, deletes on the server, then signs out', async ({ page }) => {
   const backend = await hosted(page, { me: [{ signedIn: true, email: 'amy@example.com' }] });
   await openSandbox(page);

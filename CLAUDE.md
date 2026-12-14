@@ -20,6 +20,8 @@ The backend the user relies on runs on port 8788 behind Tailscale Serve. Port 87
 
 This tool is being published. `data.html` ("Data & sources") is part of the product: it tells users where every number comes from, how it is calculated, what is assumed and what has not been verified.
 
+**Scope: the page is about where the calculations' data comes from and how they are done.** It is not a place for product or operations settings. Do NOT add things like password rules, sign-in methods, rate limits, email sending, branding, hosting, deploy or UI details to `data.html`; they go in `docs/DEVELOPMENT.md` or `infra/README.md`. Only what concerns the numbers, or what personal data is stored or sent to an outside service, belongs on it.
+
 **Any agent that adds or changes any of the following MUST update `data.html` in the same change**, and bump its "Last reviewed" date:
 
 - a data source or dataset (maps, tables, ephemeris series, external services such as QRZ);

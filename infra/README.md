@@ -90,6 +90,10 @@ where `prod-environment.json` is `{"deployment_branch_policy":{"protected_branch
 
 `test/workflow-test.js` checks the workflows' safety properties (no stored keys, prod only after a merge to main, previews never for forks and never touching prod, required checks match job names).
 
+## Sign-in settings
+
+Cognito (`modules/auth`): email and password, passkeys, optional authenticator-app code. Passwords need at least 8 characters with a lower-case letter, an upper-case letter and a number (the choice is ours: this is a hobby site, and passkeys are the stronger option). There is no check against leaked-password lists (that is a paid Cognito feature). Sign-in attempts are limited by Cognito itself, and requests by the firewall (1000 per 5 minutes per address on prod).
+
 ## Destroying things
 
 A preview is destroyed completely by the workflow when its pull request closes (`node tools/infra.js destroy preview --pr <number>`; it refuses prod). Its key is scheduled for deletion in 7 days and its secrets are deleted at once, so the same pull request number can be built again.

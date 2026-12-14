@@ -110,8 +110,8 @@ test.describe('live, signed in', () => {
     await profileRoundTrip(page);
     await accountPanel(page);
     page.once('dialog', d => d.accept());
-    await page.locator('#syncBtn').click();
-    await page.locator('#acctSignOut').click();
+    await expect(page.locator('#signOutBtn')).toBeVisible();
+    await page.locator('#signOutBtn').click();
     await expect.poll(() => signedIn(page)).toBe(false);
     expect(errors).toEqual([]);
   });
