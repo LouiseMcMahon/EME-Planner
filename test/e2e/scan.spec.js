@@ -1,9 +1,9 @@
-const { test, expect, openSandbox } = require('./helpers');
+const { test, expect, flow, openSandbox } = require('./helpers');
 // The live scanner with a fake camera (Chromium's built-in test pattern) and a fake compass: the readouts, hint, coverage strip and diagnostics
 // must be drawn without errors, and saving a scan must produce a merged planner profile in the sandbox's own storage.
 test.use({ permissions: ['camera'], launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } });
 
-test('scanner draws its readouts from a fake camera and compass, without errors', async ({ page }) => {
+test('scanner draws its readouts from a fake camera and compass, without errors', flow('scan.readouts'), async ({ page }) => {
   await page.addInitScript(() => { if (window.DeviceOrientationEvent) DeviceOrientationEvent.requestPermission = async () => 'granted'; });   // the phone asks; this stand-in says yes
   const errors = await openSandbox(page, 'scan.html');
   await page.locator('#startBtn').click();
@@ -31,7 +31,7 @@ async function startScanner(page) {
   return errors;
 }
 
-test('scanner: calibrate on a landmark, mark an obstruction and measure the field of view', async ({ page }) => {
+test('scanner: calibrate on a landmark, mark an obstruction and measure the field of view', flow('scan.calibrate'), async ({ page }) => {
   const errors = await startScanner(page);
   // landmark: the crosshair is on true bearing 123
   page.once('dialog', d => d.accept('123'));
@@ -56,7 +56,7 @@ test('scanner: calibrate on a landmark, mark an obstruction and measure the fiel
   expect(errors).toEqual([]);
 });
 
-test('scanner: save keeps the profile (on this phone only if not signed in, in the account if signed in), and it can be downloaded', async ({ page, mode, backend }) => {
+test('scanner: save keeps the profile (on this phone only if not signed in, in the account if signed in), and it can be downloaded', flow('scan.save'), async ({ page, mode, backend }) => {
   const errors = await startScanner(page);
   await page.locator('#markBtn').click();
   // save: no backend is signed in, so it is kept on this phone only, and the planner state now holds a profile
