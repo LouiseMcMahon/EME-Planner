@@ -24,15 +24,17 @@ data "aws_acm_certificate" "preview" {
 }
 
 module "stack" {
-  source          = "../../modules/stack"
-  providers       = { aws = aws, aws.us_east_1 = aws.us_east_1 }
-  name            = "eme-pr-${var.pr_number}"
-  build_dir       = var.build_dir
-  disposable      = true
-  shared_network  = true
-  monitoring      = false
-  db_max_capacity = 1
-  domain_name     = "pr-${var.pr_number}.preview.${var.zone_name}"
-  zone_name       = var.zone_name
-  certificate_arn = data.aws_acm_certificate.preview.arn
+  source         = "../../modules/stack"
+  providers      = { aws = aws, aws.us_east_1 = aws.us_east_1 }
+  name           = "eme-pr-${var.pr_number}"
+  build_dir      = var.build_dir
+  disposable     = true
+  shared_network = true
+  monitoring     = false
+  # the end-to-end tests load many pages from one address (a CI runner): the real site's limit would block them
+  rate_limit_per_5min = 20000
+  db_max_capacity     = 1
+  domain_name         = "pr-${var.pr_number}.preview.${var.zone_name}"
+  zone_name           = var.zone_name
+  certificate_arn     = data.aws_acm_certificate.preview.arn
 }
