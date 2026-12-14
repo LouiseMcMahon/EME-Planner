@@ -136,6 +136,9 @@
   ],
   "js/skedloss.js": [
    "test/skedloss-test.js"
+  ],
+  "js/modeband.js": [
+   "test/modeband-test.js"
   ]
  },
  "pending": [],
