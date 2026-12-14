@@ -1,3 +1,2 @@
-environment   = "prod"
-allow_destroy = false
-domain_name   = "emeplanner.com"
+environment = "prod"
+domain_name = "emeplanner.com"

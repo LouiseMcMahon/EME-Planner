@@ -105,8 +105,9 @@ resource "random_bytes" "cookie_key" {
 }
 
 resource "aws_secretsmanager_secret" "auth" {
-  name       = "${var.name_prefix}/auth"
-  kms_key_id = var.kms_key_arn
+  name                    = "${var.name_prefix}/auth"
+  kms_key_id              = var.kms_key_arn
+  recovery_window_in_days = var.deletion_protection ? 30 : 0
 }
 
 resource "aws_secretsmanager_secret_version" "auth" {

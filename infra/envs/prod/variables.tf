@@ -2,12 +2,6 @@ variable "environment" {
   type = string
 }
 
-variable "allow_destroy" {
-  description = "Let terraform destroy empty the site bucket. True only for staging."
-  type        = bool
-  default     = false
-}
-
 variable "rate_limit_per_5min" {
   type    = number
   default = 1000
@@ -17,12 +11,6 @@ variable "db_max_capacity" {
   description = "Most Aurora capacity units the database may scale to (the cost ceiling)."
   type        = number
   default     = 2
-}
-
-variable "deletion_protection" {
-  description = "Protect the database and user pool from deletion. False only for staging."
-  type        = bool
-  default     = true
 }
 
 variable "build_dir" {

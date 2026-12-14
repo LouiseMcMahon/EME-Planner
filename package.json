@@ -11,7 +11,6 @@
     "lint": "node tools/lint-ratchet.js",
     "lint:report": "eslint .",
     "lint:infra": "node tools/infra.js lint",
-    "deploy:staging": "node tools/infra.js deploy staging",
     "deploy:prod": "node tools/infra.js deploy prod",
     "db:generate": "drizzle-kit generate"
   },

@@ -17,9 +17,23 @@ provider "aws" {
   }
 }
 
+provider "aws" {
+  alias  = "us_east_1"
+  region = "us-east-1"
+  default_tags {
+    tags = { project = "eme-planner", managed_by = "terraform", component = "tf-state" }
+  }
+}
+
 variable "region" {
   type    = string
   default = "eu-west-1"
+}
+
+variable "zone_name" {
+  description = "The Route 53 hosted zone that holds the domain."
+  type        = string
+  default     = "emeplanner.com"
 }
 
 variable "state_bucket_name" {
@@ -52,9 +66,24 @@ output "state_bucket" {
 
 # Sign-in for GitHub Actions (no stored AWS keys): see modules/github-oidc.
 module "github" {
-  source          = "../modules/github-oidc"
-  github_repo     = var.github_repo
-  create_provider = var.create_github_provider
+  source            = "../modules/github-oidc"
+  github_repo       = var.github_repo
+  create_provider   = var.create_github_provider
+  state_bucket_name = var.state_bucket_name
+}
+
+# Shared by every pull request preview, so each preview does not need its own VPC (an account may have only 5 per region).
+module "preview_network" {
+  source      = "../modules/network"
+  name_prefix = "eme-preview-shared"
+}
+
+# One wildcard certificate for every preview address (pr-<number>.preview.emeplanner.com), so a preview does not wait for its own.
+module "preview_certificate" {
+  source      = "../modules/domain"
+  providers   = { aws.us_east_1 = aws.us_east_1 }
+  domain_name = "*.preview.${var.zone_name}"
+  zone_name   = var.zone_name
 }
 
 output "github_deploy_roles" {

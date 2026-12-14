@@ -1,6 +1,6 @@
 output "certificate_arn" {
   description = "A validated certificate for the domain, or empty."
-  value       = local.enabled ? aws_acm_certificate_validation.this[0].certificate_arn : ""
+  value       = local.own_cert ? aws_acm_certificate_validation.this[0].certificate_arn : var.certificate_arn
 }
 
 output "zone_id" {

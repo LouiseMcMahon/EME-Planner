@@ -113,7 +113,7 @@ npm run test:e2e           # front-end tests in a real browser (Playwright), aga
 
 ### GitHub: deploying to AWS
 
-`.github/workflows/deploy.yml` deploys staging after CI passes on `main` and prod only by hand with approval, signed in to AWS by OpenID Connect (no stored keys). Setup and the safety rules are in [infra/README.md](../infra/README.md#deploying-from-github). CI also has an **Infrastructure checks** job (Terraform format/validate and the Lambda build).
+`.github/workflows/preview.yml` builds a disposable copy of the whole app for every pull request (`https://pr-<number>.preview.emeplanner.com`, link commented on the pull request, destroyed when the pull request closes), and `.github/workflows/deploy.yml` deploys the real site (emeplanner.com) after a merge to `main`. Both sign in to AWS by OpenID Connect (no stored keys). Setup and the safety rules are in [infra/README.md](../infra/README.md#deploying-from-github). CI also has an **Infrastructure checks** job (Terraform format/validate and the Lambda build).
 
 ### GitHub: CI and protected main
 

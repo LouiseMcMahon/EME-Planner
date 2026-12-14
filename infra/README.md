@@ -19,7 +19,8 @@ Status: all modules are written and pass `terraform validate`, but nothing has b
 | `modules/apigw/` | The HTTP API gateway (throttled, access log without headers or bodies). Separate from `api` so CloudFront can learn its address first. |
 | `modules/api/` | The five Lambdas (api, auth, iono, migrate, purge), one least-privilege IAM role each, routes, schedules, log groups. |
 | `modules/monitoring/` | Alarms to an SNS topic, a monthly budget, and CloudTrail. Set `alert_email` in the tfvars to get mail. |
-| `envs/staging`, `envs/prod` | Each calls the modules with its own state file and `*.tfvars`. |
+| `modules/stack/` | One complete copy of the app (everything above wired together). |
+| `envs/prod`, `envs/preview` | `prod` is the real site. `preview` is one disposable copy per pull request. Each calls `modules/stack` with its own state file. |
 
 Two deliberate choices in the WAF:
 - No paid rule groups (no Bot Control), and no Cognito Plus: revisit if abuse shows up.
@@ -44,7 +45,7 @@ terraform -chdir=infra/bootstrap apply -var "state_bucket_name=<globally unique 
 ```powershell
 $env:AWS_PROFILE = "<your sso profile>"
 $env:EME_TF_STATE_BUCKET = "<the state bucket name>"
-npm run deploy:staging
+npm run deploy:prod
 ```
 
 This builds the Lambda bundles, runs `terraform apply` (it shows the plan and asks before changing anything), runs the database migrations through the migrate Lambda, uploads only the files the local server is allowed to serve (`test/infra-test.js` checks the list), and refreshes CloudFront. The site address is printed at the end (a `*.cloudfront.net` address until a domain is chosen). `npm run deploy:prod` does the same for production.
@@ -53,12 +54,16 @@ Checks without touching AWS: `npm run lint:infra` (`terraform fmt -check`, `terr
 
 ## Deploying from GitHub
 
-`.github/workflows/deploy.yml` runs the same deploy on GitHub, so nobody needs AWS access on their own machine for routine releases.
+Two workflows do the deploying, so nobody needs AWS access on their own machine for routine work.
 
-- **staging** deploys by itself after CI passes on `main`.
-- **prod** deploys only when someone runs the workflow by hand (Actions > Deploy > Run workflow > `prod`), and only after the `prod` environment's required reviewer approves it.
-- It signs in to AWS with OpenID Connect: no AWS keys are stored in GitHub. Each environment has an IAM role (`eme-deploy-staging`, `eme-deploy-prod`) that only this repository's `deploy.yml` on `main`, running in the environment of the same name, can assume (`modules/github-oidc`). The roles hold AdministratorAccess because Terraform creates every kind of resource here; the protection is who can assume them. Narrow them once real deploys show what is needed.
+- **Every pull request gets its own copy of the whole app** (`.github/workflows/preview.yml`) at `https://pr-<number>.preview.emeplanner.com`. It is built when the pull request is opened, updated on every push, and **destroyed when the pull request is closed or merged**. The workflow comments the link on the pull request. A preview has its own database, sign-in, buckets and addresses, so test with throwaway accounts; nothing is shared with the real site. Creating one takes roughly 15-25 minutes the first time (CloudFront and the database are slow); later pushes only update it. Only pull requests from branches of this repository get one: a fork has no AWS access.
+- **Merging to `main` deploys the real site** (`.github/workflows/deploy.yml`, `https://emeplanner.com`) once CI has passed on `main`. It can also be started by hand from `main` (Actions > Deploy > Run workflow). The `prod` environment has no approval step, because the merged pull request, its CI and its preview are the review; add a required reviewer to the `prod` environment in GitHub if you want a pause.
+- Both sign in to AWS with OpenID Connect: no AWS keys are stored in GitHub. There are two IAM roles. `eme-deploy-prod` can be assumed only by `deploy.yml` on `main`, in the `prod` environment. `eme-deploy-preview` only by `preview.yml` on a pull request of this repository, in the `preview` environment, and it is explicitly denied everything named `eme-prod*` and prod's Terraform state, so a preview cannot reach the real site (`modules/github-oidc`). Both hold AdministratorAccess apart from that denial, because Terraform creates every kind of resource here. Narrow them once real deploys show what is needed.
+- A preview is built from the pull request's own code, so anyone who can push a branch to this repository can run code with the preview role. Keep write access to people you trust; forks cannot do it.
 - The CI check **Infrastructure checks** (Terraform format and validate, Lambda build) must pass before merging.
+- If a preview is ever left behind (a destroy failed; the pull request comment says so), run `node tools/infra.js destroy preview --pr <number>` with your own SSO profile, or re-run the failed workflow job. Check the AWS console for resources named `eme-pr-<number>`.
+
+Shared by every preview, created once by the bootstrap: one VPC for the databases (an account may have only 5), and one wildcard certificate for `*.preview.emeplanner.com`.
 
 One-time setup (the first run has to be on your machine, because the state bucket and the roles do not exist yet):
 
@@ -74,25 +79,27 @@ Then on GitHub (replace the values; `gh` is the GitHub CLI):
 
 ```powershell
 gh variable set EME_TF_STATE_BUCKET --body "<the state bucket name>"
-gh api -X PUT repos/LouiseMcMahon/EME-Planner/environments/staging
 gh api -X PUT repos/LouiseMcMahon/EME-Planner/environments/prod --input prod-environment.json
-gh variable set AWS_ROLE_ARN --env staging --body "<staging role arn from the output>"
+gh api -X PUT repos/LouiseMcMahon/EME-Planner/environments/preview
 gh variable set AWS_ROLE_ARN --env prod --body "<prod role arn from the output>"
+gh variable set AWS_ROLE_ARN --env preview --body "<preview role arn from the output>"
 ```
 
-where `prod-environment.json` is `{"reviewers":[{"type":"User","id":<your GitHub user id>}],"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}` (your id: `gh api user --jq .id`), followed by `gh api repos/LouiseMcMahon/EME-Planner/environments/prod/deployment-branch-policies -f name=main` (and the same for `staging`, with `custom_branch_policies` set the same way) so neither environment can be used from another branch. Finally update the branch ruleset, which now also requires the new check: `gh api -X PUT repos/LouiseMcMahon/EME-Planner/rulesets/<id> --input .github/rulesets/main.json` (`gh api repos/LouiseMcMahon/EME-Planner/rulesets` lists the id).
+where `prod-environment.json` is `{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}`, followed by `gh api repos/LouiseMcMahon/EME-Planner/environments/prod/deployment-branch-policies -f name=main` so prod can only be used from `main`. (`preview` is deliberately not restricted to a branch: it is used from pull request refs.) Finally update the branch ruleset, which also requires the "Infrastructure checks" check: `gh api -X PUT repos/LouiseMcMahon/EME-Planner/rulesets/<id> --input .github/rulesets/main.json` (`gh api repos/LouiseMcMahon/EME-Planner/rulesets` lists the id).
 
-`test/workflow-test.js` checks the workflow's safety properties (no stored keys, prod only by hand, main only, required checks match job names).
+`test/workflow-test.js` checks the workflows' safety properties (no stored keys, prod only after a merge to main, previews never for forks and never touching prod, required checks match job names).
 
-## Destroying staging
+## Destroying things
 
-`terraform destroy -var-file=staging.tfvars` in `infra/envs/staging` removes the site and cache buckets (emptied first, as `allow_destroy = true` there). The photos bucket and KMS key have `prevent_destroy` in every environment, because they hold or protect user data: to remove them from staging, empty the bucket yourself and run `terraform state rm module.storage.module.photos module.storage.aws_kms_key.data` first, then delete them in the console, knowing that the KMS key waits 30 days before it is really deleted.
+A preview is destroyed completely by the workflow when its pull request closes (`node tools/infra.js destroy preview --pr <number>`; it refuses prod). Its key is scheduled for deletion in 7 days and its secrets are deleted at once, so the same pull request number can be built again.
+
+Prod is protected: the KMS key has `prevent_destroy`, the photos bucket and database refuse deletion while they hold data, the user pool has deletion protection, and the script cannot destroy it. To remove prod you would have to lift each of those on purpose.
 
 ## Custom domain (emeplanner.com)
 
 `emeplanner.com` is registered in Route 53, so its hosted zone already exists and Terraform only adds records to it (`modules/domain`, `modules/edge`):
 
-- **prod** is `https://emeplanner.com`, **staging** is `https://staging.emeplanner.com` (`domain_name` in each `*.tfvars`; `zone_name` defaults to `emeplanner.com`).
+- **prod** is `https://emeplanner.com` (`domain_name` in `envs/prod/prod.tfvars`); a **preview** is `https://pr-<number>.preview.emeplanner.com`, covered by one wildcard certificate made in the bootstrap. `zone_name` defaults to `emeplanner.com`.
 - Terraform requests the HTTPS certificate in us-east-1 (the only region CloudFront accepts), proves ownership with a DNS record in the zone, then points the name at CloudFront with A and AAAA alias records. The first apply waits a few minutes for the certificate to validate.
 - Cognito's callback and logout addresses, the cookies and the photo-upload CORS follow the same address automatically. Nothing else needs changing.
 - Not done: `www.emeplanner.com` (add it as a second name on the certificate and distribution if you want it to redirect or work), email on the domain, and passkeys tied to the domain (they currently use the Cognito sign-in address; see `modules/auth`).

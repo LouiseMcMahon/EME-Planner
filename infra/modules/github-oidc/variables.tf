@@ -3,10 +3,9 @@ variable "github_repo" {
   type        = string
 }
 
-variable "environments" {
-  description = "GitHub environments that get a deploy role."
-  type        = list(string)
-  default     = ["staging", "prod"]
+variable "state_bucket_name" {
+  description = "The Terraform state bucket: the preview role is denied prod's part of it."
+  type        = string
 }
 
 variable "create_provider" {

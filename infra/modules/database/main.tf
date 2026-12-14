@@ -69,8 +69,9 @@ resource "random_password" "app" {
 }
 
 resource "aws_secretsmanager_secret" "app" {
-  name       = "${var.name_prefix}/db/eme_app"
-  kms_key_id = var.kms_key_arn
+  name                    = "${var.name_prefix}/db/eme_app"
+  kms_key_id              = var.kms_key_arn
+  recovery_window_in_days = var.deletion_protection ? 30 : 0 # a disposable environment can be created again under the same name at once
 }
 
 resource "aws_secretsmanager_secret_version" "app" {

@@ -1,6 +1,8 @@
 # Lets GitHub Actions deploy without any stored AWS key: a workflow run proves who it is to AWS with a short-lived OpenID Connect token, and AWS hands
-# it a role for the next hour. One role per environment; each can be assumed only by .github/workflows/deploy.yml on the main branch of THIS repository,
-# running in the GitHub environment of the same name (so prod's role needs prod's approval rule to have been passed).
+# it a role for the next hour. Two roles, each usable only by one workflow of THIS repository, in the GitHub environment of the same name:
+#   prod     .github/workflows/deploy.yml as it is on main (runs after a merge)
+#   preview  .github/workflows/preview.yml on a pull request from this repository (never from a fork: forks get no token)
+# The preview role cannot touch anything of prod's: an explicit deny on every prod-named resource and on prod's Terraform state.
 # The provider is one per AWS account: set create_provider = false if the account already has one for GitHub.
 terraform {
   required_providers {
@@ -10,6 +12,11 @@ terraform {
 
 locals {
   url = "token.actions.githubusercontent.com"
+  # environment -> the workflow run (job_workflow_ref) that may assume it
+  roles = {
+    prod    = { workflow = "${var.github_repo}/.github/workflows/deploy.yml@refs/heads/main", test = "StringEquals" }
+    preview = { workflow = "${var.github_repo}/.github/workflows/preview.yml@refs/pull/*", test = "StringLike" }
+  }
 }
 
 resource "aws_iam_openid_connect_provider" "github" {
@@ -28,7 +35,7 @@ locals {
 }
 
 data "aws_iam_policy_document" "trust" {
-  for_each = toset(var.environments)
+  for_each = local.roles
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
     principals {
@@ -40,31 +47,62 @@ data "aws_iam_policy_document" "trust" {
       variable = "${local.url}:aud"
       values   = ["sts.amazonaws.com"]
     }
-    # Which run may sign in: this repository, this environment, and only through the deploy workflow as it exists on main.
+    # Which run may sign in: this repository, this environment, and only through the workflow named above.
     condition {
       test     = "StringEquals"
       variable = "${local.url}:sub"
       values   = ["repo:${var.github_repo}:environment:${each.key}"]
     }
     condition {
-      test     = "StringEquals"
+      test     = each.value.test
       variable = "${local.url}:job_workflow_ref"
-      values   = ["${var.github_repo}/.github/workflows/deploy.yml@refs/heads/main"]
+      values   = [each.value.workflow]
     }
   }
 }
 
 resource "aws_iam_role" "deploy" {
-  for_each             = toset(var.environments)
+  for_each             = local.roles
   name                 = "eme-deploy-${each.key}"
   assume_role_policy   = data.aws_iam_policy_document.trust[each.key].json
   max_session_duration = 3600
 }
 
-# Terraform creates and changes every kind of resource in this project (IAM roles, Lambda, Aurora, Cognito, CloudFront, WAF, ...), so the role needs broad
-# rights. The protection is who can assume it (above), not what it can do. Narrow this with a custom policy once the first deploys have shown what is needed.
+# Terraform creates and changes every kind of resource in this project (IAM roles, Lambda, Aurora, Cognito, CloudFront, WAF, ...), so the roles need broad
+# rights. The protection is who can assume them (above), not what they can do. Narrow this with a custom policy once real deploys show what is needed.
 resource "aws_iam_role_policy_attachment" "deploy" {
-  for_each   = toset(var.environments)
+  for_each   = local.roles
   role       = aws_iam_role.deploy[each.key].name
   policy_arn = var.deploy_policy_arn
+}
+
+# A preview may be built from an unreviewed branch, so it must not be able to reach the real site: no action at all on anything named eme-prod*
+# (buckets, roles, functions, secrets, the database cluster, ...) or on prod's state file.
+data "aws_iam_policy_document" "preview_guard" {
+  statement {
+    sid     = "NotProd"
+    effect  = "Deny"
+    actions = ["*"]
+    resources = [
+      "arn:aws:s3:::eme-prod-*", "arn:aws:s3:::eme-prod-*/*",
+      "arn:aws:s3:::${var.state_bucket_name}/prod/*",
+      "arn:aws:iam::*:role/eme-prod-*", "arn:aws:iam::*:role/eme-deploy-prod",
+      "arn:aws:lambda:*:*:function:eme-prod-*",
+      "arn:aws:secretsmanager:*:*:secret:eme-prod/*",
+      "arn:aws:rds:*:*:cluster:eme-prod-*", "arn:aws:rds:*:*:db:eme-prod-*",
+      "arn:aws:logs:*:*:log-group:/aws/lambda/eme-prod-*", "arn:aws:logs:*:*:log-group:/aws/lambda/eme-prod-*:*",
+    ]
+  }
+  statement {
+    sid       = "NotTheDeployRoles"
+    effect    = "Deny"
+    actions   = ["iam:*"]
+    resources = ["arn:aws:iam::*:role/eme-deploy-*", "arn:aws:iam::*:oidc-provider/${local.url}"]
+  }
+}
+
+resource "aws_iam_role_policy" "preview_guard" {
+  name   = "not-prod"
+  role   = aws_iam_role.deploy["preview"].id
+  policy = data.aws_iam_policy_document.preview_guard.json
 }

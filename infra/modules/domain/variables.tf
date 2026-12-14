@@ -9,3 +9,9 @@ variable "zone_name" {
   type        = string
   default     = "emeplanner.com"
 }
+
+variable "certificate_arn" {
+  description = "An existing, issued certificate in us-east-1 that covers domain_name (for example a wildcard). Empty: request one."
+  type        = string
+  default     = ""
+}

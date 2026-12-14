@@ -12,7 +12,8 @@ terraform {
 }
 
 locals {
-  enabled = var.domain_name != ""
+  enabled  = var.domain_name != ""
+  own_cert = local.enabled && var.certificate_arn == "" # request one unless a ready-made (wildcard) certificate is given
 }
 
 data "aws_route53_zone" "this" {
@@ -23,7 +24,7 @@ data "aws_route53_zone" "this" {
 
 resource "aws_acm_certificate" "this" {
   provider          = aws.us_east_1
-  count             = local.enabled ? 1 : 0
+  count             = local.own_cert ? 1 : 0
   domain_name       = var.domain_name
   validation_method = "DNS"
   lifecycle {
@@ -32,7 +33,7 @@ resource "aws_acm_certificate" "this" {
 }
 
 resource "aws_route53_record" "validation" {
-  for_each = local.enabled ? { for o in aws_acm_certificate.this[0].domain_validation_options : o.domain_name => o } : {}
+  for_each = local.own_cert ? { for o in aws_acm_certificate.this[0].domain_validation_options : o.domain_name => o } : {}
   zone_id  = data.aws_route53_zone.this[0].zone_id
   name     = each.value.resource_record_name
   type     = each.value.resource_record_type
@@ -42,7 +43,7 @@ resource "aws_route53_record" "validation" {
 
 resource "aws_acm_certificate_validation" "this" {
   provider                = aws.us_east_1
-  count                   = local.enabled ? 1 : 0
+  count                   = local.own_cert ? 1 : 0
   certificate_arn         = aws_acm_certificate.this[0].arn
   validation_record_fqdns = [for r in aws_route53_record.validation : r.fqdn]
 }

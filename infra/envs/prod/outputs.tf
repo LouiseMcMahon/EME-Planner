@@ -1,23 +1,19 @@
 output "site_url" {
-  value = "https://${module.edge.domain_name}"
+  value = module.stack.site_url
 }
 
 output "site_bucket" {
-  value = module.storage.site_bucket_id
+  value = module.stack.site_bucket
 }
 
 output "distribution_id" {
-  value = module.edge.distribution_id
+  value = module.stack.distribution_id
 }
 
 output "app_origin" {
-  value = "https://${module.edge.domain_name}"
+  value = module.stack.app_origin
 }
 
 output "function_names" {
-  value = module.api.function_names
-}
-
-output "cognito_domain" {
-  value = module.auth.domain_url
+  value = module.stack.function_names
 }

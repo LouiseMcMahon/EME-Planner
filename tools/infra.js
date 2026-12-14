@@ -1,13 +1,13 @@
 // Infrastructure checks and deploys (Terraform in infra/). See infra/README.md.
 //   node tools/infra.js lint              terraform fmt + validate (no AWS access needed), then tflint and checkov when installed
-//   node tools/infra.js deploy staging    (on GitHub: .github/workflows/deploy.yml runs this with --ci, signed in by OIDC, no stored keys)
-//                                         build the Lambda bundles, terraform apply, run the database migrations, upload the static app,
-//                                         invalidate CloudFront (needs AWS_PROFILE and EME_TF_STATE_BUCKET)
+//   node tools/infra.js deploy prod|preview --pr <n>    build the Lambda bundles, terraform apply, run the database migrations, upload the static app,
+//   node tools/infra.js destroy preview --pr <n>        invalidate CloudFront. Needs AWS_PROFILE and EME_TF_STATE_BUCKET; on GitHub the workflows run these with --ci
+//                                                       (signed in by OIDC, no stored keys): deploy.yml for prod after a merge, preview.yml for a pull request.
 // Only the files the local server is allowed to serve are uploaded (server/site-files.js: top-level *.html and *.css, and js/*.js).
 'use strict';
 const { spawnSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), INFRA = path.join(ROOT, 'infra');
-const ROOTS = ['bootstrap', 'envs/staging', 'envs/prod'];
+const ROOTS = ['bootstrap', 'envs/preview', 'envs/prod'];
 
 const siteFiles = () => require('../server/site-files.js').siteFiles(ROOT);      // the same rule the local server uses: nothing to add by hand
 const has = cmd => spawnSync(cmd, ['--version'], { stdio: 'ignore', shell: process.platform === 'win32' }).status === 0;
@@ -45,37 +45,72 @@ function migrate(fn) {
   console.log('Database migrated.');
 }
 
-// How this run signs in and applies: on your machine an SSO profile and a confirmation prompt; on GitHub Actions (--ci) the workflow has already
-// signed in with OIDC, and the environment's approval rule (prod) is the confirmation. Returns { error } when something is missing.
-function deployMode(env, args, environ) {
-  if (!['staging', 'prod'].includes(env)) return { error: 'usage: node tools/infra.js deploy staging|prod [--ci]' };
-  const ci = args.includes('--ci');
-  if (ci && environ.GITHUB_ACTIONS !== 'true') return { error: '--ci is only for GitHub Actions. Run without it on your own machine.' };
-  if (!ci && !environ.AWS_PROFILE) return { error: 'Set AWS_PROFILE to an AWS SSO profile first (aws sso login --profile <name>). Long-lived keys are not used.' };
-  if (!environ.EME_TF_STATE_BUCKET) return { error: 'Set EME_TF_STATE_BUCKET to the state bucket created by infra/bootstrap.' };
-  return { ci, bucket: environ.EME_TF_STATE_BUCKET, applyArgs: ['apply', '-var-file=' + env + '.tfvars'].concat(ci ? ['-auto-approve', '-input=false'] : []) };
+// How a run signs in, which Terraform folder and state it uses, and how it applies. On your machine: an SSO profile and a confirmation prompt. On GitHub
+// Actions (--ci): the workflow has already signed in with OIDC, and it is the workflow's own rules (merged to main; a pull request from this repository)
+// that decide to run. Returns { error } when something is missing.
+//   prod     envs/prod, state prod/terraform.tfstate
+//   preview  envs/preview, one copy per pull request (--pr <number>), state preview/pr-<number>/terraform.tfstate
+const USAGE = 'usage: node tools/infra.js deploy prod | deploy preview --pr <number> | destroy preview --pr <number> [--ci]';
+// What is wrong with the arguments, or null.
+function argError(env, args, pr) {
+  if (!['prod', 'preview'].includes(env)) return USAGE;
+  if (env === 'preview' && !/^[1-9][0-9]{0,6}$/.test(pr)) return 'A preview needs the pull request number: --pr <number>';
+  return env === 'prod' && args.includes('--pr') ? 'prod is not per pull request: leave out --pr' : null;
+}
+// What is wrong with how this run is signed in, or null.
+function signInError(ci, environ) {
+  if (ci && environ.GITHUB_ACTIONS !== 'true') return '--ci is only for GitHub Actions. Run without it on your own machine.';
+  if (!ci && !environ.AWS_PROFILE) return 'Set AWS_PROFILE to an AWS SSO profile first (aws sso login --profile <name>). Long-lived keys are not used.';
+  return environ.EME_TF_STATE_BUCKET ? null : 'Set EME_TF_STATE_BUCKET to the state bucket created by infra/bootstrap.';
+}
+function planFor(env, args, environ) {
+  const ci = args.includes('--ci'), i = args.indexOf('--pr'), pr = (i >= 0 && args[i + 1]) || '';
+  const error = argError(env, args, pr) || signInError(ci, environ);
+  if (error) return { error };
+  const key = env === 'prod' ? 'prod/terraform.tfstate' : 'preview/pr-' + pr + '/terraform.tfstate';
+  const vars = env === 'prod' ? ['-var-file=prod.tfvars'] : ['-var', 'pr_number=' + pr], auto = ci ? ['-auto-approve', '-input=false'] : [];
+  return { ci, env, pr, dir: env, initArgs: ['init', '-input=false', '-backend-config=bucket=' + environ.EME_TF_STATE_BUCKET, '-backend-config=key=' + key],
+    applyArgs: ['apply'].concat(vars, auto), destroyArgs: ['destroy'].concat(vars, auto) };
 }
 
+function start(env, args) {
+  const plan = planFor(env, args, process.env);
+  if (plan.error) { console.error(plan.error); process.exit(1); }
+  return Object.assign(plan, { dirPath: path.join(INFRA, 'envs', plan.dir) });
+}
+
+// Hand a value to the next step of a GitHub workflow.
+function setOutput(name, value) { if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, name + '=' + value + '\n'); }
+
 function deploy(env, args) {
-  const mode = deployMode(env, args, process.env);
-  if (mode.error) { console.error(mode.error); process.exit(1); }
-  const bucket = mode.bucket;
-  const dir = path.join(INFRA, 'envs', env);
+  const plan = start(env, args), tf = (a) => run('terraform', ['-chdir=' + plan.dirPath].concat(a));
   run('node', ['tools/build-lambda.js']);
-  run('terraform', ['-chdir=' + dir, 'init', '-input=false', '-backend-config=bucket=' + bucket]);
-  run('terraform', ['-chdir=' + dir].concat(mode.applyArgs));    // on your machine it shows the plan and asks for confirmation
-  const out = outputs(dir);
+  tf(plan.initArgs);
+  tf(plan.applyArgs);    // on your machine it shows the plan and asks for confirmation
+  const out = outputs(plan.dirPath);
   migrate(out.function_names.migrate);
   const includes = siteFiles().flatMap(f => ['--include', f]);
   run('aws', ['s3', 'sync', '.', 's3://' + out.site_bucket, '--exclude', '*', ...includes, '--delete']);
   run('aws', ['cloudfront', 'create-invalidation', '--distribution-id', out.distribution_id, '--paths', '/*']);
-  console.log('Deployed ' + env + ': ' + out.site_url);
+  setOutput('site_url', out.site_url);
+  console.log('Deployed ' + env + (plan.pr ? ' for pull request ' + plan.pr : '') + ': ' + out.site_url);
+}
+
+// Removes a pull request's preview completely. Never prod.
+function destroy(env, args) {
+  if (env !== 'preview') { console.error('Only a preview can be destroyed with this script.'); process.exit(1); }
+  const plan = start(env, args), tf = (a) => run('terraform', ['-chdir=' + plan.dirPath].concat(a));
+  run('node', ['tools/build-lambda.js']);       // Terraform reads the function bundles even to destroy them
+  tf(plan.initArgs);
+  tf(plan.destroyArgs);
+  console.log('Destroyed the preview of pull request ' + plan.pr);
 }
 
 if (require.main === module) {
   const [cmd, arg, ...rest] = process.argv.slice(2);
   if (cmd === 'lint') lint();
   else if (cmd === 'deploy') deploy(arg, rest);
-  else { console.error('usage: node tools/infra.js lint | deploy staging|prod [--ci]'); process.exit(1); }
+  else if (cmd === 'destroy') destroy(arg, rest);
+  else { console.error('usage: node tools/infra.js lint | deploy prod | deploy preview --pr <n> | destroy preview --pr <n> [--ci]'); process.exit(1); }
 }
-module.exports = { siteFiles, deployMode };
+module.exports = { siteFiles, planFor };
