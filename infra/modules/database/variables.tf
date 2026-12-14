@@ -17,7 +17,7 @@ variable "kms_key_arn" {
 variable "engine_version" {
   description = "Aurora PostgreSQL version. Auto-pause (minimum capacity 0) needs 13.15, 14.12, 15.7, 16.3 or later."
   type        = string
-  default     = "16.6"
+  default     = "16.11"
 }
 
 variable "max_capacity" {

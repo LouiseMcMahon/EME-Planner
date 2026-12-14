@@ -74,7 +74,7 @@ resource "aws_cognito_user_pool_client" "this" {
   callback_urls                        = ["${var.app_origin}/auth/callback"]
   logout_urls                          = ["${var.app_origin}/"]
 
-  explicit_auth_flows           = ["ALLOW_USER_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
+  explicit_auth_flows           = ["ALLOW_USER_AUTH"] # with refresh-token rotation on, Cognito refuses ALLOW_REFRESH_TOKEN_AUTH here; the refresh grant still works
   prevent_user_existence_errors = "ENABLED"
   enable_token_revocation       = true
 
