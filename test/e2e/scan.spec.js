@@ -187,3 +187,33 @@ test('a phone that is already signed in just drops the code from the address', a
   expect(page.url()).not.toContain('handoff');
   expect(backend.count('POST', '/api/handoff/take')).toBe(0);
 });
+
+// A picture with a plain building on the left and bushy foliage on the right, as the page's own camera pipeline would hand it to the network.
+const aiPicture = () => {
+  const W = 360, H = 270, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.fillStyle = '#c9d4e0'; x.fillRect(0, 0, W, H); x.fillStyle = '#8a4b3a'; x.fillRect(0, 100, 180, 170);
+  x.fillStyle = '#5b6670'; x.beginPath(); x.moveTo(0, 100); x.lineTo(90, 60); x.lineTo(180, 100); x.fill(); x.fillStyle = '#2f5d2a';
+  for (let i = 0; i < 400; i++) { x.beginPath(); x.arc(180 + ((i * 37) % 180), 95 + ((i * 53) % 160), 8 + (i % 10), 0, 7); x.fill(); }
+  const ys = new Float32Array(W).fill(85); for (let i = 0; i < 180; i++) ys[i] = 100 - 40 * (1 - Math.abs(i - 90) / 90);
+  const S = window.__scan;
+  return S.ai.submit({ data: x.getImageData(0, 0, W, H).data, W, H }, { ys, W, H, fpx: W * 0.9, basis: window.Orient.cameraBasis(40, 90, 0, 0), offset: 0 });
+};
+
+test('camera AI: loads once, types the obstructions in a picture, and can be turned off', flow('scan.cameraAi'), async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = await openSandbox(page, 'scan.html');
+  await expect(page.locator('#useAi')).toBeChecked();
+  await expect(page.locator('#aiInfo')).toContainText('Camera AI: on', { timeout: 90000 });
+  expect(await page.evaluate(aiPicture)).toBe(true);
+  await page.waitForFunction(() => window.__scan.scanner.cells.some(c => c.sv[0] > 100) && window.__scan.scanner.cells.some(c => c.sv[1] > 100), null, { timeout: 30000 });
+  const kinds = await page.evaluate(() => window.__scan.scanner.cells.map((c, i) => window.__scan.scanner.typeFor(i, null)).filter(t => t && t.source === 'seg').map(t => t.ty));
+  expect(kinds).toContain(0); expect(kinds).toContain(2);                    // the building is solid, the bushes are foliage (saved as evergreen)
+  // turn it off: the page says so, remembers it, and does not download again after a reload
+  await page.locator('#useAi').uncheck();
+  await expect(page.locator('#aiInfo')).toContainText('Camera AI is off');
+  await page.reload();
+  await expect(page.locator('#useAi')).not.toBeChecked();
+  await expect(page.locator('#aiInfo')).toContainText('Camera AI is off');
+  expect(await page.evaluate(() => window.__scan.ai.state.phase)).toBe('idle');
+  expect(errors).toEqual([]);
+});

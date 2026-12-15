@@ -110,6 +110,10 @@
    "states": ["signedOut", "signedIn"]
   },
   {
+   "id": "scan.cameraAi",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
    "id": "auth.guestMode",
    "states": ["signedOut"]
   },

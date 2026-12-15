@@ -3,8 +3,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const A = window.Astro, O = window.Orient, Sc = window.Scanner, T = window.Tagger, PanoM = window.Pano, SV = window.ScanView, SL = window.ScanLogic, QL = window.QrLogin;
-  const ENV = window.EME_ENV || { key: k => k };
-  const KEY = ENV.key('eme-planner-v1');
+  const ENV = window.EME_ENV || { key: k => k }, KEY = ENV.key('eme-planner-v1');
   const norm = O.norm360;
 
   const readState = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
@@ -13,6 +12,7 @@
   const scanner = new Sc.SkylineScanner(bin);
   const pano = new PanoM.Pano(4, -10, 70);                // low-resolution reference picture, built from the same frames
   const clf = new T.TagModel(planner.tagModel);          // obstruction-type suggester: learns from your tags, kept with your planner data
+  const ai = window.SegRun.mount({ box: $('useAi'), info: $('aiInfo'), key: ENV.key('eme-scan-ai'), scanner });     // camera AI: types from a small neural network
 
   const st = { running: false, paused: false, ori: null, wch: null, absolute: false, autoOffset: null, manualOffset: null,
     prev: null, speed: 0, frames: 0, accepted: 0, last: null, gpsSet: false, tag: null, taught: 0 };
@@ -94,6 +94,7 @@
       st.frames++;
       const f = { data: g.data, W: g.W, H: g.H, fpx, basis, ys };
       const res = frame.accepting(steady) ? frame.accept(f) : null;
+      if (res) ai.submit(f, { ys, W: g.W, H: g.H, fpx, basis, offset: totalOffset() });
       st.last = { basis, W: g.W, H: g.H, fpx, ys, res, steady };
       if (st.fovCal) fov.step(f, steady);
       view.draw();
@@ -429,7 +430,7 @@
     setInterval(panoUi.preview, 1500);
     device.start();
     if (window.Sync) { window.Sync.mountButton($('syncBtn')); window.Sync.start().then(r => { if (r && r.changed) location.reload(); else { device.phoneIn(); device.paint(); } }); }
-    window.__scan = { scanner, st, clf, pano };
+    window.__scan = { scanner, st, clf, pano, ai };
   }
   init();
 })();

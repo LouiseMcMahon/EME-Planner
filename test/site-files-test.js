@@ -14,5 +14,10 @@ check('the serving rule accepts js/vendor js and css, and nothing deeper or of a
 check('config, docs, dotfiles, server, data and other file types are never included', !siteFiles(root).some(f => /package|README|config|\.env|server|data|notes|ps1|hidden|LICENSE|\.map/.test(f)));
 check('the serving rule accepts pages, styles and js/ scripts only', ['/index.html', '/style.css', '/favicon.ico', '/js/a-b.js'].every(p => ALLOWED.test(p)));
 check('the serving rule refuses everything else, and path tricks', ['/', '/server/server.js', '/data/state.json', '/package.json', '/js/../server/server.js', '/js/sub/x.js', '/..%2Fx.html', '/a/b.html', '/.env', '/index.html/', '/x.html\n'].every(p => !ALLOWED.test(p)));
+fs.mkdirSync(path.join(root, 'js', 'vendor', 'ort')); fs.mkdirSync(path.join(root, 'models'));
+for (const f of ['js/vendor/ort/runtime.wasm', 'js/vendor/ort/runtime.js', 'js/vendor/ort/LICENSE.txt', 'js/vendor/ort/notes.md', 'models/net.onnx', 'models/net.bin', 'models/LICENSE.txt']) fs.writeFileSync(path.join(root, f), 'x');
+check('the camera AI runtime (js, wasm) and network (onnx) are included, other file types there are not',
+  siteFiles(root).filter(f => /^(models|js\/vendor\/ort)\//.test(f)).join() === 'js/vendor/ort/LICENSE.txt,js/vendor/ort/runtime.js,js/vendor/ort/runtime.wasm,models/LICENSE.txt,models/net.onnx', siteFiles(root).join());
+check('the serving rule accepts those and nothing deeper', ['/js/vendor/ort/a.wasm', '/js/vendor/ort/a.js', '/models/m.onnx', '/models/LICENSE.txt'].every(p => ALLOWED.test(p)) && ['/models/m.js', '/models/x/m.onnx', '/js/vendor/ort/x/a.wasm', '/js/vendor/ort/a.md', '/models/m.bin', '/models/../server/server.js'].every(p => !ALLOWED.test(p)));
 fs.rmSync(root, { recursive: true });
 if (fail) { console.log(fail + ' FAILED'); process.exit(1); } else console.log('All site-file tests passed');

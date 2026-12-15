@@ -30,7 +30,7 @@
   function typeText(tf, names) {
     if (!tf) return 'type: not enough data yet';
     if (tf.source === 'tag') return 'tagged: ' + names[tf.ty];
-    return 'looks like: ' + names[tf.best] + ' ' + Math.round(tf.conf * 100) + '%' + (tf.ty !== tf.best ? ' (too unsure, will save as solid)' : '');
+    return (tf.source === 'seg' ? 'camera AI: ' : 'looks like: ') + names[tf.best] + ' ' + Math.round(tf.conf * 100) + '%' + (tf.ty !== tf.best ? ' (too unsure, will save as solid)' : tf.unsure ? ' (unsure)' : '');
   }
 
   // Count the directions you tagged and the ones the suggester filled in (by type 0 solid, 1 deciduous, 2 evergreen). types[i] is typeFor(i) or null.

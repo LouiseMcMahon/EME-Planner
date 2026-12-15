@@ -1,10 +1,16 @@
 /* The numbers and tables on data.html, built from the model so the page cannot disagree with what the planner uses.
- * build(w) takes the loaded models ({ Model, Tagger, Link, SkyFeatures, Astro, Atmos, Echo, QsoMap, RainProp, SkedLoss }) and returns { text: { id: string }, html: { id: html } },
+ * build(w) takes the loaded models ({ Model, Tagger, Link, SkyFeatures, Astro, Atmos, Echo, QsoMap, RainProp, SkedLoss, SegType }) and returns { text: { id: string }, html: { id: html } },
  * keyed by the id of the element each result belongs in. The page script (js/data.js) only writes them into the page. */
 (function (root) {
   'use strict';
   const BANDS = [[50, '6 m'], [70, '4 m'], [144, '2 m'], [222, '1.25 m'], [432, '70 cm'], [902, '33 cm'], [1296, '23 cm'], [2304, '13 cm (Americas)'], [2320, '13 cm (Europe)'], [3400, '9 cm'], [5760, '6 cm'], [10368, '3 cm'], [24048, '1.2 cm'], [47088, '6 mm'], [77184, '4 mm']];
   const row = (cells, th) => '<tr>' + cells.map(c => '<' + (th ? 'th' : 'td') + '>' + c + '</' + (th ? 'th' : 'td') + '>').join('') + '</tr>';
+  // The camera AI's limits and sizes (section 7).
+  function aiNumbers(G) {
+    const mb = n => (n / 1e6).toFixed(1), pct = v => Math.round(v * 100);
+    return { aiBand: pct(G.BAND), aiUnsure: pct(G.UNSURE_BELOW), aiFoliage: pct(G.MIN_FOLIAGE_CONF), aiVotes: G.MIN_VOTES, aiSide: G.MODEL.longSide,
+      aiSize: mb(G.MODEL.bytes), aiSize2: mb(G.MODEL.bytes), aiRuntime: mb(G.RUNTIME.bytes), aiRuntime2: mb(G.RUNTIME.bytes) };
+  }
   function part1(w, out) {
     const M = w.Model, T = w.Tagger, Lk = w.Link;
     out.text.vSpec = M.SPEC;
@@ -25,6 +31,7 @@
     out.text.seasonRule = 'leaf from day ' + Z.start + ' to ' + Z.end + ' at ' + Z.refLat + '° latitude; the start is ' + Z.startPerDeg + ' days later and the end ' + Z.endPerDeg + ' days earlier per degree of latitude away from the equator, held at ' + Z.minLat + '° and ' + Z.maxLat + '°';
     out.text.depthList = M.DEPTHS.map(d => d.label.replace(/ \(.*/, '') + ' ' + d.m + ' m').join(', ');
     out.text.tagConf = T.MIN_CONF.map((v, i) => Math.round(v * 100) + '% (' + T.NAMES[i] + ')').join(', ');
+    Object.assign(out.text, aiNumbers(w.SegType));
   }
   function part2(w, out) {
     const M = w.Model;

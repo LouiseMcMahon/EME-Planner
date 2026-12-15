@@ -32,7 +32,7 @@ Anything that blocks the Moon (buildings, hedges, sheds, hills, masts, foliage) 
 
 1. **Paint them.** Drag on the profile chart (with the picture from your phone scan behind it to trace) to set how high the obstructions are in each direction.
 2. **Add blocks.** "From azimuth A to B, height H" for a house or a shed.
-3. **Scan them with your phone.** Turn slowly on the spot with the camera pointed at the skyline and the planner builds the profile as you go, then offers a guess at what each part is made of.
+3. **Scan them with your phone.** Turn slowly on the spot with the camera pointed at the skyline and the planner builds the profile as you go, then offers a guess at what each part is made of. The guess comes from a small image-recognition model that downloads once (about 19 MB) and runs on your phone; it is free for non-commercial use only (see [Data & sources](data.html)).
 
 Foliage is not always a wall. You can mark parts of the profile as deciduous or evergreen foliage, and the planner estimates the loss through it (lower in winter, higher in leaf) and counts it as usable when the loss is small enough.
 

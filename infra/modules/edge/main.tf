@@ -12,7 +12,7 @@ terraform {
 locals {
   has_api    = var.api_domain != ""
   has_domain = var.domain_name != "" && var.acm_certificate_arn != ""
-  csp        = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'"
+  csp        = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'"
 }
 
 data "aws_cloudfront_cache_policy" "optimized" {
