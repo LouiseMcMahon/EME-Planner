@@ -25,8 +25,7 @@
    "paintDepth",
    "profName",
    "profSave",
-   "revConfirm",
-   "showPhoto"
+   "revConfirm"
   ],
   "index.html": [
    "cmpDays",
@@ -54,7 +53,6 @@
   "js/obstructio.js": [
   ],
   "js/env.js": [
-   "sbReset"
   ]
  },
  "routes": []
