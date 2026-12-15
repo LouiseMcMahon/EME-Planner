@@ -75,7 +75,8 @@
   ],
   "js/scanner.js": [
    "test/scan-test.js",
-   "test/scanner-snapshot-test.js"
+   "test/scanner-snapshot-test.js",
+   "test/segtype-test.js"
   ],
   "js/tagger.js": [
    "test/tagger-test.js",
@@ -155,6 +156,10 @@
   "js/qrlogin.js": [
    "test/qrlogin-test.js"
   ],
+  "js/segtype.js": [
+   "test/segtype-test.js",
+   "test/segtype-snapshot-test.js"
+  ],
   "js/analytics.js": [
    "test/analytics-test.js"
   ]
@@ -163,6 +168,7 @@
  "notExecutable": [
   "js/skymap-data.js",
   "js/worldmap-data.js",
-  "js/qrcode-lib.js"
+  "js/qrcode-lib.js",
+  "js/segworker.js"
  ]
 }

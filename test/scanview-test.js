@@ -27,6 +27,11 @@ check('roll: from the camera basis, clamped', near(SV.rollDeg(0), 0, 1e-12) && n
 check('heading text rounds to whole degrees', SV.headingText(359.6, 10.4, -3.5, 'compass: absolute', 12.5) === 'Heading 360°  Pitch 10°  Roll -4°<br>compass: absolute  ·  13°/s'
   || SV.headingText(359.6, 10.4, -3.5, 'compass: absolute', 12.5) === 'Heading 360°  Pitch 10°  Roll -3°<br>compass: absolute  ·  13°/s');
 const NAMES = ['solid', 'deciduous', 'evergreen'];
+check('type text for the camera AI: its own label, confidence, "unsure" when it is, and the fall-back to solid',
+  SV.typeText({ source: 'seg', ty: 2, best: 2, conf: 0.92, unsure: false }, NAMES) === 'camera AI: evergreen 92%'
+  && SV.typeText({ source: 'seg', ty: 2, best: 2, conf: 0.64, unsure: true }, NAMES) === 'camera AI: evergreen 64% (unsure)'
+  && SV.typeText({ source: 'seg', ty: 0, best: 2, conf: 0.55, unsure: true }, NAMES) === 'camera AI: evergreen 55% (too unsure, will save as solid)'
+  && SV.typeText({ source: 'auto', ty: 1, best: 1, conf: 0.9, unsure: true }, NAMES) === 'looks like: deciduous 90% (unsure)');
 check('type text: nothing yet, tagged, confident suggestion, unsure suggestion', SV.typeText(null, NAMES) === 'type: not enough data yet' && SV.typeText({ source: 'tag', ty: 2 }, NAMES) === 'tagged: evergreen'
   && SV.typeText({ source: 'auto', ty: 1, best: 1, conf: 0.834 }, NAMES) === 'looks like: deciduous 83%' && SV.typeText({ source: 'auto', ty: 0, best: 2, conf: 0.5 }, NAMES) === 'looks like: evergreen 50% (too unsure, will save as solid)');
 const c = SV.tagCounts([null, { source: 'tag', ty: 2 }, { source: 'auto', ty: 2 }, { source: 'auto', ty: 1 }, { source: 'auto', ty: 0 }, { source: 'auto', ty: 0 }, null]);

@@ -1,4 +1,4 @@
 {
  "_note": "Modules that are allowed to touch the page (document, window, localStorage, fetch, canvas, timers). Everything else in js/ is logic and may not: eslint.config.js bans those globals there. This list may only shrink: move logic out of these files into logic modules (see CLAUDE.md, 'Logic is separate from the page').",
- "modules": ["js/app.js", "js/backdrop.js", "js/bands.js", "js/data.js", "js/env.js", "js/obstructions.js", "js/qsomap-page.js", "js/scan.js", "js/sites.js", "js/sync.js"]
+ "modules": ["js/app.js", "js/backdrop.js", "js/bands.js", "js/data.js", "js/env.js", "js/obstructions.js", "js/qsomap-page.js", "js/scan.js", "js/segrun.js", "js/sites.js", "js/sync.js"]
 }

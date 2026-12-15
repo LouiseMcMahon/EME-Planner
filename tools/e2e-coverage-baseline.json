@@ -6,7 +6,8 @@
  "js/env.js": 72.9,
  "js/obstructions.js": 85.3,
  "js/qsomap-page.js": 96.4,
- "js/scan.js": 87.2,
+ "js/scan.js": 87.3,
+ "js/segrun.js": 98.5,
  "js/sites.js": 89.7,
  "js/sync.js": 93.6
 }

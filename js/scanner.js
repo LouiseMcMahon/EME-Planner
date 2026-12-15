@@ -6,6 +6,7 @@
   const O = isNode ? require('./orient.js') : root.Orient;
   const P = isNode ? require('./photo.js') : root.Photo;
   const T = isNode ? require('./tagger.js') : root.Tagger;
+  const G = isNode ? require('./segtype.js') : root.SegType;
   const NF = 8;
   const CAP = 30;
 
@@ -29,7 +30,7 @@
       this.bin = bin; this.n = Math.round(360 / bin);
       this.reset();
     }
-    reset() { this.cells = Array.from({ length: this.n }, () => ({ vals: [], lows: 0, fs: new Float32Array(NF), fn: 0, tag: null })); }
+    reset() { this.cells = Array.from({ length: this.n }, () => ({ vals: [], lows: 0, fs: new Float32Array(NF), fn: 0, tag: null, sv: [0, 0, 0] })); }
 
     // Per-column skyline rows for a frame (RGBA data)
     analyze(data, W, H, vmin) { return P.median3(P.skylineRows(data, W, H, vmin)); }
@@ -84,6 +85,24 @@
       return touched;
     }
 
+    // Add a frame's camera AI votes (f.sv = SegType.columnVotes counts, 3 per column, for the same picture as f.ys/basis) to the bins the columns point at.
+    // Separate from addFrame because the network answers a moment after the frame. Totals are halved past G.VOTE_CAP so new frames can still change an old opinion.
+    addVotes(f) {
+      const n = this.n, votes = new Float32Array(n * 3), fr = { ys: f.ys, W: f.W, H: f.H, fpx: f.fpx, basis: f.basis, cx: f.W / 2, cy: f.H / 2 };
+      // Stryker disable next-line EqualityOperator: one more column has no height, its ray is NaN and writes nothing
+      for (let x = 0; x < f.W; x++) {
+        const col = columnRay(fr, x);
+        if (col.down || col.clipped) continue;
+        const b = Math.floor(O.norm360(col.r.az + f.offset) / this.bin) % n;
+        for (let k = 0; k < 3; k++) votes[b * 3 + k] += f.sv[x * 3 + k];
+      }
+      for (let b = 0; b < n; b++) {
+        const sv = this.cells[b].sv;
+        for (let k = 0; k < 3; k++) sv[k] += votes[b * 3 + k];
+        if (sv[0] + sv[1] + sv[2] > G.VOTE_CAP) for (let k = 0; k < 3; k++) sv[k] *= 0.5;
+      }
+    }
+
     // Record a deliberate measurement (e.g. user aimed at the top of an obstruction and tapped)
     markExact(az, el, widthDeg = 10) {
       for (let b = 0; b < this.n; b++) {
@@ -103,29 +122,30 @@
 
     // Average feature vector seen so far in a bin (null until enough frames)
     meanFeat(i) { const c = this.cells[i]; if (c.fn < 3) return null; return Array.from(c.fs, v => v / c.fn); }
-    // Manual tag wins; otherwise the model's suggestion if confident enough; null = no information
-    typeFor(i, model) {
+    // Your tag wins; then the camera AI's votes (if it has seen enough); then the suggester (a classic model); null = no information.
+    // auto = false leaves out both guesses. source: 'tag', 'seg' or 'auto'. unsure = the guess is below the confidence the readout trusts.
+    typeFor(i, model, auto = true) {
       const c = this.cells[i];
       if (c.tag !== null) return { ty: c.tag, source: 'tag', conf: 1 };
+      if (!auto) return null;
+      const d = G.decide(c.sv);
+      if (d) return { ty: d.ty, source: 'seg', conf: d.conf, best: d.best, unsure: d.unsure };
       const f = this.meanFeat(i); if (!f || !model) return null;
       const pr = model.predict(f); return { ty: T.decide(pr), source: 'auto', conf: pr.conf, best: pr.best };
     }
-    // How sure we are of each saved type: 101 = you tagged it, 0..100 = the suggester's confidence in %, -1 = not assessed
+    // How sure we are of each saved type: 101 = you tagged it, 0..100 = the guess's confidence in %, -1 = not assessed
     toConf(model, auto, existing) {
       return Array.from({ length: this.n }, (_, i) => {
         if (this.value(i).el === null) return existing ? (existing[i] == null ? -1 : existing[i]) : -1;
-        const c = this.cells[i];
-        if (c.tag !== null) return 101;
-        if (!auto) return -1;
-        const f = this.meanFeat(i); if (!f || !model) return -1;
-        return Math.round(model.predict(f).conf * 100);
+        const t = this.typeFor(i, model, auto);
+        return t ? (t.source === 'tag' ? 101 : Math.round(t.conf * 100)) : -1;
       });
     }
     // Type per bin for saving. Bins with no scan data keep `existing`; untagged bins use suggestions only if auto is true, else solid.
     toTypes(model, auto, existing) {
       return Array.from({ length: this.n }, (_, i) => {
         if (this.value(i).el === null) return existing ? (existing[i] || 0) : 0;
-        const t = this.typeFor(i, auto ? model : null);
+        const t = this.typeFor(i, model, auto);
         return t ? t.ty : 0;
       });
     }

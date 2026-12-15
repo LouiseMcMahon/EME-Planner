@@ -61,7 +61,7 @@ const qrz = createQrz({ url: process.env.EME_QRZ_URL || 'https://xmldata.qrz.com
 /* ---------- http plumbing ---------- */
 const SEC = {
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY',
-  'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'",
 };
 function send(res, status, body, headers) {
   const isJson = typeof body !== 'string' && !Buffer.isBuffer(body);
@@ -118,7 +118,7 @@ const apiRequest = (req, url) => ({ node: req, method: req.method, path: url.pat
 
 /* ---------- static files (strict allowlist: never the server, data or tests) ---------- */
 const { ALLOWED } = require('./site-files.js');       // top-level *.html and *.css, and js/*.js: new pages are picked up with nothing to add
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.ico': 'image/x-icon' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.ico': 'image/x-icon', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8' };
 function serveStatic(req, res, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') throw err(405, 'method not allowed');
   let p; try { p = decodeURIComponent(url.pathname); } catch (e) { throw err(400, 'bad path'); }

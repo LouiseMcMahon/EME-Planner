@@ -89,8 +89,13 @@ function deploy(env, args) {
   tf(plan.applyArgs);    // on your machine it shows the plan and asks for confirmation
   const out = outputs(plan.dirPath);
   migrate(out.function_names.migrate);
-  const includes = siteFiles().flatMap(f => ['--include', f]);
+  const files = siteFiles(), big = f => /\.(wasm|onnx)$/.test(f), includes = files.filter(f => !big(f)).flatMap(f => ['--include', f]);
   run('aws', ['s3', 'sync', '.', 's3://' + out.site_bucket, '--exclude', '*', ...includes, '--delete']);
+  // The camera AI's runtime and network are large and change rarely: tell browsers and the CDN to keep them for a week, with the right type.
+  for (const [ext, type] of [['wasm', 'application/wasm'], ['onnx', 'application/octet-stream']]) {
+    const own = files.filter(f => f.endsWith('.' + ext)).flatMap(f => ['--include', f]);
+    if (own.length) run('aws', ['s3', 'sync', '.', 's3://' + out.site_bucket, '--exclude', '*', ...own, '--content-type', type, '--cache-control', 'public, max-age=604800']);
+  }
   run('aws', ['cloudfront', 'create-invalidation', '--distribution-id', out.distribution_id, '--paths', '/*']);
   setOutput('site_url', out.site_url);
   setOutput('user_pool_id', out.user_pool_id);
