@@ -31,7 +31,7 @@ check('what is remembered feeds back into shouldAutoStart', T.shouldAutoStart({ 
 check('visibleSteps drops steps whose target is missing, keeps order', JSON.stringify(T.visibleSteps([{ target: '#a' }, { target: '#b' }, { target: '#c' }], s => s !== '#b')) === '[{"target":"#a"},{"target":"#c"}]');
 check('visibleSteps with everything present keeps all', T.visibleSteps(T.STEPS, () => true).length === T.STEPS.length);
 check('every step has a target id, a title, text and a side', T.STEPS.every(s => /^#\w+$/.test(s.target) && s.title && s.text.length > 20 && ['top', 'bottom', 'left', 'right'].includes(s.side)));
-check('the tour has a step for each part of the page', T.STEPS.length === 12 && T.STEPS[0].target === '#sitesCard' && T.STEPS[T.STEPS.length - 1].target === '#dataLink');
+check('the tour has a step for each part of the page', T.STEPS.length === 12 && T.STEPS[0].target === '#sitesCard' && T.STEPS[T.STEPS.length - 1].target === '#menuBtn');
 check('step targets are unique', new Set(T.STEPS.map(s => s.target)).size === T.STEPS.length);
 const all = JSON.stringify([T.WELCOME, T.STEPS, T.LABELS]);
 check('wording says "obstruction", never "tree"', !/\btrees?\b|treeline|treetop/i.test(all) && /obstruction/.test(all));

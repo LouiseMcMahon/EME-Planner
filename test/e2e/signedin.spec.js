@@ -4,10 +4,10 @@ const { test, expect, flow, openSandbox, hosted } = require('./helpers');
 const signedIn = { me: [{ signedIn: true, email: 'amy@example.com' }] };
 
 for (const file of ['index.html', 'bands.html', 'qsomap.html', 'sites.html', 'obstructions.html', 'scan.html']) {
-  test('signed in: ' + file + ' loads with the sync button saying Synced, no guest banner and no errors', flow('pages.load@signedIn'), async ({ page }) => {
+  test('signed in: ' + file + ' loads with the menu saying Synced, no guest banner and no errors', flow('pages.load@signedIn'), async ({ page }) => {
     await hosted(page, signedIn);
     const errors = await openSandbox(page, file);
-    await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
+    await expect(page.locator('#menuBtn')).toHaveAttribute('data-sync', 'synced');
     await expect(page.locator('#guestBar')).toHaveCount(0);
     expect(errors).toEqual([]);
   });

@@ -429,7 +429,7 @@
     store.fillTargets();
     setInterval(panoUi.preview, 1500);
     device.start();
-    if (window.Sync) { window.Sync.mountButton($('syncBtn')); window.Sync.start().then(r => { if (r && r.changed) location.reload(); else { device.phoneIn(); device.paint(); } }); }
+    if (window.Sync) { window.Sync.mountButton($('menuBtn')); window.Sync.start().then(r => { if (r && r.changed) location.reload(); else { device.phoneIn(); device.paint(); } }); }
     window.__scan = { scanner, st, clf, pano, ai };
   }
   init();

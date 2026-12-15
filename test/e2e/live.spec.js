@@ -3,7 +3,7 @@
 // Always in sandbox mode, and the preview holds no real data: it is destroyed when the pull request closes.
 //   live-guest      the API and the security of the edge, as an anonymous visitor
 //   live-signed-in  a real sign-in through Cognito's login page, with a test account made for this run (E2E_LIVE_USER / E2E_LIVE_PASSWORD)
-const { test, expect, openSandbox } = require('./helpers.js');
+const { test, expect, openSandbox, menuItem } = require('./helpers.js');
 
 test.describe('live, not signed in', () => {
   test.skip(({ mode }) => mode !== 'live-guest');
@@ -45,7 +45,7 @@ test.describe('live, not signed in', () => {
   test('a guest page loads with the banner, saves nothing to the account, and has no errors', async ({ page }) => {
     const errors = await openSandbox(page);
     await expect(page.locator('#guestBar')).toContainText('Not saved to an account');
-    await expect(page.locator('#syncBtn')).toHaveText('☁ Not saved: sign in');
+    await expect(page.locator('#menuBtn')).toHaveAttribute('data-sync', 'guest');
     expect(errors.filter(e => !/status of 401/.test(e))).toEqual([]);
   });
 });
@@ -62,7 +62,7 @@ async function signIn(page) {
   await expect(page).toHaveURL(/\/(\?|#|$)/);
 }
 
-const synced = page => expect(page.locator('#syncBtn')).toHaveText('☁ Synced', { timeout: 20000 });
+const synced = page => expect(page.locator('#menuBtn')).toHaveAttribute('data-sync', 'synced', { timeout: 20000 });
 const signedIn = async page => (await (await page.request.get('auth/me')).json()).signedIn;
 
 // A change is saved to the account (the database), so a browser with nothing stored gets it back from the server.
@@ -88,7 +88,7 @@ async function profileRoundTrip(page) {
 
 // The account panel shows who is signed in and that no QRZ login is saved; the session cookies are invisible to page scripts.
 async function accountPanel(page) {
-  await page.locator('#syncBtn').click();
+  await menuItem(page, 'menuAccount');
   await expect(page.locator('#accountPanel')).toContainText('Signed in as ' + user);
   await expect(page.locator('#acctQrz')).toHaveText('No QRZ login saved. Add your own to look up callsigns.');
   await page.locator('#acctClose').click();
@@ -110,8 +110,7 @@ test.describe('live, signed in', () => {
     await profileRoundTrip(page);
     await accountPanel(page);
     page.once('dialog', d => d.accept());
-    await expect(page.locator('#signOutBtn')).toBeVisible();
-    await page.locator('#signOutBtn').click();
+    await menuItem(page, 'menuSignOut');
     await expect.poll(() => signedIn(page)).toBe(false);
     expect(errors).toEqual([]);
   });
@@ -122,7 +121,7 @@ test.describe('live, signed in', () => {
     await page.goto('index.html?sandbox=1');
     await synced(page);
     page.on('dialog', d => d.accept());
-    await page.locator('#syncBtn').click();
+    await menuItem(page, 'menuAccount');
     await page.locator('#acctDelete').click();
     await expect.poll(() => signedIn(page), { timeout: 20000 }).toBe(false);
     await page.goto('auth/login');

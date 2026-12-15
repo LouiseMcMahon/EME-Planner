@@ -17,5 +17,5 @@
   }
   $('table').addEventListener('change', e => { const t = e.target, f = +t.dataset.f; if (f) mutate(S => BT.edit(S, f, t.dataset.k, t.value, ctx)); });
   render();
-  if (window.Sync) { window.Sync.mountButton($('syncBtn')); window.Sync.start().then(r => { if (r && r.changed) render(); }); }
+  if (window.Sync) { window.Sync.mountButton($('menuBtn')); window.Sync.start().then(r => { if (r && r.changed) render(); }); }
 })();

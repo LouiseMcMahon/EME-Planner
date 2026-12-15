@@ -21,6 +21,8 @@ const qrzExpired = e => /session|invalid/i.test(e) && !/not found/i.test(e);
 const lookupError = e => (/not found/i.test(e) ? err(404, 'Callsign not found on QRZ') : err(502, 'QRZ error: ' + e.slice(0, 80)));
 
 function createQrz({ url, fetchFn = fetch }) {
+  // QRZ takes the password in the request's query string, so it must only ever travel over https (a loopback address is allowed for tests).
+  if (!/^https:\/\//i.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])[:/]/i.test(url)) throw new Error('the QRZ url must be https');
   const sessions = new Map(), cache = new Map();                       // sessions: username -> key;  cache: username|call -> { t, v }
   async function get(query) {
     const r = await fetchFn(url + '?' + query, { signal: AbortSignal.timeout(10000), headers: { 'User-Agent': 'eme-planner/1.0' } });
