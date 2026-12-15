@@ -148,6 +148,9 @@
   "js/bandtable.js": [
    "test/bandtable-test.js",
    "test/bandtable-snapshot-test.js"
+  ],
+  "js/authflow.js": [
+   "test/authflow-test.js"
   ]
  },
  "pending": [],

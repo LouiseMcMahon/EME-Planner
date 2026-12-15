@@ -1,5 +1,4 @@
-const { test, expect } = require('@playwright/test');
-const { openSandbox, fill, choose, noBadText } = require('./helpers');
+const { test, expect, openSandbox, fill, choose, noBadText } = require('./helpers');
 // The obstruction page and the sites page, in the sandbox (own storage): painting, blocks, foliage settings, import/export, site management.
 
 test('obstruction page: paint, add a block, set foliage depth', async ({ page }) => {

@@ -84,7 +84,7 @@ The page called **Data & sources** (the link at the top of the app, or `data.htm
 
 ## Your data stays yours
 
-Everything is stored in your browser, or on your own computer if you run the backend. Nothing is uploaded anywhere. The only things that ever leave your machine are optional: a callsign lookup on QRZ if you set it up (only the callsign is sent), and the Faraday estimate, which downloads NOAA's public ionosphere maps (nothing about you is sent). Add `?sandbox=1` to the address to try things out in a completely separate scratch copy.
+Everything is stored in your browser, or on your own computer if you run the backend. Nothing is uploaded anywhere. The only things that ever leave your machine are optional: a callsign lookup on QRZ if you set it up (only the callsign is sent), and the Faraday estimate, which downloads NOAA's public ionosphere maps (nothing about you is sent). Add `?sandbox=1` to the address to try things out in a completely separate scratch copy. A hosted version with accounts is being built (not live yet): without an account it keeps everything in your browser too, and the [Data & sources page](data.html) says what an account would store.
 
 ## More
 
