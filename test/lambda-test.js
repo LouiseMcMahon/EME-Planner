@@ -103,8 +103,45 @@ async function sandboxAndErrors() {
   check('unexpected error -> 500 with no detail leaked', all(r.statusCode === 500, j(r).error === 'server error', !r.body.includes('boom'), seen.includes('boom')));
 }
 
+// Phone sign-in by QR code: the API keeps the sealed sign-in under a short code (a fake store here) and hands it over once, without a sign-in.
+async function handoffGroup() {
+  const rows = new Map(), crypto = require('crypto');
+  const hStore = { dataset: async uid => Object.assign({}, await store.dataset(uid), { putHandoff: async h => { rows.set(h.codeHash, h); } }), takeHandoff: async hash => { const r = rows.get(hash); rows.delete(hash); return r ? r.sealed : null; } };
+  const authH = Object.assign({}, auth, { handoffSeal: async () => ({ status: 200, body: { sealed: 'S'.repeat(40), expiresIn: 120 } }), handoffRedeem: async () => ({ status: 200, body: { ok: true } }) });
+  const h = createLambdaHandler({ auth: authH, origin: ORIGIN, store: hStore, qrz, iono: async () => ({}) });
+  const sealed = 'A'.repeat(300);
+  let r = await h(ev('POST', '/api/handoff', { body: { sealed } }));
+  check('handoff: making a code needs a sign-in', r.statusCode === 401);
+  r = await h(ev('POST', '/api/handoff', { user: 'alice', body: { sealed } }));
+  const code = j(r).code;
+  check('handoff: a short random code, valid for 120 s, and only its hash is kept', all(r.statusCode === 200, /^[A-Za-z0-9_-]{22}$/.test(code), j(r).expiresIn === 120,
+    rows.size === 1, rows.has(crypto.createHash('sha256').update(code).digest('hex')), !rows.has(code), Math.abs([...rows.values()][0].expiresAt - Date.now() - 120000) < 5000));
+  for (const bad of [{}, { sealed: 5 }, { sealed: 'short' }, { sealed: 'x'.repeat(8001) }, { sealed: 'has space ' + 'a'.repeat(30) }]) {
+    r = await h(ev('POST', '/api/handoff', { user: 'alice', body: bad }));
+    check('handoff: a bad sealed value -> 400 (' + JSON.stringify(bad).slice(0, 20) + ')', r.statusCode === 400);
+  }
+  r = await h(ev('GET', '/api/handoff', { user: 'alice' }));
+  check('handoff: only POST', r.statusCode === 404);
+  r = await h(ev('POST', '/api/handoff/take', { body: { code } }));
+  check('handoff: the phone takes the sealed sign-in with no sign-in, once', all(r.statusCode === 200, j(r).sealed === sealed));
+  r = await h(ev('POST', '/api/handoff/take', { body: { code } }));
+  check('handoff: a second take -> 404 with a plain message', all(r.statusCode === 404, /run out or was already used/.test(j(r).error)));
+  for (const bad of [{}, { code: 5 }, { code: 'short' }, { code: code + 'x' }]) {
+    r = await h(ev('POST', '/api/handoff/take', { body: bad }));
+    check('handoff: a bad code -> 400', r.statusCode === 400);
+  }
+  r = await h(ev('POST', '/api/handoff/take', { body: { code }, headers: { 'X-EME-Request': '', Origin: 'https://evil.example' } }));
+  check('handoff: taking is refused from another site', r.statusCode === 403);
+  r = await h(ev('POST', '/auth/handoff/seal', { user: 'alice' }));
+  check('handoff: /auth/handoff/seal and /redeem are routed to the sign-in service', all(r.statusCode === 200, j(r).sealed.length === 40, (await h(ev('POST', '/auth/handoff/redeem', { body: {} }))).statusCode === 200));
+  r = await handler(ev('POST', '/api/handoff/take', { body: { code } }));
+  check('handoff: a server without it (no takeHandoff) answers -> 401 (no public route)', r.statusCode === 401);
+  r = await handler(ev('POST', '/api/handoff', { user: 'alice', body: { sealed } }));
+  check('handoff: a store without it -> 501', r.statusCode === 501);
+}
+
 (async () => {
-  await publicAndAuth(); await stateGroup(); await scanGroup(); await photoGroup(); await csrf(); await sandboxAndErrors();
+  await handoffGroup(); await publicAndAuth(); await stateGroup(); await scanGroup(); await photoGroup(); await csrf(); await sandboxAndErrors();
   fs.rmSync(dir, { recursive: true, force: true });
   if (fail) { console.log(fail + ' FAILED'); process.exit(1); } else console.log('All Lambda tests passed');
 })().catch(e => { console.error(e); process.exit(1); });

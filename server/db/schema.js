@@ -66,4 +66,13 @@ const qrzCreds = pgTable('qrz_creds', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-module.exports = { users, datasets, state, stateBackup, scans, photos, qrzCreds };
+// A phone sign-in waiting to be scanned (one per user, replaced each time a new QR code is shown). Only a hash of the code in the QR is kept, and the sealed
+// sign-in (opaque here: only the sign-in service holds the key). Deleted when used; also gone when it expires or the account is deleted.
+const handoffs = pgTable('handoffs', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, cascade),
+  codeHash: text('code_hash').notNull().unique(),
+  sealed: text('sealed').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
+module.exports = { users, datasets, state, stateBackup, scans, photos, qrzCreds, handoffs };

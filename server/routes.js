@@ -13,6 +13,7 @@
 const crypto = require('crypto');
 const { validHorizon, validState, isObj, finite } = require('./validate.js');
 const { httpError: err } = require('./errors.js');
+const HANDOFF_SECONDS = 120, SEALED = /^[A-Za-z0-9_-]{20,8000}$/, CODE = /^[A-Za-z0-9_-]{22}$/;
 const MAX_SCANS = 500, MAX_PHOTO = 4 * 1024 * 1024, MAX_PHOTOS = 300;
 const CALLSIGN = /^[A-Z0-9]{1,4}\/?[A-Z0-9]{1,8}(\/[A-Z0-9]{1,4})?$/;
 
@@ -84,7 +85,26 @@ async function routeSandboxReset({ D }) {
   return ok({ ok: true });
 }
 
-function createApi({ authorise, qrz, iono, publicIonosphere = false, ping = {}, deleteAccount = null }) {
+const sha256 = text => crypto.createHash('sha256').update(text).digest('hex');
+// Phone sign-in by QR code. A signed-in browser hands over the sealed sign-in (made by /auth/handoff/seal; opaque here) and gets a short random code for the QR.
+async function postHandoff({ req, D }) {
+  if (!D.putHandoff) throw err(501, 'not available on this server');
+  const b = await req.json();
+  if (typeof b.sealed !== 'string' || !SEALED.test(b.sealed)) throw err(400, 'sealed sign-in required');
+  const code = crypto.randomBytes(16).toString('base64url');
+  await D.putHandoff({ codeHash: sha256(code), sealed: b.sealed, expiresAt: Date.now() + HANDOFF_SECONDS * 1000 });
+  return ok({ code, expiresIn: HANDOFF_SECONDS });
+}
+// The phone, not yet signed in, trades the code from the QR for the sealed sign-in. Works once.
+async function takeHandoffRoute(takeHandoff, req) {
+  const b = await req.json();
+  if (typeof b.code !== 'string' || !CODE.test(b.code)) throw err(400, 'code required');
+  const sealed = await takeHandoff(sha256(b.code));
+  if (!sealed) throw err(404, 'This QR code has run out or was already used. Show a new one.');
+  return ok({ sealed });
+}
+
+function createApi({ authorise, qrz, iono, publicIonosphere = false, ping = {}, deleteAccount = null, takeHandoff = null }) {
   async function routeIonosphere() {
     // global public maps only: nothing about the user is sent to NOAA.
     try { return ok(await iono()); } catch (e) { throw err(502, 'ionosphere data unavailable: ' + (e.message || e)); }
@@ -118,13 +138,20 @@ function createApi({ authorise, qrz, iono, publicIonosphere = false, ping = {}, 
   // [method or null for any, path pattern, handler]; the first match wins. A path with a method nobody handles is "not found".
   const ROUTES = [
     ['GET', /^\/api\/ionosphere$/, routeIonosphere], ['GET', /^\/api\/qrz$/, routeQrz], ['DELETE', /^\/api\/sandbox$/, routeSandboxReset],
-    ['PUT', /^\/api\/qrz\/credentials$/, putQrzCreds], ['DELETE', /^\/api\/qrz\/credentials$/, deleteQrzCreds], ['DELETE', /^\/api\/account$/, routeAccount],
+    ['PUT', /^\/api\/qrz\/credentials$/, putQrzCreds], ['DELETE', /^\/api\/qrz\/credentials$/, deleteQrzCreds], ['DELETE', /^\/api\/account$/, routeAccount], ['POST', /^\/api\/handoff$/, postHandoff],
     [null, /^\/api\/state$/, routeState], [null, /^\/api\/scans$/, routeScans],
     [null, /^\/api\/photos\/([a-z0-9]{1,40})$/, routePhoto], [null, /^\/api\/scans\/([a-z0-9]{1,40})$/, routeScan]
   ];
+  // The few routes that need no sign-in: ping, the public ionosphere maps (the hosted version) and a phone taking the sealed sign-in from a QR code.
+  function publicRoute(req) {
+    const is = (method, path) => req.method === method && req.path === path;
+    if (is('GET', '/api/ping')) return () => ok(Object.assign({ ok: true, service: 'eme-planner' }, ping));
+    if (publicIonosphere && is('GET', '/api/ionosphere')) return routeIonosphere;
+    return takeHandoff && is('POST', '/api/handoff/take') ? () => takeHandoffRoute(takeHandoff, req) : null;
+  }
   return async function handle(req) {
-    if (req.path === '/api/ping' && req.method === 'GET') return ok(Object.assign({ ok: true, service: 'eme-planner' }, ping));
-    if (publicIonosphere && req.path === '/api/ionosphere' && req.method === 'GET') return routeIonosphere();
+    const open = publicRoute(req);
+    if (open) return open();
     const D = await authorise(req);
     for (const [method, pattern, handler] of ROUTES) {
       const m = pattern.exec(req.path);

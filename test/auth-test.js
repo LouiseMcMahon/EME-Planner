@@ -19,7 +19,7 @@ const verifyId = async t => { if (t !== 'ID') throw new Error('bad id token'); r
 const verifyAccess = async t => { if (!/^AT/.test(t)) throw new Error('bad access token'); return { sub: 'user-1', token_use: 'access' }; };
 const auth = createAuth({ origin: ORIGIN, cognitoDomain: DOMAIN, clientId: 'cid', clientSecret: 'sec', cookieKey: KEY, verifyId, verifyAccess, fetchFn, now: () => clock });
 
-const reqOf = (method, path, { query = '', cookies = [], headers = {} } = {}) => ({ method, path, query: new URLSearchParams(query), headers: Object.assign({ cookie: cookies.join('; ') }, headers) });
+const reqOf = (method, path, { query = '', cookies = [], headers = {}, body = {} } = {}) => ({ method, path, query: new URLSearchParams(query), headers: Object.assign({ cookie: cookies.join('; ') }, headers), json: async () => body });
 const jar = cookies => cookies.filter(c => !/Max-Age=0/.test(c)).map(c => c.split(';')[0]);
 const named = (cookies, name) => cookies.find(c => c.startsWith(name + '='));
 const loginState = async () => {
@@ -106,6 +106,42 @@ async function sessionSteps() {
   return cookies;
 }
 
+// Signing a phone in from a QR code: the signed-in browser gets its sign-in sealed, the phone hands it back and gets its own cookies.
+async function handoffSteps(cookies) {
+  let r = await auth.handoffSeal(reqOf('POST', '/auth/handoff/seal', { cookies }));
+  const sealed = r.body.sealed;
+  check('seal: a signed-in browser gets a sealed sign-in that lasts two minutes', all(r.status === 200, r.body.expiresIn === 120, typeof sealed === 'string', !r.cookies));
+  check('the sealed sign-in hides the refresh token', !Buffer.from(sealed, 'base64url').toString('latin1').includes('RT1') && !sealed.includes('RT1'));
+  const open = JSON.parse(C.open(KEY, 'eme-handoff', sealed));
+  check('it holds the refresh token and an expiry 120 s from now', all(open.rt === 'RT1', open.exp === clock + 120000));
+  check('it cannot be pasted in as a cookie', C.open(KEY, C.NAMES.refresh, sealed) === null);
+  const refused = async (req, fn = auth.handoffSeal) => { try { await fn(req); return null; } catch (e) { return e.status; } };
+  check('seal: no cookies -> 401', (await refused(reqOf('POST', '/auth/handoff/seal'))) === 401);
+  check('seal: a forged access cookie -> 401', (await refused(reqOf('POST', '/auth/handoff/seal', { cookies: ['__Host-eme_at=forged', cookies.find(c => c.startsWith(C.NAMES.refresh))] }))) === 401);
+  check('seal: with only the refresh cookie (access ran out) -> 401', (await refused(reqOf('POST', '/auth/handoff/seal', { cookies: cookies.filter(c => !c.startsWith(C.NAMES.access)) }))) === 401);
+  check('seal: with no refresh cookie -> 401', (await refused(reqOf('POST', '/auth/handoff/seal', { cookies: cookies.filter(c => !c.startsWith(C.NAMES.refresh)) }))) === 401);
+  refreshReply = { ok: true, json: { id_token: 'ID', access_token: 'AT9', expires_in: 3600 } }; calls = [];
+  r = await auth.handoffRedeem(reqOf('POST', '/auth/handoff/redeem', { body: { sealed } }));
+  check('redeem: the phone gets its own session cookies', all(r.status === 200, r.body.signedIn === true, r.body.email === 'amy@example.com', named(r.cookies, C.NAMES.access).startsWith('__Host-eme_at=AT9;'),
+    C.open(KEY, C.NAMES.refresh, named(r.cookies, C.NAMES.refresh).split(';')[0].split('=')[1]) === 'RT1', calls[0].body.refresh_token === 'RT1'));
+  clock += 119000;
+  r = await auth.handoffRedeem(reqOf('POST', '/auth/handoff/redeem', { body: { sealed } }));
+  check('redeem: still works just before it runs out', r.status === 200);
+  clock += 1000;
+  r = await auth.handoffRedeem(reqOf('POST', '/auth/handoff/redeem', { body: { sealed } }));
+  check('redeem: after two minutes -> 400 with no cookies', all(r.status === 400, /run out/.test(r.body.error), !r.cookies));
+  clock -= 120000;
+  for (const [what, body] of [['nothing', {}], ['a number', { sealed: 5 }], ['garbage', { sealed: 'abc' }], ['a refresh cookie', { sealed: C.seal(KEY, C.NAMES.refresh, 'RT1') }],
+    ['another cookie key', { sealed: C.seal(crypto.randomBytes(32), 'eme-handoff', JSON.stringify({ rt: 'RT1', exp: clock + 5000 })) }], ['no token', { sealed: C.seal(KEY, 'eme-handoff', JSON.stringify({ exp: clock + 5000 })) }],
+    ['not JSON', { sealed: C.seal(KEY, 'eme-handoff', 'x') }]]) {
+    r = await auth.handoffRedeem(reqOf('POST', '/auth/handoff/redeem', { body }));
+    check('redeem: ' + what + ' -> 400, no cookies', all(r.status === 400, !r.cookies));
+  }
+  refreshReply = { ok: false, json: { error: 'invalid_grant' } };
+  r = await auth.handoffRedeem(reqOf('POST', '/auth/handoff/redeem', { body: { sealed } }));
+  check('redeem: a refresh token Cognito no longer accepts (signed out meanwhile) -> 400, no cookies', all(r.status === 400, !r.cookies));
+}
+
 async function refreshAndLogout(cookies) {
   refreshReply = { ok: true, json: { id_token: 'ID', access_token: 'AT2', expires_in: 3600 } }; calls = [];
   let r = await auth.refresh(reqOf('POST', '/auth/refresh', { cookies }));
@@ -139,6 +175,6 @@ function csrfAndCookies() {
 
 (async () => {
   await loginStep(); await callbackStep(); await callbackFailures(); await replay();
-  await refreshAndLogout(await sessionSteps()); csrfAndCookies();
+  const jarOfCookies = await sessionSteps(); await handoffSteps(jarOfCookies); await refreshAndLogout(jarOfCookies); csrfAndCookies();
   if (fail) { console.log(fail + ' FAILED'); process.exit(1); } else console.log('All sign-in tests passed');
 })().catch(e => { console.error(e); process.exit(1); });
