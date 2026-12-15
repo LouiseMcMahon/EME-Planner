@@ -170,6 +170,25 @@ test('moving through time: timeline click, window row click, slider and sky read
   expect(errors).toEqual([]);
 });
 
+test('timeline calendar: start on a future date, and back to today', flow('planner.timeNav'), async ({ page }) => {
+  const errors = await openSandbox(page);
+  const input = page.locator('#startDate'), today = await input.inputValue();
+  expect(today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(await input.getAttribute('min')).toBe(today);
+  const future = String(+today.slice(0, 4) + 1) + today.slice(4);
+  await input.fill(future);
+  await expect(input).toHaveValue(future);
+  await expect(page.locator('#atTime')).not.toHaveText('');
+  const future0 = await page.locator('#skyDay').innerText();
+  await page.locator('#startToday').click();
+  await expect(input).toHaveValue(today);
+  await expect(page.locator('#skyDay')).not.toHaveText(future0);
+  await input.fill(future);
+  await page.locator('#nowBtn').click();
+  await expect(input).toHaveValue(today);
+  expect(errors).toEqual([]);
+});
+
 test('sites: save the working profile, compare, use and delete', flow('planner.siteProfiles'), async ({ page }) => {
   const errors = await openSandbox(page);
   page.on('dialog', d => (d.type() === 'prompt' ? d.accept('Back garden') : d.accept()));

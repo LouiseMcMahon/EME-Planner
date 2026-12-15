@@ -7,7 +7,7 @@ const check = (name, ok, extra) => { if (!ok) fail++; console.log((ok ? 'PASS ' 
 const d = AS.defaults();
 check('defaults: JT65A comparison, UTC, 14 days, no sites', d.link.mode === 'jt65a' && d.tz === 'utc' && d.days === 14 && d.sites.length === 0 && d.dxSel === -1);
 check('defaults: every field', JSON.stringify(Object.assign({}, d, { horizon: null })) === JSON.stringify({ lat: 52, lon: -1, freq: 144, minEl: 0, margin: 1, sunKeep: 15, days: 14, tz: 'utc', horizon: null, stations: [], dxSel: -1, dxMinEl: 0, brush: 10,
-  sites: [], activeSite: null, beam: 0, faraday: false, ants: {}, link: { mode: 'jt65a', partner: 'base', bw: 50, snr: 3, pGain: 30, pPw: 500 }, maxLoss: 3, season: 'auto', lossTable: {}, tagModel: null }));
+  sites: [], activeSite: null, beam: 0, faraday: false, ants: {}, link: { mode: 'jt65a', partner: 'base', bw: 50, snr: 3, pGain: 30, pPw: 500 }, startDate: '', maxLoss: 3, season: 'auto', lossTable: {}, tagModel: null }));
 check('defaults are fresh objects each time', AS.defaults().link !== d.link && AS.defaults().horizon !== d.horizon);
 check('fromSaved(null) is the defaults', JSON.stringify(AS.fromSaved(null)) === JSON.stringify(AS.defaults()));
 check('fromSaved fills in what an old save lacks', AS.fromSaved({ lat: 40 }).lat === 40 && AS.fromSaved({ lat: 40 }).days === 14);
@@ -43,8 +43,18 @@ check('local time offset is the browser one (and zero for UTC)', AS.time.offset(
 process.env.TZ = 'Asia/Kolkata';
 check('local zone: offset, day start at local midnight, time and date', AS.time.offset('local') === 19800000 && AS.time.dayStart(t, 'local') === Date.UTC(2026, 11, 11, 18, 30) && AS.time.dayStart(Date.UTC(2026, 11, 12, 20), 'local') === Date.UTC(2026, 11, 12, 18, 30)
   && AS.time.hhmm(t, 'local') === '19:15' && AS.time.date(Date.UTC(2026, 11, 12, 20), 'local') === 'Sun 13 Dec' && AS.time.date(Date.UTC(2026, 11, 12, 20), 'utc') === 'Sat 12 Dec');
+check('local zone: a typed day starts at local midnight and is shown the same way', AS.time.parseDay('2026-12-13', 'local') === Date.UTC(2026, 11, 12, 18, 30) && AS.time.isoDate(Date.UTC(2026, 11, 12, 20), 'local') === '2026-12-13' && AS.time.isoDate(Date.UTC(2026, 11, 12, 20), 'utc') === '2026-12-12');
 process.env.TZ = 'UTC';
 check('time of day is zero padded', AS.time.hhmm(Date.UTC(2026, 0, 1, 3, 5), 'utc') === '03:05');
+check('isoDate: zero padded year-month-day', AS.time.isoDate(Date.UTC(2026, 0, 5, 23, 59), 'utc') === '2026-01-05' && AS.time.isoDate(Date.UTC(2026, 11, 31), 'utc') === '2026-12-31');
+check('parseDay: a real day gives its start, anything else gives nothing', AS.time.parseDay('2027-03-04', 'utc') === Date.UTC(2027, 2, 4)
+  && ['', undefined, null, '2027-3-4', '2027-02-30', '2027-13-01', 'x2027-03-04', '2027-03-04x', '2027-03-04 '].every(s => AS.time.parseDay(s, 'utc') === undefined));
+{
+  const now = Date.UTC(2026, 11, 15, 13), today = Date.UTC(2026, 11, 15), start = startDate => AS.time.startFor({ tz: 'utc', startDate }, now);
+  check('startFor: no date, a bad date or a past date starts today', start('') === today && start(undefined) === today && start('nonsense') === today && start('2026-12-14') === today && start('2020-01-01') === today);
+  check('startFor: today and a future day start on that day', start('2026-12-15') === today && start('2027-06-01') === Date.UTC(2027, 5, 1));
+  check('startFor: limited to ten years ahead', start('2060-01-01') === today + AS.MAX_AHEAD * AS.DAY && start('2036-12-12') === Date.UTC(2036, 11, 12) && start('2036-12-13') === today + AS.MAX_AHEAD * AS.DAY);
+}
 check('clamp', AS.clamp(5, 0, 3) === 3 && AS.clamp(-1, 0, 3) === 0 && AS.clamp(2, 0, 3) === 2);
 
 // ---- DX stations ----

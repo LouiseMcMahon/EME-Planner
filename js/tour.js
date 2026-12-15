@@ -15,7 +15,7 @@
     { target: '#nowCard', title: 'Right now', side: 'bottom', text: 'Where the Moon is at the chosen time, how noisy the sky behind it is, and a plain verdict. Jump to now returns to the present.' },
     { target: '#linkCard', title: 'Link budget', side: 'top', text: 'Can a QSO happen at all? Choose a mode and a partner station to see the margin for your antenna, power and the current Moon distance.' },
     { target: '#skyCard', title: 'Sky chart', side: 'top', text: 'The Moon’s path across your sky over the top edge of your obstructions, on top of the hot and cold parts of the sky. Drag the time slider to move along it.' },
-    { target: '#timelineCard', title: 'Timeline', side: 'top', text: 'Every usable window over the coming days. Click a day or a time to jump to it.' },
+    { target: '#timelineCard', title: 'Timeline', side: 'top', text: 'Every usable window over the coming days. Click a day or a time to jump to it, or pick a start date to plan further ahead.' },
     { target: '#passCard', title: 'My usable windows', side: 'top', text: 'The same windows as a table, with how long each lasts and how good the sky is.' },
     { target: '#obsLink', title: 'Describe your obstructions', side: 'bottom', text: 'The windows are only as good as your obstruction profile. Scan it with your phone camera or draw it by hand here. Scans should say when they were taken, because foliage changes the profile through the year.' },
     { target: '#dataLink', title: 'Where the numbers come from', side: 'bottom', text: 'Every figure is explained here: its source, how it is calculated, what is assumed and what has not been verified.' },
