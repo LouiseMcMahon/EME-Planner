@@ -119,3 +119,6 @@ tr.activesite td { background: #12263a; }
 .tbtn input:focus-visible + span { outline: 2px solid #3b82f6; outline-offset: 2px; }
 canvas.clickable { cursor: crosshair; }
 .maprd { min-height: 2.6em; }
+.sitefoot { margin: 24px 0 0; padding: 12px 18px; border-top: 1px solid var(--line); color: var(--dim); font-size: 12px; text-align: center; }
+.sitefoot a { color: inherit; }
+.sitefoot .ghicon { vertical-align: -2px; margin-right: 3px; }
