@@ -26,10 +26,19 @@ async function startScanner(page) {
   const errors = await openSandbox(page, 'scan.html');
   await page.locator('#startBtn').click();
   await expect(page.locator('#live')).toBeVisible();
-  await page.evaluate(() => { const send = () => { const e = new Event('deviceorientationabsolute'); Object.assign(e, { alpha: 90, beta: 90, gamma: 0 }); window.dispatchEvent(e); }; send(); setInterval(send, 200); });
+  await page.evaluate(() => { const send = () => { const e = new Event('deviceorientationabsolute'); Object.assign(e, { alpha: window.__alpha === undefined ? 90 : window.__alpha, beta: 90, gamma: 0 }); window.dispatchEvent(e); }; send(); setInterval(send, 200); });
   await expect(page.locator('#hud')).toContainText('Heading', { timeout: 10000 });
   return errors;
 }
+
+test('scanner: turning round paints the panorama preview and says how much is pictured', flow('scan.readouts'), async ({ page }) => {
+  const errors = await startScanner(page);
+  // turn on the spot, a few degrees at a time, so the view keeps moving and new frames are added
+  await page.evaluate(() => { let a = 90; setInterval(() => { a = (a + 12) % 360; window.__alpha = a; }, 150); });
+  await expect(page.locator('#panoInfo')).toContainText(/Panorama: \d+% of the 0–40° band pictured so far/, { timeout: 20000 });
+  await expect(page.locator('#panoPrev')).toBeVisible();
+  expect(errors).toEqual([]);
+});
 
 test('scanner: calibrate on a landmark, mark an obstruction and measure the field of view', flow('scan.calibrate'), async ({ page }) => {
   const errors = await startScanner(page);
