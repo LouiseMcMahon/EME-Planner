@@ -8,11 +8,13 @@
  *   publicIonosphere: answer GET /api/ionosphere without signing in (the hosted version: it is global public data, so guests can use the Faraday estimate)
  *   ping:      extra fields for GET /api/ping, e.g. { auth: 'session' } so the page knows to sign in with cookies instead of a token
  *   deleteAccount: async (D) => ..., enables DELETE /api/account (the hosted version)
+ *   findShare: async (code) => { share, state } or null, enables GET /api/shared/<code> without signing in (the page someone shared, see share.js)
  * The QRZ login is the signed-in user's own: D.getQrzCreds() / putQrzCreds() / deleteQrzCreds().
  * A body that is an object is sent as JSON; a Buffer is sent as is. Errors carry .status (errors.js). */
 const crypto = require('crypto');
 const { validHorizon, validState, isObj, finite } = require('./validate.js');
 const { httpError: err } = require('./errors.js');
+const Share = require('./share.js');
 const HANDOFF_SECONDS = 120, SEALED = /^[A-Za-z0-9_-]{20,8000}$/, CODE = /^[A-Za-z0-9_-]{22}$/;
 const MAX_SCANS = 500, MAX_PHOTO = 4 * 1024 * 1024, MAX_PHOTOS = 300;
 const CALLSIGN = /^[A-Z0-9]{1,4}\/?[A-Z0-9]{1,8}(\/[A-Z0-9]{1,4})?$/;
@@ -85,6 +87,26 @@ async function routeSandboxReset({ D }) {
   return ok({ ok: true });
 }
 
+// The signed-in owner's shareable sked page (one per dataset). Saving again keeps the same link; deleting it stops sharing.
+async function putShare({ req, D }) {
+  const o = Share.readOptions(await req.json());
+  if (o.error) throw err(400, o.error);
+  return ok({ share: await D.putShare(o) });
+}
+const routeShare = ctx => byMethod(ctx, {
+  GET: async ({ D }) => ok({ share: await D.getShare() }),
+  PUT: putShare,
+  DELETE: async ({ D }) => { await D.deleteShare(); return ok({ ok: true }); },
+});
+// What anyone holding the link may see: the owner's station and radio figures, nothing else (share.js). No sign-in.
+async function routeShared(findShare, code) {
+  const found = Share.CODE.test(code) && await findShare(code);
+  if (!found) throw err(404, 'This link is not active. Ask the person who sent it for a new one.');
+  const view = Share.publicView(found.state.data, found.share);
+  if (!view) throw err(404, 'This person has not saved a station yet.');
+  return ok(view);
+}
+
 const sha256 = text => crypto.createHash('sha256').update(text).digest('hex');
 // Phone sign-in by QR code. A signed-in browser hands over the sealed sign-in (made by /auth/handoff/seal; opaque here) and gets a short random code for the QR.
 async function postHandoff({ req, D }) {
@@ -104,7 +126,7 @@ async function takeHandoffRoute(takeHandoff, req) {
   return ok({ sealed });
 }
 
-function createApi({ authorise, qrz, iono, publicIonosphere = false, ping = {}, deleteAccount = null, takeHandoff = null }) {
+function createApi({ authorise, qrz, iono, publicIonosphere = false, ping = {}, deleteAccount = null, takeHandoff = null, findShare = null }) {
   async function routeIonosphere() {
     // global public maps only: nothing about the user is sent to NOAA.
     try { return ok(await iono()); } catch (e) { throw err(502, 'ionosphere data unavailable: ' + (e.message || e)); }
@@ -139,14 +161,20 @@ function createApi({ authorise, qrz, iono, publicIonosphere = false, ping = {}, 
   const ROUTES = [
     ['GET', /^\/api\/ionosphere$/, routeIonosphere], ['GET', /^\/api\/qrz$/, routeQrz], ['DELETE', /^\/api\/sandbox$/, routeSandboxReset],
     ['PUT', /^\/api\/qrz\/credentials$/, putQrzCreds], ['DELETE', /^\/api\/qrz\/credentials$/, deleteQrzCreds], ['DELETE', /^\/api\/account$/, routeAccount], ['POST', /^\/api\/handoff$/, postHandoff],
-    [null, /^\/api\/state$/, routeState], [null, /^\/api\/scans$/, routeScans],
+    [null, /^\/api\/state$/, routeState], [null, /^\/api\/share$/, routeShare], [null, /^\/api\/scans$/, routeScans],
     [null, /^\/api\/photos\/([a-z0-9]{1,40})$/, routePhoto], [null, /^\/api\/scans\/([a-z0-9]{1,40})$/, routeScan]
   ];
-  // The few routes that need no sign-in: ping, the public ionosphere maps (the hosted version) and a phone taking the sealed sign-in from a QR code.
+  // Public routes with an id in the path, written like ROUTES: [method, pattern, handler(match)].
+  const PUBLIC = [['GET', /^\/api\/shared\/([^/]+)$/, m => routeShared(findShare, m[1])]];
+  // The few routes that need no sign-in: ping, the public ionosphere maps (the hosted version), a shared sked page and a phone taking the sealed sign-in from a QR code.
   function publicRoute(req) {
     const is = (method, path) => req.method === method && req.path === path;
     if (is('GET', '/api/ping')) return () => ok(Object.assign({ ok: true, service: 'eme-planner' }, ping));
     if (publicIonosphere && is('GET', '/api/ionosphere')) return routeIonosphere;
+    for (const [method, pattern, handler] of PUBLIC) {
+      const m = findShare && req.method === method && pattern.exec(req.path);
+      if (m) return () => handler(m);
+    }
     return takeHandoff && is('POST', '/api/handoff/take') ? () => takeHandoffRoute(takeHandoff, req) : null;
   }
   return async function handle(req) {

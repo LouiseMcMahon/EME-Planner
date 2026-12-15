@@ -12,6 +12,7 @@
  *                                the hosted store keeps each user's own, encrypted, and also has putQrzCreds(u, p) and deleteQrzCreds()
  * Ids reaching the store have already been checked against /^[a-z0-9]{1,40}$/ by the routes. */
 const fs = require('fs'), path = require('path');
+const { newCode, sameCode } = require('./share.js');
 const KEEP_BACKUPS = 30, KEEP_SNAPSHOTS = 30, KEEP_TRASH = 100, SNAPSHOT_EVERY = 6 * 3600 * 1000;
 
 function readJSON(file, fallback) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return fallback; } }
@@ -26,7 +27,7 @@ function pruneDir(dir, keep) {
 }
 
 function paths(dir) {
-  const d = { dir, STATE: path.join(dir, 'state.json'), SCANS: path.join(dir, 'scans'), BACKUPS: path.join(dir, 'backups'), TRASH: path.join(dir, 'trash'), PHOTOS: path.join(dir, 'photos') };
+  const d = { dir, STATE: path.join(dir, 'state.json'), SCANS: path.join(dir, 'scans'), BACKUPS: path.join(dir, 'backups'), TRASH: path.join(dir, 'trash'), PHOTOS: path.join(dir, 'photos'), SHARE: path.join(dir, 'share.json') };
   for (const p of [d.SCANS, d.BACKUPS, d.TRASH, d.PHOTOS]) fs.mkdirSync(p, { recursive: true });
   return d;
 }
@@ -69,6 +70,19 @@ function photoOps(D) {
   };
 }
 
+// The shareable sked page (see server/share.js): one per dataset, in share.json. Saving again keeps the same code.
+function shareOps(D) {
+  return {
+    getShare: async () => readJSON(D.SHARE, null),
+    async putShare({ label, bands }) {
+      const cur = readJSON(D.SHARE, null), now = new Date().toISOString(), share = { code: cur ? cur.code : newCode(), label, bands, createdAt: cur ? cur.createdAt : now, updatedAt: now };
+      writeJSON(D.SHARE, share);
+      return share;
+    },
+    async deleteShare() { fs.rmSync(D.SHARE, { force: true }); },
+  };
+}
+
 // QRZ login for the local server: env EME_QRZ_USER / EME_QRZ_PASS, or data/qrz.json {"username":"...","password":"..."}.
 function qrzCredsFrom(dataDir) {
   return async () => {
@@ -82,9 +96,9 @@ function datasetStore(dir, sandbox, getQrzCreds) {
   const D = paths(dir);
   async function reset() {
     for (const d of [D.SCANS, D.BACKUPS, D.TRASH, D.PHOTOS]) { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); }
-    fs.rmSync(D.STATE, { force: true });
+    fs.rmSync(D.STATE, { force: true }); fs.rmSync(D.SHARE, { force: true });
   }
-  return Object.assign({ sandbox: !!sandbox, reset, getQrzCreds }, stateOps(D), scanOps(D), photoOps(D));
+  return Object.assign({ sandbox: !!sandbox, reset, getQrzCreds }, stateOps(D), scanOps(D), photoOps(D), shareOps(D));
 }
 
 // Snapshots of the real dataset (state + scans; photos are not copied). Used by the server every 6 h and at start-up.
@@ -120,6 +134,15 @@ function createFsStore(dataDir) {
     return datasets.get(dir);
   }
   dataset(false);
-  return Object.assign({ dataset }, snapshotter(dataDir));
+  // Whoever holds a link: the share and its owner's saved state, from the real dataset or the sandbox, or null. The sandbox folder is only looked at if it exists.
+  async function findShare(code) {
+    for (const sandbox of [false, true]) {
+      if (sandbox && !fs.existsSync(path.join(dataDir, 'sandbox'))) return null;
+      const D = dataset(sandbox), share = await D.getShare();
+      if (share && sameCode(share.code, code)) return { share, state: await D.getState() };
+    }
+    return null;
+  }
+  return Object.assign({ dataset, findShare }, snapshotter(dataDir));
 }
 module.exports = { createFsStore, readJSON };

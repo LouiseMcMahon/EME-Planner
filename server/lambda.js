@@ -42,7 +42,7 @@ function toResponse({ status, body, headers, cookies }) {
 
 function createLambdaHandler({ auth, origin, store, qrz, iono, deleteAccount }) {
   const authorise = async req => store.dataset(await auth.sessionUser(req), req.headers['x-eme-sandbox'] === '1');
-  const api = createApi({ authorise, qrz, iono, publicIonosphere: true, ping: { auth: 'session' }, deleteAccount, takeHandoff: store.takeHandoff });
+  const api = createApi({ authorise, qrz, iono, publicIonosphere: true, ping: { auth: 'session' }, deleteAccount, takeHandoff: store.takeHandoff, findShare: store.findShare });
   const AUTH_ROUTES = { 'GET /auth/login': auth.login, 'GET /auth/callback': auth.callback, 'POST /auth/refresh': auth.refresh, 'POST /auth/logout': auth.logout, 'GET /auth/me': auth.me,
     'POST /auth/handoff/seal': auth.handoffSeal, 'POST /auth/handoff/redeem': auth.handoffRedeem };
   async function route(req) {

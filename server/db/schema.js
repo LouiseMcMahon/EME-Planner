@@ -75,4 +75,15 @@ const handoffs = pgTable('handoffs', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 });
 
-module.exports = { users, datasets, state, stateBackup, scans, photos, qrzCreds, handoffs };
+// A shareable sked page: one per dataset. The code is the secret in the link; what a visitor sees is built from the owner's saved settings each time
+// (server/share.js), so only the label and the chosen bands are kept here.
+const shares = pgTable('shares', {
+  datasetId: datasetId().primaryKey(),
+  code: text('code').notNull().unique(),
+  label: text('label').notNull(),
+  bands: jsonb('bands').notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+module.exports = { users, datasets, state, stateBackup, scans, photos, qrzCreds, handoffs, shares };

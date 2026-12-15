@@ -159,7 +159,7 @@ test('guests still get the ionosphere maps for the Faraday estimate', flow('plan
   await expect.poll(() => backend.count('GET', '/api/ionosphere')).toBeGreaterThan(0);
 });
 
-for (const page of ['index.html', 'bands.html', 'qsomap.html', 'sites.html', 'obstructions.html', 'scan.html']) {
+for (const page of ['index.html', 'bands.html', 'qsomap.html', 'sites.html', 'obstructions.html', 'scan.html', 'share.html']) {
   test('hosted: ' + page + ' loads as a guest, with the sync button and banner and no errors', flow('pages.load@signedOut'), async ({ page: pg }) => {
     await hosted(pg);
     const errors = await openSandbox(pg, page);

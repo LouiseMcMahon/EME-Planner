@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EME Planner · Sked planner</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { padding: 14px; max-width: 980px; margin: 0 auto; display: block; }
+  .bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .bar h1 { font-size: 20px; margin: 0; } .bar a.back { margin-left: auto; color: var(--accent); }
+  .card { margin-bottom: 12px; }
+  [hidden] { display: none !important; }
+  .chk { display: flex; align-items: center; gap: 6px; margin: 0; }
+  tr.skverdict td { padding-top: 0; border-top: 0; }
+  tr.skwin td { border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<div class="bar"><h1>🤝 Sked planner</h1><span class="hint" style="margin:0">when you and a station can both use the Moon</span><button id="syncBtn" class="syncbtn" hidden></button><a class="back" href="index.html">← Planner</a></div>
+<div class="hint" id="skStatus" role="status">Loading…</div>
+<div id="skMain" hidden>
+  <section class="card" id="skWhoCard"><h2>Who you are planning with</h2><div id="skWho"></div><div class="hint" id="skWhoHint"></div></section>
+  <section class="card" id="skYouCard">
+    <h2>Your station</h2>
+    <div id="skYouSaved" hidden></div>
+    <div id="skYouForm" hidden>
+      <div class="row3">
+        <label>Your locator or lat, lon<input id="gLoc" type="text" placeholder="e.g. FN31pr" autocomplete="off"></label>
+        <label>Lowest usable elevation (°), your obstructions<input id="gMinEl" type="number" step="any" placeholder="0"></label>
+        <label>Beamwidth (°)<input id="gBeam" type="number" step="any" placeholder="band default"></label>
+      </div>
+      <div class="row3">
+        <label>Antenna gain (dBi)<input id="gGain" type="number" step="any"></label>
+        <label>Transmit power (W)<input id="gPw" type="number" step="any"></label>
+        <label>Transmit feed loss (dB)<input id="gTxLoss" type="number" step="any" placeholder="0"></label>
+      </div>
+      <div class="row3">
+        <label>Receive feed loss (dB)<input id="gRxLoss" type="number" step="any" placeholder="0"></label>
+        <label>Receiver noise figure (dB)<input id="gNf" type="number" step="any" placeholder="typical"></label>
+      </div>
+      <div class="hint" id="skFormHint"></div>
+    </div>
+    <div class="hint err" id="skYouErr" role="alert"></div>
+  </section>
+  <section class="card" id="skOptCard">
+    <h2>Options</h2>
+    <div class="row3">
+      <label>Band<select id="skBand"></select></label>
+      <label>Mode<select id="skMode"></select></label>
+      <label>Days ahead<select id="skDays"></select></label>
+      <label>Times shown in<select id="skTz"><option value="utc">UTC</option><option value="local">your local time</option></select></label>
+    </div>
+  </section>
+  <section class="card" id="skResCard">
+    <div class="cardhead"><h2>Best windows for a sked</h2><button id="skCopy" type="button">Copy as text</button></div>
+    <div id="skRes"></div>
+    <div class="hint" id="skCopyMsg" role="status"></div>
+    <div class="hint">Moon positions come from the planner's model; the ranking adds up path loss, foliage, atmosphere and receiver noise at both ends. <a href="data.html">How this is calculated</a>.</div>
+  </section>
+</div>
+
+<script src="js/env.js"></script>
+<script src="js/astro.js"></script>
+<script src="js/echo.js"></script>
+<script src="js/skymap-data.js"></script>
+<script src="js/skyfeatures.js"></script>
+<script src="js/horizon.js"></script>
+<script src="js/foliage.js"></script>
+<script src="js/locator.js"></script>
+<script src="js/skymap.js"></script>
+<script src="js/model.js"></script>
+<script src="js/atmos.js"></script>
+<script src="js/linktables.js"></script>
+<script src="js/wsjtmodes.js"></script>
+<script src="js/sunnoise.js"></script>
+<script src="js/link.js"></script>
+<script src="js/groundprop.js"></script>
+<script src="js/rainprop.js"></script>
+<script src="js/prop.js"></script>
+<script src="js/wmm.js"></script>
+<script src="js/faraday.js"></script>
+<script src="js/linkcalc.js"></script>
+<script src="js/planview.js"></script>
+<script src="js/appstate.js"></script>
+<script src="js/bandtable.js"></script>
+<script src="js/skedloss.js"></script>
+<script src="js/skedshare.js"></script>
+<script src="js/skedview.js"></script>
+<script src="js/authflow.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/sked-page.js"></script>
+<footer class="sitefoot">Built by Louise McMahon <a href="https://www.qrz.com/db/M7NHD" target="_blank" rel="noopener">M7NHD</a> · <a href="https://github.com/LouiseMcMahon/EME-Planner" target="_blank" rel="noopener"><svg class="ghicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> EME Planner on GitHub</a></footer>
+</body>
+</html>

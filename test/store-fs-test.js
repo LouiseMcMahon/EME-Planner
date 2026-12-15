@@ -7,6 +7,21 @@ let fail = 0;
 const check = (name, ok) => { if (!ok) fail++; console.log((ok ? 'PASS ' : 'FAIL ') + name); };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eme-store-'));
 
+// finding a share by its link: the real dataset first, then the sandbox, and a wrong code finds nothing
+async function findingShares() {
+  const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'eme-store-share-')), st2 = createFsStore(fresh);
+  check('no sandbox folder is made by looking for a link', (await st2.findShare('x'.repeat(22))) === null && !fs.existsSync(path.join(fresh, 'sandbox')));
+  await st2.dataset(false).putState(0, { lat: 51 });
+  const real = await st2.dataset(false).putShare({ label: 'real', bands: [144] }), sand = await st2.dataset(true).putShare({ label: 'sand', bands: [432] });
+  const f1 = await st2.findShare(real.code), f2 = await st2.findShare(sand.code);
+  check('a link finds its share and the owner state', f1.share.label === 'real' && f1.state.data.lat === 51);
+  check('a sandbox link finds the sandbox share', f2.share.label === 'sand' && f2.state.data === null);
+  check('an unknown or similar code finds nothing', (await st2.findShare('y'.repeat(22))) === null && (await st2.findShare(real.code.slice(0, 21))) === null);
+  await st2.dataset(false).deleteShare();
+  check('a stopped link finds nothing', (await st2.findShare(real.code)) === null);
+  fs.rmSync(fresh, { recursive: true, force: true });
+}
+
 (async () => {
   const store = createFsStore(dir);
   await runContract(check, store.dataset(false), store.dataset(true));
@@ -22,6 +37,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eme-store-'));
   const name = store.snapshot('test');
   check('snapshot copies state', !!name && fs.existsSync(path.join(dir, 'snapshots', name, 'state.json')));
   check('no automatic snapshot when a recent one exists', store.maybeSnapshot() === null);
+  await findingShares();
   fs.rmSync(dir, { recursive: true, force: true });
   if (fail) { console.log(fail + ' FAILED'); process.exit(1); } else console.log('All file store tests passed');
 })().catch(e => { console.error(e); process.exit(1); });
