@@ -39,7 +39,6 @@
    "lkSnr",
    "margin",
    "maxLoss",
-   "minEl",
    "nowBtn",
    "season",
    "skyLabels",
@@ -53,8 +52,6 @@
    "nFrom"
   ],
   "js/obstructio.js": [
-   "phUseHead",
-   "phUseLoc"
   ],
   "js/env.js": [
    "sbReset"
