@@ -1,0 +1,73 @@
+{
+ "note": "Page controls and routes that existed when the flow check began and have no E2E test yet, by file. Remove an entry when you test it. Never add one: a new control needs a test in the same change.",
+ "controls": {
+  "scan.html": [
+   "applySug",
+   "calMoon",
+   "decl",
+   "fov",
+   "gpsBtn",
+   "maxSpeed",
+   "resetBtn",
+   "savePhoto",
+   "target",
+   "vmin"
+  ],
+  "obstructions.html": [
+   "bin",
+   "blkDp",
+   "blkFrom",
+   "blkTo",
+   "brush",
+   "hzImport",
+   "lossBare",
+   "lossEver",
+   "lossLeaf",
+   "paintDepth",
+   "phApply",
+   "phBear",
+   "phClose",
+   "phFile",
+   "phHz",
+   "phLeft",
+   "phSens",
+   "phSpan",
+   "profName",
+   "profSave",
+   "revConfirm",
+   "showPhoto"
+  ],
+  "index.html": [
+   "cmpDays",
+   "days",
+   "dxMinEl",
+   "lkBw",
+   "lkPGain",
+   "lkPPw",
+   "lkPartner",
+   "lkSnr",
+   "margin",
+   "maxLoss",
+   "minEl",
+   "nowBtn",
+   "season",
+   "skyLabels",
+   "skyPhoto",
+   "sunKeep",
+   "tz",
+   "wxCloud",
+   "wxRainH"
+  ],
+  "sites.html": [
+   "nFrom"
+  ],
+  "js/obstructio.js": [
+   "phUseHead",
+   "phUseLoc"
+  ],
+  "js/env.js": [
+   "sbReset"
+  ]
+ },
+ "routes": []
+}
