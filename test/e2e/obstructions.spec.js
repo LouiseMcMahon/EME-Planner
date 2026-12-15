@@ -31,32 +31,9 @@ test('obstruction page: paint, add a block, set foliage depth', async ({ page })
   expect(errors).toEqual([]);
 });
 
-test('obstruction page: export, clear, import the same file back, and refuse a bad file', async ({ page }) => {
+test('obstruction page: the saved-profile dialog opens without a backend', async ({ page }) => {
   const errors = await openSandbox(page, 'obstructions.html');
-  await choose(page, 'blkTy', '2'); await page.locator('#blkAdd').click();
-  await expect(page.locator('#tySummary')).toContainText(/[1-9]\d*° evergreen foliage/);
-  const download = page.waitForEvent('download');
-  await page.locator('#hzExport').click();
-  const file = await download, path = await file.path(), fs = require('fs'), exported = JSON.parse(fs.readFileSync(path, 'utf8'));
-  expect(exported.el.length).toBeGreaterThan(0); expect(Math.max(...exported.el)).toBeGreaterThanOrEqual(25);
-  page.once('dialog', d => d.accept());
-  await page.locator('#hzFlat').click();
-  await expect(page.locator('#tySummary')).toContainText('Obstructed directions: 0° solid');
-  await page.locator('#hzFile').setInputFiles(path);
-  await expect(page.locator('#tySummary')).toContainText(/[1-9]\d*° evergreen foliage/);
-  // a file that is not a profile is refused with a message
-  let msg = ''; page.once('dialog', d => { msg = d.message(); d.accept(); });
-  await page.locator('#hzFile').setInputFiles({ name: 'bad.txt', mimeType: 'text/plain', buffer: Buffer.from('not a profile') });
-  await expect.poll(() => msg).toContain('Could not read that file');
-  await noBadText(page);
-  expect(errors).toEqual([]);
-});
-
-test('obstruction page: panorama and saved-profile dialogs open without a backend', async ({ page }) => {
-  const errors = await openSandbox(page, 'obstructions.html');
-  await page.locator('#photoBtn').click();
-  await expect(page.locator('#photoDlg')).toBeVisible();
-  await page.locator('#phCancel').click();
+  await expect(page.locator('#photoBtn')).toHaveCount(0);
   await page.locator('#profBtn').click();
   await expect(page.locator('#profDlg')).toBeVisible();
   await page.locator('#profClose').click();
@@ -121,5 +98,16 @@ test('sites page: add, rename, relocate, duplicate, make active, delete', async 
   await page.locator('.site').nth(1).locator('[data-act="del"]').click();
   await expect(page.locator('.site')).toHaveCount(1);
   await noBadText(page);
+  expect(errors).toEqual([]);
+});
+
+test('obstruction page: Clear all returns to a flat horizon; no photo or file import or export is offered', async ({ page }) => {
+  const errors = await openSandbox(page, 'obstructions.html');
+  for (const id of ['photoBtn', 'photoDlg', 'hzExport', 'hzImport', 'hzFile']) await expect(page.locator('#' + id)).toHaveCount(0);
+  await choose(page, 'blkTy', '2'); await page.locator('#blkAdd').click();
+  await expect(page.locator('#tySummary')).toContainText(/[1-9]\d*° evergreen foliage/);
+  page.once('dialog', d => d.accept());
+  await page.locator('#hzFlat').click();
+  await expect(page.locator('#tySummary')).toContainText('Obstructed directions: 0° solid');
   expect(errors).toEqual([]);
 });

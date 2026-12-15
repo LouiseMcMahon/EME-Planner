@@ -55,35 +55,4 @@ console.log('Tsky 144MHz  pole', M.tSky(0, 90, 144).toFixed(0), 'K  anticentre',
 
 if (fail) { console.log(fail + ' FAILED'); process.exit(1); } else console.log('All good');
 
-// ---- EXIF parser: build a minimal big-endian JPEG with GPS lat/lon + heading ----
-{
-  const E = require('../js/exif.js');
-  const bytes = [];
-  const w16 = x => bytes.push((x >> 8) & 255, x & 255);
-  // TIFF layout (offsets from TIFF start): header 8, IFD0 at 8 (1 entry -> GPS ptr), GPS IFD at 26
-  const tiff = [];
-  const t16 = x => tiff.push((x >> 8) & 255, x & 255), t32 = x => tiff.push((x >>> 24) & 255, (x >>> 16) & 255, (x >>> 8) & 255, x & 255);
-  tiff.push(0x4D, 0x4D); t16(42); t32(8);
-  t16(1); t16(0x8825); t16(4); t32(1); t32(26); t32(0);              // IFD0: GPSInfo pointer -> 26
-  // GPS IFD: 5 entries at 26 => 2 + 5*12 + 4 = 66 bytes -> data starts at 92
-  t16(5);
-  t16(1); t16(2); t32(2); tiff.push(0x4E, 0, 0, 0);                   // LatRef N
-  t16(2); t16(5); t32(3); t32(92);                                     // Lat rationals @92 (24 bytes)
-  t16(3); t16(2); t32(2); tiff.push(0x57, 0, 0, 0);                   // LonRef W
-  t16(4); t16(5); t32(3); t32(116);                                    // Lon rationals @116
-  t16(17); t16(5); t32(1); t32(140);                                   // ImgDirection @140
-  t32(0);
-  [[51, 1], [31, 1], [1560, 100], [0, 1], [7, 1], [3000, 100], [27850, 100]].forEach(() => {});
-  const rat = (n, d) => { t32(n); t32(d); };
-  rat(51, 1); rat(31, 1); rat(1560, 100);          // 51 + 31/60 + 15.6/3600 = 51.5210
-  rat(0, 1); rat(7, 1); rat(3000, 100);            // 0 + 7/60 + 30/3600 = 0.1250 W
-  rat(27850, 100);                                  // heading 278.5
-  const app1 = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
-  bytes.push(0xFF, 0xD8, 0xFF, 0xE1); w16(app1.length + 2); bytes.push(...app1); bytes.push(0xFF, 0xD9);
-  const r = E.readExif(new Uint8Array(bytes).buffer);
-  near('EXIF lat', r.lat, 51.521, 0.0005);
-  near('EXIF lon', r.lon, -0.125, 0.0005);
-  near('EXIF heading', r.heading, 278.5, 0.01);
-  if (E.readExif(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).buffer) !== null) { fail++; console.log('FAIL non-JPEG should be null'); }
-}
-if (fail) { console.log(fail + ' FAILED'); process.exit(1); } else console.log('All good (incl. EXIF)');
+if (fail) { console.log(fail + ' FAILED'); process.exit(1); } else console.log('All good');

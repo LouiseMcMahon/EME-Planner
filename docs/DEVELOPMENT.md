@@ -19,8 +19,7 @@ Settings, your obstruction profile and DX stations are stored in the browser (lo
 ## What it does
 
 - **Ephemeris** (`js/astro.js`): Sun and Moon positions, full topocentric parallax, Doppler (two-way), path-loss variation, phase, galactic coordinates. No dependencies, works offline.
-- **Obstructions** (`js/model.js`): an elevation-per-azimuth profile. Draw it directly on the sky chart, add "obstruction from az A to B, height H" blocks, or import CSV (`azimuth,elevation`) / JSON.
-- **Panorama import** (`js/photo.js`, `js/exif.js`): load a 360° photo taken at the antenna position, line up the horizon, and the skyline becomes your obstruction profile. JPEG EXIF location and compass heading are offered as pre-fills (HEIC must be exported as JPEG first). Everything stays in the browser.
+- **Obstructions** (`js/model.js`): an elevation-per-azimuth profile. Draw it directly on the sky chart, add "obstruction from az A to B, height H" blocks.
 - **Live scan** (`scan.html`, `js/orient.js`, `js/scanner.js`, `js/fovcal.js`): includes a "Measure FOV" button that works out the camera's real field of view from the gyro and image motion; on a phone, use the camera plus the motion sensors to build the skyline as you turn on the spot. Needs **HTTPS** (Safari blocks camera and sensors on plain http). Compass can be calibrated on the Sun, Moon or a landmark. Tested with simulated sensors (`node test/scan-test.js`); not yet tried on a real iPhone.
 - **Noise**: Milky Way sky temperature at the Moon from the Haslam 408 MHz map (scaled to your band, optionally averaged over your antenna beamwidth) and a Sun keep-out radius worked out from NOAA's measured solar radio flux, your beamwidth and the band's typical system noise (the radius at which the Sun would add 0.5 dB; main lobe only; you can override it).
 - **Windows**: Moon above your obstruction + margin, Sun clear, graded good / ok / poor by sky noise.
@@ -43,7 +42,7 @@ It serves the app and keeps your settings, obstruction profile, DX stations and 
 
 - **Sync:** the browser keeps working offline and syncs when it can. If two devices change things, you are asked which version wins rather than one silently overwriting the other.
 - **Sites:** save several locations, each with its own obstruction profile (live scans can go into a "new site"), and use "⚖ Compare sites" to rank them by usable Moon hours, good-sky hours, longest window, and mutual hours with a chosen DX station.
-- **Saved profiles:** "🗂 Saved profiles…" keeps named snapshots of your obstructions (live scans and photo imports are saved automatically).
+- **Saved profiles:** "🗂 Saved profiles…" keeps named snapshots of your obstructions (live scans are saved automatically).
 - **Settings:** `PORT` (8787), `HOST` (0.0.0.0), `EME_DATA`, `EME_TOKEN`. `EME_IONO_BASE` overrides the NOAA address (used by the tests).
 - **Ionosphere maps:** `GET /api/ionosphere` (token required) returns a compact copy of NOAA GloTEC: eight global maps three hours apart, refreshed at most every six hours and cached in `data/ionosphere-cache.json`. This file is public data, not yours; it is shared with the sandbox and is not part of your state or snapshots. The server downloads about 20 MB on a refresh, and only when you have pressed the Faraday button.
 - **HTTPS (needed for the phone camera and sensors):** set `EME_TLS_CERT` and `EME_TLS_KEY` to a certificate and key, or put the server behind an HTTPS tunnel or reverse proxy. Without HTTPS the planner works but `scan.html` will not be allowed to use the camera.
@@ -58,7 +57,7 @@ It serves the app and keeps your settings, obstruction profile, DX stations and 
 ## Tests
 
 ```
-node test/test.js            # astronomy, model, photo import (Meeus worked examples)
+node test/test.js            # astronomy, model (Meeus worked examples)
 node test/scan-test.js       # live scan geometry
 node test/fov-test.js        # camera field-of-view calibration
 node test/tagger-test.js     # obstruction type suggester and foliage loss
@@ -70,7 +69,7 @@ node test/echo-test.js       # Moon echo: brightness profile vs Taylor 2010, lib
 node test/prop-test.js       # ground gain vs OZ1RH, rain vs ITU P.838 Table 5, cloud, refraction vs P.834 Table 1, Q65 modes vs WSJT-X, polarisation
 node test/linkcalc-test.js  # the link-budget numbers (logic moved out of app.js), band table, Faraday wiring, site statistics
 node test/datatables-test.js  # the numbers and tables on data.html, built from the models
-node test/obstructview-test.js  # wording, painting and import rules behind the obstruction page
+node test/obstructview-test.js  # wording and painting rules behind the obstruction page
 node test/scanview-test.js  # the scanner page's wording and how a scan is merged into the planner state
 node test/planview-test.js  # formatting, colours, verdict text and sky-feature positions for the planner page
 node test/pageview-test.js  # the planner page's tables, hints, site comparison and link-budget card wording
@@ -126,7 +125,7 @@ The tests never touch your real data (`data/`) or the network. `test/data/` hold
 
 ## Obstructions page
 
-The obstruction tools live on `obstructions.html` ("🌳 Configure obstructions…" under the sky chart in the planner): a paintable profile chart, add-a-block, bin size, import/export, panorama photo import, saved profiles and the live-scan link. It edits the active site (or the working profile if no site is active). The planner's sky chart is now read-only.
+The obstruction tools live on `obstructions.html` ("🌳 Configure obstructions…" under the sky chart in the planner): a paintable profile chart, add-a-block, bin size, saved profiles and the live-scan link. It edits the active site (or the working profile if no site is active). The planner's sky chart is now read-only.
 
 ## QRZ callsign lookup
 

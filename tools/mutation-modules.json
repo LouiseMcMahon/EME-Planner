@@ -81,9 +81,6 @@
    "test/tagger-test.js",
    "test/tagger-snapshot-test.js"
   ],
-  "js/exif.js": [
-   "test/exif-snapshot-test.js"
-  ],
   "js/skyfeatures.js": [
    "test/skyfeatures-snapshot-test.js",
    "test/skyfeatures-test.js"

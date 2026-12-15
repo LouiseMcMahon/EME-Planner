@@ -57,38 +57,6 @@ check('painting with keep leaves the existing types', w.ty.every(t => t === 1));
 w = hz(10); w.ty = new Array(36).fill(0); V.paintCell(w, 0, { el: 9, type: '1', depth: 5 }); V.paintCell(w, 1, { el: 9, type: '2', depth: 7 });
 check('depth set for evergreen too', w.dp[0] === 5 && w.dp[1] === 7 && w.dp.length === 36);
 
-// ---- import and export ----
-const pts = (txt) => IO.parseImport(txt, 10, M.horizonFromPoints);
-const exp = { bin: 10, el: new Array(36).fill(0).map((_, i) => i % 7), ty: new Array(36).fill(1) };
-let im = pts(IO.exportJson({ lat: 1, lon: 2, horizon: exp }));
-check('export then import round-trips elevation and types', im.bin === 10 && JSON.stringify(im.el) === JSON.stringify(exp.el) && JSON.stringify(im.ty) === JSON.stringify(exp.ty));
-check('export carries the position', JSON.parse(IO.exportJson({ lat: 1, lon: 2, horizon: exp })).lat === 1 && JSON.parse(IO.exportJson({ lat: 1, lon: 2, horizon: exp })).lon === 2);
-im = pts(JSON.stringify({ el: new Array(72).fill(1) }));
-check('JSON without a bin takes it from the length', im.bin === 5 && !im.ty);
-im = pts(JSON.stringify({ bin: 10, el: new Array(36).fill(1), ty: [0, 1] }));
-check('types of the wrong length or value are dropped', !im.ty && !pts(JSON.stringify({ bin: 10, el: new Array(36).fill(1), ty: new Array(36).fill(3) })).ty);
-const csv = pts('0,5\n90;10\n180 15\nbad,line\n\n270,20\n');
-check('CSV lines of azimuth,elevation become a profile', csv.bin === 10 && csv.el.length === 36 && csv.el[9] === 10.3 && csv.el[18] === 15.3 && csv.el[27] === 19.2, JSON.stringify(csv.el.slice(0, 3)));
-const bad = txt => { try { pts(txt); return false; } catch (e) { return true; } };
-check('refused: JSON without elevations, no points, bad bin, bad values',
-  bad('{"a":1}') && bad('hello') && bad(JSON.stringify({ bin: 7, el: new Array(36).fill(1) })) && bad(JSON.stringify({ bin: 10, el: new Array(36).fill(91) })) &&
-  bad(JSON.stringify({ bin: 10, el: new Array(36).fill(-1) })) && bad(JSON.stringify({ bin: 10, el: new Array(35).fill(1) })) && bad(JSON.stringify({ bin: 10, el: new Array(36).fill('x') })) && bad('[1]'));
-check('elevations exactly 0 and 90 are accepted', !bad(JSON.stringify({ bin: 10, el: new Array(36).fill(90) })) && !bad(JSON.stringify({ bin: 10, el: new Array(36).fill(0) })) && !bad(JSON.stringify({ bin: 1, el: new Array(360).fill(0) })));
-
-// ---- panorama dialog ----
-check('photo controls: span clamps to 10-360 and defaults to 360', IO.photoVals({ span: '5', left: '0', hz: '50', sens: '120' }).span === 10 && IO.photoVals({ span: '999', left: '0', hz: '50', sens: '1' }).span === 360 && IO.photoVals({ span: '', left: '0', hz: '50', sens: '1' }).span === 360);
-check('photo controls: left wraps into 0-360, hz is a fraction', IO.photoVals({ span: '360', left: '-90', hz: '65', sens: '120' }).left === 270 && IO.photoVals({ span: '360', left: '450', hz: '65', sens: '120' }).left === 90 && IO.photoVals({ span: '360', left: '', hz: '65', sens: '120' }).left === 0 && IO.photoVals({ span: '360', left: '0', hz: '65', sens: '120' }).hz === 0.65 && IO.photoVals({ span: '360', left: '0', hz: '65', sens: '120' }).sens === 120);
-check('photo readout', IO.photoReadout({ el: [0, 12.34, 5], covered: [true, true, false] }, 10) === 'Covers 20° of azimuth · highest obstruction found 12.3° · 2 of 2 bins obstructed', IO.photoReadout({ el: [0, 12.34, 5], covered: [true, true, false] }, 10));
-check('left edge from a landmark bearing', IO.leftEdgeFor(100, 500, 1000, 360) === '280.0' && IO.leftEdgeFor(10, 500, 1000, 360) === '190.0');
-check('HEIC detected by type or name', IO.isHeic({ type: 'image/heic', name: 'a' }) && IO.isHeic({ type: '', name: 'IMG.HEIF' }) && IO.isHeic({ type: '', name: 'a.heic' }) && !IO.isHeic({ type: 'image/jpeg', name: 'a.jpg' }));
-const loc = (a, b) => 'LOC(' + a + ',' + b + ')';
-check('exif: location and magnetic heading', IO.exifHtml({ lat: 51.5, lon: -1.25, heading: 90, headingRef: 'M' }, false, loc) ===
-  '<b>Photo metadata found:</b> location LOC(51.5,-1.25) (51.5000, -1.2500) <button id="phUseLoc">Use as my location</button> compass heading 90° (magnetic, not true north) <button id="phUseHead">Use as azimuth at left edge</button> <span class="dim">(for a panorama it is unclear which point the heading refers to, so check against a landmark)</span>');
-check('exif: true heading, no location', IO.exifHtml({ lat: null, lon: null, heading: 10.4, headingRef: 'T' }, false, loc).includes('compass heading 10° (true)') && !IO.exifHtml({ lat: null, lon: null, heading: 10.4, headingRef: 'T' }, false, loc).includes('phUseLoc'));
-check('exif: location only', !IO.exifHtml({ lat: 1, lon: 2, heading: null }, false, loc).includes('compass heading'));
-check('exif: nothing found', IO.exifHtml(null, false, loc) === 'No location or compass data in this photo, so set the azimuth by hand or with a landmark.' && IO.exifHtml({ lat: null, heading: null }, false, loc).startsWith('No location'));
-check('exif: HEIC warning, and nothing else when no data', IO.exifHtml(null, true, loc).startsWith('HEIC photos cannot') && !IO.exifHtml(null, true, loc).includes('No location') && IO.exifHtml({ lat: 1, lon: 2, heading: null }, true, loc).includes('<b>Photo metadata found:</b>'));
-
 // ---- saved profiles ----
 check('profile hint: no backend, not signed in, fine', IO.profileHint(false, false).startsWith('No backend') && IO.profileHint(true, false).startsWith('Not signed in') && IO.profileHint(true, true) === '');
 check('profile hint: no backend wins over sign-in', IO.profileHint(false, true).startsWith('No backend'));
