@@ -1,8 +1,8 @@
 # EME Planner
 
 [![CI](https://github.com/LouiseMcMahon/EME-Planner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LouiseMcMahon/EME-Planner/actions/workflows/ci.yml?query=branch%3Amain)
-[![Test coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FLouiseMcMahon%2FEME-Planner%2Fbadges%2Fcoverage.json)](docs/DEVELOPMENT.md)
-[![Mutation score](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FLouiseMcMahon%2FEME-Planner%2Fbadges%2Fmutation.json)](docs/DEVELOPMENT.md)
+[![Test coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fgist.githubusercontent.com%2FLouiseMcMahon%2FGIST_ID%2Fraw%2Fcoverage.json)](docs/DEVELOPMENT.md)
+[![Mutation score](https://img.shields.io/endpoint?url=https%3A%2F%2Fgist.githubusercontent.com%2FLouiseMcMahon%2FGIST_ID%2Fraw%2Fmutation.json)](docs/DEVELOPMENT.md)
 
 **Work out when the Moon is really usable from your own garden, not from an imaginary flat horizon.**
 

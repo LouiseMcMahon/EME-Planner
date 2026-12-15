@@ -147,15 +147,15 @@ jobs:
       - run: |
           test "${{ needs.mutation-plan.result }}" = success && test "${{ needs.mutation-module.result }}" = success
 
-  # Publishes the README badge data (coverage and mutation score) to the `badges` branch. Never runs for pull requests.
+  # Publishes the README badge data (coverage and mutation score) to a public gist, because no workflow may write to the repository
+  # (test/workflow-test.js). Needs the repository variable BADGES_GIST_ID and the secret BADGES_GIST_TOKEN (see docs/DEVELOPMENT.md);
+  # skipped until they are set. Never runs for pull requests.
   badges:
     name: Update badges
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.BADGES_GIST_ID != ''
     needs: [unit-and-lint, mutation]
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -170,14 +170,10 @@ jobs:
         run: |
           mkdir all-mutation && find mutation-reports -name '*.json' ! -name passed.json -exec sh -c 'cp "$1" all-mutation/$(echo "$1" | tr / _)' _ {} \;
           node tools/badges.js coverage/coverage-summary.json all-mutation badges-out
-      - name: Push to the badges branch
+      - name: Update the gist
+        env:
+          GH_TOKEN: ${{ secrets.BADGES_GIST_TOKEN }}
+          GIST_ID: ${{ vars.BADGES_GIST_ID }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin badges || true
-          git checkout --orphan badges-new
-          git rm -rf --quiet . || true
-          cp badges-out/*.json .
-          git add coverage.json mutation.json
-          git commit -m "Update badges"
-          git push --force origin badges-new:badges
+          node -e "const fs=require('fs'),f={};for(const n of ['coverage.json','mutation.json'])f[n]={content:fs.readFileSync('badges-out/'+n,'utf8')};fs.writeFileSync('gist.json',JSON.stringify({files:f}))"
+          gh api --method PATCH "/gists/$GIST_ID" --input gist.json
