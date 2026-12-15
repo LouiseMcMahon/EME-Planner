@@ -18,6 +18,7 @@ It runs in your web browser, works offline once loaded, and keeps your data on y
 - **Plans skeds.** Add your partner's callsign or locator and see exactly when you both have the Moon, with Doppler shift and path loss along the way.
 - **Maps who you can work.** The QSO map shades the world by how much of your Moon time a station in each square would share with you. Click anywhere to plan a sked with that spot.
 - **Compares sites.** Got a back garden, a front drive and an allotment? Save each with its own obstructions and rank them by usable Moon hours.
+- **Shows you round.** First time here, a short guided tour walks through the page (skip it if you know the tool). The ❓ Tour button at the top brings it back any time.
 
 ![The QSO map: the world shaded by how much of your Moon time a station there would share](docs/images/qsomap.png)
 

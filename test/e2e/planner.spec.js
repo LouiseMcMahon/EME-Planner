@@ -261,3 +261,14 @@ test('planner: the moon logo is drawn beside the title', async ({ page }) => {
   expect(logo.img).toContain('data:image/svg+xml');
   await expect(page.locator('.top h1')).toHaveText('EME Planner');
 });
+
+test('usable-window rules say they start on sensible values and name what you change', async ({ page }) => {
+  const errors = await openSandbox(page);
+  await expect(page.locator('#rulesNote')).toContainText('Sensible starting values are already set');
+  await expect(page.locator('#rulesNote')).toContainText('leave them as they are');
+  await fill(page, 'minEl', 5);
+  await expect(page.locator('#rulesNote')).toContainText('You have changed: minimum elevation.');
+  await fill(page, 'minEl', 0);
+  await expect(page.locator('#rulesNote')).toContainText('leave them as they are');
+  expect(errors).toEqual([]);
+});
