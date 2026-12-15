@@ -27,6 +27,16 @@ check('now grid without a station has no DX card; names are escaped', !PG.nowGri
 check('path loss card is signed', has(PG.nowGrid(Object.assign({}, s, { d: 384400 }), null, S, 0, 0), '+0.0 dB') && has(PG.nowGrid(Object.assign({}, s, { d: 350000 }), null, S, 0, 0), '-1.6 dB'));
 
 // ---- hints ----
+{
+  const D = { minEl: 0, margin: 1, maxLoss: 3, season: 'auto' }, S0 = { minEl: 0, margin: 1, sunKeep: 15, sunKeepUser: false, maxLoss: 3, season: 'auto' };
+  const n0 = PG.rulesNote(S0, D);
+  check('rules note: untouched settings say they are sensible starting values and leave them', has(n0, 'Sensible starting values are already set', 'minimum elevation 0°', 'margin 1°', 'Sun keep-out 15°', 'foliage limit 3 dB', 'season by date', 'leave them as they are') && !n0.includes('You have changed'));
+  const n1 = PG.rulesNote(Object.assign({}, S0, { minEl: 5, maxLoss: 6 }), D);
+  check('rules note: lists what was changed', has(n1, 'You have changed: minimum elevation, foliage loss limit.') && !n1.includes('leave them'));
+  check('rules note: each setting is noticed', [['margin', 2, 'clearance margin'], ['sunKeepUser', true, 'Sun keep-out'], ['season', 'leaf', 'foliage season']].every(([k, v, name]) => has(PG.rulesNote(Object.assign({}, S0, { [k]: v }), D), 'You have changed: ' + name + '.')));
+  check('rules note: a Sun keep-out that follows the band is not a change, and its current value is shown', has(PG.rulesNote(Object.assign({}, S0, { sunKeep: 17 }), D), 'Sun keep-out 17°', 'leave them'));
+  check('rules note: all four changed plus keep-out are listed in order', has(PG.rulesNote({ minEl: 1, margin: 2, maxLoss: 4, season: 'bare', sunKeep: 9, sunKeepUser: true }, D), 'You have changed: minimum elevation, clearance margin, foliage loss limit, foliage season, Sun keep-out.'));
+}
 check('beam hint with and without a beam', has(PG.beamHint({ freq: 144, beam: 10 }), 'averaged over a 10° beam', 'about 49°') && has(PG.beamHint({ freq: 1296, beam: 0 }), 'No beam averaging', 'about 5°'));
 check('antenna hint names the typical station; nearest band is flagged; dish note', has(PG.antHint({ freq: 432 }, {}), 'Typical station on 432 MHz', 'see Data & sources') && has(PG.antHint({ freq: 1000 }, {}), 'No published typical station found for 1000 MHz', 'nearest is 902 MHz') && has(PG.antHint({ freq: 400 }, {}), 'Typical station on 432 MHz') && has(PG.antHint({ freq: 432 }, { dish: 3 }), 'set from the dish size'));
 check('W5LUA bands say so', Object.keys(Link.BASE).some(b => Link.BASE[b].src === 'w5lua' && PG.antHint({ freq: +b }, {}).includes('W5LUA')));

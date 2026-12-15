@@ -1,6 +1,9 @@
 const base = require('@playwright/test'), { expect } = base;
+const { fixtures: coverage, flow } = require('./coverage-fixture.js');
 // Opens a page in sandbox mode and collects console errors and uncaught exceptions so a test can assert there were none.
-async function openSandbox(page, file) {
+async function openSandbox(page, file, opts) {
+  // The first-run tour would cover the page, so tests mark it as already seen (the tour spec passes { tour: true } to see it).
+  if (!(opts && opts.tour)) await page.addInitScript(() => { try { localStorage.setItem('eme-tour-sandbox', JSON.stringify({ version: 1, outcome: 'skipped' })); } catch (e) { /* ignore */ } });
   const errors = []; page.on('console', m => { if (m.type() === 'error' && !/status of 404/.test(m.text())) errors.push(m.text()); }); page.on('response', r => { if (r.status() === 404) errors.push('404 ' + r.url()); }); page.on('pageerror', e => errors.push(String(e)));
   await page.goto('/' + (file || 'index.html') + '?sandbox=1');
   // Let the first sync with the backend finish before the test starts typing, as a person would (a sync that lands later can replace what was just entered).
@@ -87,11 +90,11 @@ async function hosted(page, { me = [{ signedIn: false, canRefresh: false }], sta
 //   guest      the hosted app, not signed in: everything stays in this browser
 //   signed-in  the hosted app, signed in: saved to the (fake) account
 // Import `test` from here, not from @playwright/test. A test that only makes sense in one way says so with test.skip(mode !== 'local').
-const test = base.test.extend({
+const test = base.test.extend(Object.assign({}, coverage, {
   mode: ['local', { option: true }],
   backend: [async ({ page, mode }, use) => {
     const backend = /^(local|live-)/.test(mode) ? null : await hosted(page, mode === 'signed-in' ? { me: [{ signedIn: true, email: 'amy@example.com' }] } : {});
     await use(backend);
   }, { auto: true }],
-});
-module.exports = { test, expect, hosted, openSandbox, fill, choose, scrubTo, noBadText, useStation };
+}));
+module.exports = { test, flow, expect, hosted, openSandbox, fill, choose, scrubTo, noBadText, useStation };

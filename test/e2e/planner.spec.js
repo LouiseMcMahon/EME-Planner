@@ -1,8 +1,8 @@
 // a readout chip on the link card, found by its label (the explanatory text below the chips mentions the same words)
 const chip = (page, label) => page.locator('#linkOut .stat .k').filter({ hasText: label });
-const { test, expect, openSandbox, fill, choose, scrubTo, noBadText, useStation } = require('./helpers');
+const { test, expect, flow, openSandbox, fill, choose, scrubTo, noBadText, useStation } = require('./helpers');
 
-test('planner loads in sandbox mode with no errors', async ({ page }) => {
+test('planner loads in sandbox mode with no errors', flow('planner.load'), async ({ page }) => {
   const errors = await openSandbox(page);
   await expect(page.locator('body')).toContainText('SANDBOX');
   await expect(page.getByRole('heading', { name: 'EME Planner' })).toBeVisible();
@@ -11,13 +11,13 @@ test('planner loads in sandbox mode with no errors', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('changing the location updates the Maidenhead locator', async ({ page }) => {
+test('changing the location updates the Maidenhead locator', flow('planner.location'), async ({ page }) => {
   await openSandbox(page);
   await fill(page, 'lat', 51.5); await fill(page, 'lon', -0.12);
   await expect(page.locator('#locHint')).toContainText('IO91');
 });
 
-test('link budget: Handbook station gives margins, and the modes suited to the band are selectable', async ({ page }) => {
+test('link budget: Handbook station gives margins, and the modes suited to the band are selectable', flow('planner.linkBudget'), async ({ page }) => {
   const errors = await openSandbox(page);
   await useStation(page, 432);
   await expect(page.locator('#linkOut')).toContainText(/your echo/i);
@@ -30,7 +30,7 @@ test('link budget: Handbook station gives margins, and the modes suited to the b
   expect(errors).toEqual([]);
 });
 
-test('changing band changes the mode list and moves an unsuited mode to the advised one', async ({ page }) => {
+test('changing band changes the mode list and moves an unsuited mode to the advised one', flow('planner.bandModes'), async ({ page }) => {
   await openSandbox(page);
   await choose(page, 'band', 10368);
   const modes = await page.locator('#lkMode option').allTextContents();
@@ -41,7 +41,7 @@ test('changing band changes the mode list and moves an unsuited mode to the advi
   expect(await page.locator('#lkMode option').allTextContents()).toContain('JT65A');
 });
 
-test('settings persist after a reload', async ({ page }) => {
+test('settings persist after a reload', flow('planner.settings'), async ({ page }) => {
   await openSandbox(page);
   await fill(page, 'altM', 250); await choose(page, 'ground', 'wet'); await fill(page, 'roughM', 0.2);
   await page.reload();
@@ -50,7 +50,7 @@ test('settings persist after a reload', async ({ page }) => {
   await expect(page.locator('#roughM')).toHaveValue('0.2');
 });
 
-test('ground reflection appears for a low Moon with an open horizon, and not when the antenna height is empty', async ({ page }) => {
+test('ground reflection appears for a low Moon with an open horizon, and not when the antenna height is empty', flow('planner.ground'), async ({ page }) => {
   const errors = await openSandbox(page);
   await useStation(page, 432);
   await choose(page, 'ground', 'medium'); await fill(page, 'antH', 6);
@@ -69,7 +69,7 @@ test('ground reflection appears for a low Moon with an open horizon, and not whe
   expect(errors).toEqual([]);
 });
 
-test('rain and cloud only show above 1 GHz and only when entered', async ({ page }) => {
+test('rain and cloud only show above 1 GHz and only when entered', flow('planner.weather'), async ({ page }) => {
   await openSandbox(page);
   await useStation(page, 10368);
   await expect(chip(page, /^rain and cloud$/i)).toHaveCount(0);
@@ -81,7 +81,7 @@ test('rain and cloud only show above 1 GHz and only when entered', async ({ page
   await expect(chip(page, /^rain and cloud$/i)).toHaveCount(0);
 });
 
-test('the rain and cloud inputs are hidden on bands where weather cannot matter', async ({ page }) => {
+test('the rain and cloud inputs are hidden on bands where weather cannot matter', flow('planner.weather'), async ({ page }) => {
   await openSandbox(page);
   await useStation(page, 432);
   await expect(page.locator('#wxRow')).toBeHidden();
@@ -93,7 +93,7 @@ test('the rain and cloud inputs are hidden on bands where weather cannot matter'
   await expect(page.locator('#wxRow')).toBeHidden();
 });
 
-test('adding and selecting a DX station shows the polarisation chip for fixed linear antennas', async ({ page }) => {
+test('adding and selecting a DX station shows the polarisation chip for fixed linear antennas', flow('planner.polarisation'), async ({ page }) => {
   await openSandbox(page);
   await useStation(page, 432);
   await page.locator('#dxName').fill('TEST1'); await page.locator('#dxLoc').fill('FN20xx'); await page.locator('#dxAdd').click();
@@ -105,7 +105,7 @@ test('adding and selecting a DX station shows the polarisation chip for fixed li
   await expect(chip(page, /^polarisation$/i)).toHaveCount(0);
 });
 
-test('DX stations: add by locator, select, remove; the mutual table appears with a station', async ({ page }) => {
+test('DX stations: add by locator, select, remove; the mutual table appears with a station', flow('planner.dxStations'), async ({ page }) => {
   const errors = await openSandbox(page);
   await page.locator('#dxName').fill('dl1abc'); await page.locator('#dxLoc').fill('JO50'); await page.locator('#dxAdd').click();
   await expect(page.locator('#dxList li.sel .nm')).toHaveText('DL1ABC');
@@ -125,7 +125,7 @@ test('DX stations: add by locator, select, remove; the mutual table appears with
   expect(errors).toEqual([]);
 });
 
-test('mutual bar is coloured by total loss: legend, best-time colour on the timeline, and the Now line', async ({ page }) => {
+test('mutual bar is coloured by total loss: legend, best-time colour on the timeline, and the Now line', flow('planner.mutual'), async ({ page }) => {
   const errors = await openSandbox(page);
   await choose(page, 'band', 432);
   await page.locator('#dxName').fill('dl1abc'); await page.locator('#dxLoc').fill('JO50'); await page.locator('#dxAdd').click();
@@ -152,7 +152,7 @@ test('mutual bar is coloured by total loss: legend, best-time colour on the time
   expect(errors).toEqual([]);
 });
 
-test('moving through time: timeline click, window row click, slider and sky read-out', async ({ page }) => {
+test('moving through time: timeline click, window row click, slider and sky read-out', flow('planner.timeNav'), async ({ page }) => {
   const errors = await openSandbox(page);
   await expect(page.locator('#passTable')).not.toBeEmpty();
   const before = await page.locator('#atTime').innerText();
@@ -170,7 +170,7 @@ test('moving through time: timeline click, window row click, slider and sky read
   expect(errors).toEqual([]);
 });
 
-test('sites: save the working profile, compare, use and delete', async ({ page }) => {
+test('sites: save the working profile, compare, use and delete', flow('planner.siteProfiles'), async ({ page }) => {
   const errors = await openSandbox(page);
   page.on('dialog', d => (d.type() === 'prompt' ? d.accept('Back garden') : d.accept()));
   await page.locator('#siteSave').click();
@@ -184,7 +184,7 @@ test('sites: save the working profile, compare, use and delete', async ({ page }
   expect(errors).toEqual([]);
 });
 
-test('Faraday button asks for the maps, and the antenna and ground fields reach the link card', async ({ page }) => {
+test('Faraday button asks for the maps, and the antenna and ground fields reach the link card', flow('planner.faraday'), async ({ page }) => {
   const errors = await openSandbox(page);
   await useStation(page, 432);
   await page.locator('#faraBtn').click();
@@ -197,7 +197,7 @@ test('Faraday button asks for the maps, and the antenna and ground fields reach 
   expect(errors.filter(e => !/status of (401|429)/.test(e))).toEqual([]);
 });
 
-test('QSO map page: drawn with a summary and a colour key, hover reads out mutual time, a click plans a sked with that spot', async ({ page }) => {
+test('QSO map page: drawn with a summary and a colour key, hover reads out mutual time, a click plans a sked with that spot', flow('qsomap.view'), async ({ page }) => {
   const errors = await openSandbox(page, 'qsomap.html');
   await expect(page.locator('#mapHint')).toContainText('Your usable Moon time in the next 14 days');
   await expect(page.locator('#mapKey')).toContainText('no mutual Moon time');
@@ -229,7 +229,7 @@ test('QSO map page: drawn with a summary and a colour key, hover reads out mutua
   expect(errors).toEqual([]);
 });
 
-test('planner: usable windows show without a sked partner, mutual windows replace them with one', async ({ page }) => {
+test('planner: usable windows show without a sked partner, mutual windows replace them with one', flow('planner.windows'), async ({ page }) => {
   await openSandbox(page);
   await expect(page.locator('#passCard')).toBeVisible();
   await expect(page.locator('#mutualCard')).toBeHidden();
@@ -238,7 +238,7 @@ test('planner: usable windows show without a sked partner, mutual windows replac
   await expect(page.locator('#passCard')).toBeHidden();
 });
 
-test('all bands table: edit one band, it shows in the planner, and the table follows the planner band', async ({ page }) => {
+test('all bands table: edit one band, it shows in the planner, and the table follows the planner band', flow('bands.table'), async ({ page }) => {
   const errors = await openSandbox(page);
   await choose(page, 'band', 432);
   await page.locator('#antAll').click();
@@ -251,5 +251,24 @@ test('all bands table: edit one band, it shows in the planner, and the table fol
   await expect(page.locator('body')).not.toContainText('Typical station');
   await page.goto('/index.html?sandbox=1');
   await expect(page.locator('#antGain')).toHaveValue('31.5');
+  expect(errors).toEqual([]);
+});
+
+test('planner: the moon logo is drawn beside the title', async ({ page }) => {
+  await openSandbox(page);
+  const logo = await page.locator('.top h1').evaluate(el => { const b = getComputedStyle(el, '::before'); return { w: parseFloat(b.width), img: b.backgroundImage }; });
+  expect(logo.w).toBeGreaterThan(10);
+  expect(logo.img).toContain('data:image/svg+xml');
+  await expect(page.locator('.top h1')).toHaveText('EME Planner');
+});
+
+test('usable-window rules say they start on sensible values and name what you change', async ({ page }) => {
+  const errors = await openSandbox(page);
+  await expect(page.locator('#rulesNote')).toContainText('Sensible starting values are already set');
+  await expect(page.locator('#rulesNote')).toContainText('leave them as they are');
+  await fill(page, 'minEl', 5);
+  await expect(page.locator('#rulesNote')).toContainText('You have changed: minimum elevation.');
+  await fill(page, 'minEl', 0);
+  await expect(page.locator('#rulesNote')).toContainText('leave them as they are');
   expect(errors).toEqual([]);
 });

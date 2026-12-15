@@ -1,4 +1,4 @@
-const { test, expect, openSandbox } = require('./helpers');
+const { test, expect, flow, openSandbox } = require('./helpers');
 // The live scanner with a fake camera (Chromium's built-in test pattern) and a fake compass: the readouts, hint, coverage strip and diagnostics
 // must be drawn without errors, and saving a scan must produce a merged planner profile in the sandbox's own storage.
 test.use({ permissions: ['camera'], launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } });
@@ -16,7 +16,7 @@ const noSensors = page => page.addInitScript(() => {
 const statusKnown = page => page.waitForFunction(() => window.Sync && window.Sync.status !== 'unknown', null, { timeout: 5000 });
 const CODE = 'AbCdEfGhIjKlMnOpQrStUv';
 
-test('scanner draws its readouts from a fake camera and compass, without errors', async ({ page }) => {
+test('scanner draws its readouts from a fake camera and compass, without errors', flow('scan.readouts'), async ({ page }) => {
   await fakeSensors(page);   // the phone asks; this stand-in says yes
   const errors = await openSandbox(page, 'scan.html');
   await page.locator('#startBtn').click();
@@ -39,12 +39,21 @@ async function startScanner(page) {
   const errors = await openSandbox(page, 'scan.html');
   await page.locator('#startBtn').click();
   await expect(page.locator('#live')).toBeVisible();
-  await page.evaluate(() => { const send = () => { const e = new Event('deviceorientationabsolute'); Object.assign(e, { alpha: 90, beta: 90, gamma: 0 }); window.dispatchEvent(e); }; send(); setInterval(send, 200); });
+  await page.evaluate(() => { const send = () => { const e = new Event('deviceorientationabsolute'); Object.assign(e, { alpha: window.__alpha === undefined ? 90 : window.__alpha, beta: 90, gamma: 0 }); window.dispatchEvent(e); }; send(); setInterval(send, 200); });
   await expect(page.locator('#hud')).toContainText('Heading', { timeout: 10000 });
   return errors;
 }
 
-test('scanner: calibrate on a landmark, mark an obstruction and measure the field of view', async ({ page }) => {
+test('scanner: turning round paints the panorama preview and says how much is pictured', flow('scan.readouts'), async ({ page }) => {
+  const errors = await startScanner(page);
+  // turn on the spot, a few degrees at a time, so the view keeps moving and new frames are added
+  await page.evaluate(() => { let a = 90; setInterval(() => { a = (a + 12) % 360; window.__alpha = a; }, 150); });
+  await expect(page.locator('#panoInfo')).toContainText(/Panorama: \d+% of the 0–40° band pictured so far/, { timeout: 20000 });
+  await expect(page.locator('#panoPrev')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('scanner: calibrate on a landmark, mark an obstruction and measure the field of view', flow('scan.calibrate'), async ({ page }) => {
   const errors = await startScanner(page);
   // landmark: the crosshair is on true bearing 123
   page.once('dialog', d => d.accept('123'));
@@ -69,7 +78,7 @@ test('scanner: calibrate on a landmark, mark an obstruction and measure the fiel
   expect(errors).toEqual([]);
 });
 
-test('scanner: save keeps the profile (on this phone only if not signed in, in the account if signed in), and it can be downloaded', async ({ page, mode, backend }) => {
+test('scanner: save keeps the profile (on this phone only if not signed in, in the account if signed in), and it can be downloaded', flow('scan.save'), async ({ page, mode, backend }) => {
   const errors = await startScanner(page);
   await page.locator('#markBtn').click();
   // save: no backend is signed in, so it is kept on this phone only, and the planner state now holds a profile
@@ -126,11 +135,13 @@ test('a computer (no camera sensors) cannot start the scanner and is pointed to 
     }
   }
   expect(await page.locator('body').innerText()).not.toMatch(/NaN|undefined|Infinity/);
-  expect(errors).toEqual([]);
+  // In local mode every test shares one server, and other tests' missing tokens can lock the address out for a while (429), whatever this page does.
+  expect(errors.filter(e => mode !== 'local' || !/429/.test(e))).toEqual([]);
 });
 
-test('a phone (with motion sensors) can start the scanner', async ({ page }) => {
+test('a phone (with motion sensors) can start the scanner', async ({ page, mode }) => {
   await fakeSensors(page);
+  if (mode === 'local') await page.addInitScript(() => localStorage.setItem('eme-sync', JSON.stringify({ token: 'e2e-token' })));   // a wrong or missing token counts toward the local server's lock-out
   await openSandbox(page, 'scan.html');
   await expect(page.locator('#startBtn')).toBeEnabled({ timeout: 5000 });
   await expect(page.locator('#sensorMsg')).toHaveText('');

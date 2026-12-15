@@ -1,5 +1,9 @@
 # EME Planner
 
+[![CI](https://github.com/LouiseMcMahon/EME-Planner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LouiseMcMahon/EME-Planner/actions/workflows/ci.yml?query=branch%3Amain)
+[![Test coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fgist.githubusercontent.com%2FLouiseMcMahon%2FGIST_ID%2Fraw%2Fcoverage.json)](docs/DEVELOPMENT.md)
+[![Mutation score](https://img.shields.io/endpoint?url=https%3A%2F%2Fgist.githubusercontent.com%2FLouiseMcMahon%2FGIST_ID%2Fraw%2Fmutation.json)](docs/DEVELOPMENT.md)
+
 **Work out when the Moon is really usable from your own garden, not from an imaginary flat horizon.**
 
 Moonbounce (EME) needs the Moon to be above whatever is around your antenna: the house, the hedge, the neighbour's shed. A normal Moon calculator only knows about a perfectly flat horizon. EME Planner lets you describe your actual obstructions, then tells you when the Moon is clear of them, how noisy the sky will be behind it, whether the Sun is out of the way, and when you can share the Moon with another station to arrange a sked.
@@ -18,6 +22,7 @@ It runs in your web browser, works offline once loaded, and keeps your data on y
 - **Plans skeds.** Add your partner's callsign or locator and see exactly when you both have the Moon, with Doppler shift and path loss along the way.
 - **Maps who you can work.** The QSO map shades the world by how much of your Moon time a station in each square would share with you. Click anywhere to plan a sked with that spot.
 - **Compares sites.** Got a back garden, a front drive and an allotment? Save each with its own obstructions and rank them by usable Moon hours.
+- **Shows you round.** First time here, a short guided tour walks through the page (skip it if you know the tool). The ❓ Tour button at the top brings it back any time.
 
 ![The QSO map: the world shaded by how much of your Moon time a station there would share](docs/images/qsomap.png)
 

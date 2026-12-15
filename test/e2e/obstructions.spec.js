@@ -1,7 +1,7 @@
-const { test, expect, openSandbox, fill, choose, noBadText } = require('./helpers');
+const { test, expect, flow, openSandbox, fill, choose, noBadText } = require('./helpers');
 // The obstruction page and the sites page, in the sandbox (own storage): painting, blocks, foliage settings, import/export, site management.
 
-test('obstruction page: paint, add a block, set foliage depth', async ({ page }) => {
+test('obstruction page: paint, add a block, set foliage depth', flow('obstructions.edit'), async ({ page }) => {
   const errors = await openSandbox(page, 'obstructions.html');
   await expect(page.locator('#who')).toContainText('working profile');
   await expect(page.locator('#tySummary')).toContainText('Obstructed directions: 0° solid, 0° deciduous foliage, 0° evergreen foliage');
@@ -30,7 +30,7 @@ test('obstruction page: paint, add a block, set foliage depth', async ({ page })
   expect(errors).toEqual([]);
 });
 
-test('obstruction page: export, clear, import the same file back, and refuse a bad file', async ({ page }) => {
+test('obstruction page: export, clear, import the same file back, and refuse a bad file', flow('obstructions.importExport'), async ({ page }) => {
   const errors = await openSandbox(page, 'obstructions.html');
   await choose(page, 'blkTy', '2'); await page.locator('#blkAdd').click();
   await expect(page.locator('#tySummary')).toContainText(/[1-9]\d*° evergreen foliage/);
@@ -51,7 +51,7 @@ test('obstruction page: export, clear, import the same file back, and refuse a b
   expect(errors).toEqual([]);
 });
 
-test('obstruction page: panorama and saved-profile dialogs open without a backend', async ({ page }) => {
+test('obstruction page: panorama and saved-profile dialogs open without a backend', flow('obstructions.dialogs'), async ({ page }) => {
   const errors = await openSandbox(page, 'obstructions.html');
   await page.locator('#photoBtn').click();
   await expect(page.locator('#photoDlg')).toBeVisible();
@@ -63,7 +63,7 @@ test('obstruction page: panorama and saved-profile dialogs open without a backen
   expect(errors).toEqual([]);
 });
 
-test('obstruction page: a solid base under deciduous foliage, from the form and by painting', async ({ page }) => {
+test('obstruction page: a solid base under deciduous foliage, from the form and by painting', flow('obstructions.foliageBase'), async ({ page }) => {
   const errors = await openSandbox(page, 'obstructions.html');
   // deciduous foliage up to 40 degrees standing on a solid base up to 15 degrees, azimuth 150 to 200
   await fill(page, 'blkEl', '40'); await fill(page, 'blkBase', '15'); await choose(page, 'blkTy', '1'); await page.locator('#blkAdd').click();
@@ -86,7 +86,7 @@ test('obstruction page: a solid base under deciduous foliage, from the form and 
   expect(errors).toEqual([]);
 });
 
-test('sites page: "Edit obstruction map" makes the site active and opens the obstruction editor', async ({ page }) => {
+test('sites page: "Edit obstruction map" makes the site active and opens the obstruction editor', flow('sites.editMap'), async ({ page }) => {
   const errors = await openSandbox(page, 'sites.html');
   await fill(page, 'nName', 'Garden'); await fill(page, 'nLoc', 'IO82xj'); await page.locator('#nAdd').click();
   await fill(page, 'nName', 'Field'); await fill(page, 'nLoc', 'IO83aa'); await page.locator('#nAdd').click();
@@ -97,7 +97,7 @@ test('sites page: "Edit obstruction map" makes the site active and opens the obs
   expect(errors).toEqual([]);
 });
 
-test('sites page: add, rename, relocate, duplicate, make active, delete', async ({ page }) => {
+test('sites page: add, rename, relocate, duplicate, make active, delete', flow('sites.manage'), async ({ page }) => {
   const errors = await openSandbox(page, 'sites.html');
   await fill(page, 'nName', 'Garden'); await fill(page, 'nLoc', 'IO82xj');
   await page.locator('#nAdd').click();

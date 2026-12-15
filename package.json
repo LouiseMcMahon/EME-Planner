@@ -6,19 +6,22 @@
   "scripts": {
     "start": "node server/server.js",
     "test": "node tools/run-tests.js",
+    "test:coverage": "c8 --include=js/**/*.js --reporter=text-summary --reporter=json-summary node tools/run-tests.js",
     "test:mutation": "node tools/mutate.js",
     "test:e2e": "playwright test",
     "lint": "node tools/lint-ratchet.js",
     "lint:report": "eslint .",
     "lint:infra": "node tools/infra.js lint",
     "deploy:prod": "node tools/infra.js deploy prod",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "test:e2e:coverage": "playwright test && node tools/e2e-coverage.js && node tools/check-flows.js"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",
     "@eslint/js": "^9.39.5",
     "@playwright/test": "^1.49.0",
     "@stryker-mutator/core": "^8.7.1",
+    "c8": "^12.0.0",
     "drizzle-kit": "0.31.11",
     "esbuild": "0.25.12",
     "eslint": "^9.39.5",
