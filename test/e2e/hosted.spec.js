@@ -178,7 +178,7 @@ test('when the sign-in has run out, the copy kept in this browser is removed and
   expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).lat, SANDBOX_STATE)).toBe(1.5);
   await page.route('**/auth/me', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ signedIn: false, canRefresh: false }) }));
   await page.reload();                                    // the session cannot be renewed any more
-  await expect(page.locator('#guestBar')).toContainText('Your sign-in has expired');
+  await expect(page.locator('#guestBar')).toContainText('You have been signed out');
   await expect(page.locator('#syncBtn')).toHaveText('☁ Not saved: sign in');
   expect(await page.evaluate(k => (JSON.parse(localStorage.getItem(k) || '{}') || {}).lat, SANDBOX_STATE)).not.toBe(1.5);
 });

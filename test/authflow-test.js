@@ -71,7 +71,7 @@ eq('texts', AF.TEXT, {
 eq('sign-in messages', [AF.signinMessage('#signin=denied'), AF.signinMessage('#signin=expired'), AF.signinMessage('#signin=failed'), AF.signinMessage('#signin=other'), AF.signinMessage(''), AF.signinMessage(undefined), AF.signinMessage('#x')],
   ['Sign-in was cancelled.', 'That sign-in took too long or was already used. Please try again.', 'Sign-in did not work. Please try again.', null, null, null, null]);
 eq('after the sign-in has ended, a message says what was removed and what to do', AF.signinMessage('#signin=ended'),
-  'Your sign-in has expired, so the sites and obstruction profiles kept in this browser were removed. Sign in again to get them back.');
+  'You have been signed out. Sign in again to carry on.');
 eq('session ended: only for someone who was signed in on this hosted app and no longer is', [
   AF.sessionEnded({ mode: 'session', wasSignedIn: '1', signedInNow: false }),   // expired: remove the copy
   AF.sessionEnded({ mode: 'session', wasSignedIn: '1', signedInNow: true }),    // still signed in

@@ -66,7 +66,7 @@
     deleteFailed: 'Could not delete the account. Nothing was changed; try again.',
   };
   const SIGNIN_MESSAGES = { denied: 'Sign-in was cancelled.', expired: 'That sign-in took too long or was already used. Please try again.', failed: 'Sign-in did not work. Please try again.',
-    ended: 'Your sign-in has expired, so the sites and obstruction profiles kept in this browser were removed. Sign in again to get them back.' };
+    ended: 'You have been signed out. Sign in again to carry on.' };
   // Someone who was signed in on this browser and no longer is (the session ran out and could not be renewed): their saved copy must go, so the page
   // does not look as if it were still theirs. A guest, who never signed in, keeps theirs.
   const sessionEnded = ({ mode, wasSignedIn, signedInNow }) => mode === 'session' && !!wasSignedIn && !signedInNow;
