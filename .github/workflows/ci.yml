@@ -4,7 +4,6 @@ name: CI
 
 on:
   pull_request:
-  merge_group:           # the merge queue builds each PR on top of main plus the PRs ahead of it
   push:
     branches: [main]
   schedule:
@@ -34,7 +33,7 @@ jobs:
       - run: npm run lint
       - run: npm run test:coverage
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
+        if: github.event_name != 'pull_request'
         with:
           name: coverage-summary
           path: coverage/coverage-summary.json
@@ -102,7 +101,7 @@ jobs:
       # Pull requests reuse the last clean result for a module whose inputs are unchanged (tools/mutate.js fingerprints the module,
       # its tests, what they require, fixtures, snapshots, runner and Stryker settings). main, the nightly run and manual runs
       # always mutate everything from scratch (--force), so a stale cache cannot hide a regression for long.
-      FORCE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && '--force' || '' }}
+      FORCE: ${{ github.event_name != 'pull_request' && '--force' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -111,7 +110,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Restore last clean result
-        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        if: github.event_name == 'pull_request'
         uses: actions/cache/restore@v4
         with:
           path: reports/mutation/passed.json
@@ -119,7 +118,7 @@ jobs:
           restore-keys: mutation-passed-${{ matrix.module }}-
       - run: node tools/mutate.js $FORCE ${{ matrix.module }}
       - name: Save clean result
-        if: success() && github.event_name != 'pull_request' && github.event_name != 'merge_group'
+        if: success() && github.event_name != 'pull_request'
         uses: actions/cache/save@v4
         with:
           path: reports/mutation/passed.json
@@ -132,7 +131,7 @@ jobs:
           if-no-files-found: ignore
       # On main and the nightly run every module is mutated from scratch, so these reports feed the mutation score badge.
       - uses: actions/upload-artifact@v4
-        if: success() && github.event_name != 'pull_request' && github.event_name != 'merge_group'
+        if: success() && github.event_name != 'pull_request'
         with:
           name: mutation-json-${{ strategy.job-index }}
           path: reports/mutation/*.json
@@ -153,7 +152,7 @@ jobs:
   # skipped until they are set. Never runs for pull requests.
   badges:
     name: Update badges
-    if: github.event_name != 'pull_request' && github.event_name != 'merge_group' && github.ref == 'refs/heads/main' && vars.BADGES_GIST_ID != ''
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.BADGES_GIST_ID != ''
     needs: [unit-and-lint, mutation]
     runs-on: ubuntu-latest
     timeout-minutes: 10
