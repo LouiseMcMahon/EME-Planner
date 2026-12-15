@@ -1,7 +1,6 @@
-const { test, expect } = require('@playwright/test');
 // a readout chip on the link card, found by its label (the explanatory text below the chips mentions the same words)
 const chip = (page, label) => page.locator('#linkOut .stat .k').filter({ hasText: label });
-const { openSandbox, fill, choose, scrubTo, noBadText, useStation } = require('./helpers');
+const { test, expect, openSandbox, fill, choose, scrubTo, noBadText, useStation } = require('./helpers');
 
 test('planner loads in sandbox mode with no errors', async ({ page }) => {
   const errors = await openSandbox(page);

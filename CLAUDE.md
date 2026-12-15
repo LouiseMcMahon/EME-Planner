@@ -20,6 +20,8 @@ The backend the user relies on runs on port 8788 behind Tailscale Serve. Port 87
 
 This tool is being published. `data.html` ("Data & sources") is part of the product: it tells users where every number comes from, how it is calculated, what is assumed and what has not been verified.
 
+**Scope: the page is about where the calculations' data comes from and how they are done.** It is not a place for product or operations settings. Do NOT add things like password rules, sign-in methods, rate limits, email sending, branding, hosting, deploy or UI details to `data.html`; they go in `docs/DEVELOPMENT.md` or `infra/README.md`. Only what concerns the numbers, or what personal data is stored or sent to an outside service, belongs on it.
+
 **Any agent that adds or changes any of the following MUST update `data.html` in the same change**, and bump its "Last reviewed" date:
 
 - a data source or dataset (maps, tables, ephemeris series, external services such as QRZ);
@@ -54,8 +56,8 @@ The Faraday rotation estimate is a prototype: opt-in, one-ended, thin-shell, and
 - Run `npm test` (all unit files), `npm run test:mutation` and `npm run test:e2e` (use `E2E_CHANNEL=msedge` if Chromium is not installed). See docs/DEVELOPMENT.md, "Running everything".
 - **Zero surviving mutants** in every module in `tools/mutation-modules.json`. Never lower the Stryker threshold. When you change a module that is listed, rerun `node tools/mutate.js js/<file>.js`. Kill a mutant with a better test (or a small refactor that makes the logic testable); exclude it with `// Stryker disable next-line <mutator>: <why it is equivalent>` only if it truly cannot change behaviour.
 - New `js/*.js` files must be added to `modules` (with their tests) or, if not yet done, to `pending`; the list of pending modules only shrinks.
-- E2E tests always run in sandbox mode on their own port (8815) with a throwaway data folder. Add an E2E test for any new visible input or readout.
-- GitHub Actions (`.github/workflows/ci.yml`) runs lint, unit, E2E and mutation tests on every PR; `main` is protected by `.github/rulesets/main.json` (PRs only, checks required). Never push directly to `main`. If you rename a CI job, update the ruleset's required check names. Keep everything runnable headless from `npm` scripts.
+- E2E tests always run in sandbox mode on their own port (8815) with a throwaway data folder. Feature tests import `test` from `test/e2e/helpers.js` and run three ways (projects `local`, `guest`, `signed-in`; the hosted two use a fake backend), so new behaviour must work signed in and not signed in; use `test.skip(mode !== 'local')` only when a test truly applies to one way. `test/e2e/live.spec.js` and the feature tests also run against each pull request's real preview (`E2E_LIVE_URL`). Add an E2E test for any new visible input or readout.
+- GitHub Actions (`.github/workflows/ci.yml`) runs lint, unit, E2E and mutation tests on every PR; `main` is protected by `.github/rulesets/main.json` (PRs only, checks required). Never push directly to `main`. If you rename a CI job, update the ruleset's required check names. Deploys to AWS run from GitHub, signed in by OIDC with no stored AWS keys: every pull request gets its own disposable preview (`.github/workflows/preview.yml`, destroyed when the PR closes) and a merge to `main` deploys prod (`.github/workflows/deploy.yml`). Never add AWS access keys to GitHub or the repo, never loosen the role trust or the preview role's deny of prod in `infra/modules/github-oidc`, and never point the preview workflow at prod. Keep everything runnable headless from `npm` scripts.
 
 ## Logic is separate from the page
 

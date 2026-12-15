@@ -24,6 +24,7 @@
         "required_status_checks": [
           { "context": "Unit tests and lint" },
           { "context": "End-to-end tests" },
+          { "context": "Infrastructure checks" },
           { "context": "Mutation tests" }
         ]
       }
