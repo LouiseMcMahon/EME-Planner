@@ -268,6 +268,8 @@
   })();
 
   root.Sync = { start, noteChange, pushNow, pullToLocal, signIn, ready, scans, photos, handoff,
+    // The shareable sked page (one per account): { share } from get(); put({ label, bands }) makes or updates it; del() stops sharing.
+    share: { get: () => api('GET', 'share'), put: body => api('PUT', 'share', body), del: () => api('DELETE', 'share') },
     qrz: call => api('GET', 'qrz' + (call ? '?call=' + encodeURIComponent(call) : '')), iono: () => api('GET', 'ionosphere'), mountButton: ui.mountButton, onStatus: f => listeners.push(f),
     sandboxReset: () => api('DELETE', 'sandbox'),
     get mode() { return mode; }, get status() { return status; }, get available() { return available; } };

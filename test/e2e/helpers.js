@@ -1,11 +1,12 @@
 const base = require('@playwright/test'), { expect } = base;
 const { fixtures: coverage, flow } = require('./coverage-fixture.js');
+const { publicView } = require('../../server/share.js');
 // Opens a page in sandbox mode and collects console errors and uncaught exceptions so a test can assert there were none.
 async function openSandbox(page, file, opts) {
   // The first-run tour would cover the page, so tests mark it as already seen (the tour spec passes { tour: true } to see it).
   if (!(opts && opts.tour)) await page.addInitScript(() => { try { for (const k of ['eme-tour-sandbox', 'eme-tour-obstructions-sandbox']) localStorage.setItem(k, JSON.stringify({ version: 1, outcome: 'skipped' })); } catch (e) { /* ignore */ } });
   const errors = []; page.on('console', m => { if (m.type() === 'error' && !/status of 404/.test(m.text())) errors.push(m.text()); }); page.on('response', r => { if (r.status() === 404) errors.push('404 ' + r.url()); }); page.on('pageerror', e => errors.push(String(e)));
-  await page.goto('/' + (file || 'index.html') + '?sandbox=1');
+  await page.goto('/' + (file || 'index.html') + '?sandbox=1' + (opts && opts.query ? '&' + opts.query : ''));
   // Let the first sync with the backend finish before the test starts typing, as a person would (a sync that lands later can replace what was just entered).
   // The button is hidden until the status is known, so wait on the status itself, then one more turn for the page's own handler (it may reload).
   await page.waitForFunction(() => !window.Sync || window.Sync.status !== 'unknown', null, { timeout: 5000 });
@@ -38,6 +39,30 @@ function fakeIonosphere() {
 
 // The hosted app's backend, FAKED: the browser's network calls are answered here, so nothing leaves the machine.
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+// The shareable sked page: the signed-in owner's link (/api/share) and what anyone holding it sees (/api/shared/<code>), built by the real server code
+// (server/share.js) from sharing.owner, the saved settings of the person who shared (by default the signed-in user's own, state()).
+async function fakeSharing(page, log, state) {
+  const sharing = { share: null, owner: undefined };
+  await page.route('**/api/share', r => {
+    const q = log(r);
+    if (q.method() === 'DELETE') { sharing.share = null; return json(r, { ok: true }); }
+    if (q.method() === 'PUT') {
+      const b = JSON.parse(q.postData()), now = new Date().toISOString();
+      if (!b.bands || !b.bands.length) return json(r, { error: 'bands must be 1 to 20 different frequencies in MHz' }, 400);
+      sharing.share = { code: sharing.share ? sharing.share.code : 'Hq3sKd9Vw2Lm0PzXa7BcNe', label: b.label.trim(), bands: b.bands, createdAt: now, updatedAt: now };
+    }
+    return json(r, { share: sharing.share });
+  });
+  await page.route('**/api/shared/*', r => {
+    log(r);
+    const code = new URL(r.request().url()).pathname.split('/').pop(), mine = !!sharing.share && sharing.share.code === code;
+    const view = mine ? publicView(sharing.owner === undefined ? state().data : sharing.owner, sharing.share) : null;
+    if (view) return json(r, view);
+    return json(r, { error: mine ? 'This person has not saved a station yet.' : 'This link is not active. Ask the person who sent it for a new one.' }, 404);
+  });
+  return sharing;
+}
 
 // A hosted backend: me = answers for /auth/me in order (the last one repeats); state = what the server holds; calls = every request it saw.
 async function hosted(page, { me = [{ signedIn: false, canRefresh: false }], state = { rev: 0, updatedAt: null, data: null }, qrzConfigured = false, stateFirst401 = false } = {}) {
@@ -81,6 +106,7 @@ async function hosted(page, { me = [{ signedIn: false, canRefresh: false }], sta
     return photos.has(id) ? r.fulfill({ status: 200, contentType: 'image/jpeg', body: photos.get(id) }) : json(r, { error: 'not found' }, 404);
   });
   await page.route('**/api/sandbox', r => { log(r); json(r, { ok: true }); });
+  const sharing = await fakeSharing(page, log, () => state);
   await page.route('**/api/ionosphere', r => { log(r); json(r, fakeIonosphere()); });
   // Phone sign-in by QR code: a code is made once and works once, as on the real server.
   const issued = new Map();
@@ -88,7 +114,7 @@ async function hosted(page, { me = [{ signedIn: false, canRefresh: false }], sta
   await page.route('**/api/handoff', r => { const q = log(r); issued.set('AbCdEfGhIjKlMnOpQrStUv', JSON.parse(q.postData()).sealed); json(r, { code: 'AbCdEfGhIjKlMnOpQrStUv', expiresIn: 120 }); });
   await page.route('**/api/handoff/take', r => { const code = JSON.parse(log(r).postData()).code, sealed = issued.get(code); issued.delete(code); if (sealed) json(r, { sealed }); else json(r, { error: 'This QR code has run out or was already used. Show a new one.' }, 404); });
   await page.route('**/auth/handoff/redeem', r => { log(r); json(r, { ok: true, signedIn: true, email: 'amy@example.com' }); });
-  return { calls, scans, photos, issue: (code, sealed) => issued.set(code, sealed), count: (method, path) => calls.filter(c => c.method === method && c.path === path).length };
+  return { calls, scans, photos, sharing, setState: s => { state = s; }, issue: (code, sealed) => issued.set(code, sealed), count: (method, path) => calls.filter(c => c.method === method && c.path === path).length };
 }
 
 // Every feature test runs in up to three ways, one Playwright project each (playwright.config.js):

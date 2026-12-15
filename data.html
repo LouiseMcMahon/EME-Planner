@@ -285,6 +285,7 @@
     <li><b>Timeline start date:</b> if you pick a start date other than today, that date is saved with your other planner settings (in your browser, and in your own backend if you sign in). It changes only which days the planner calculates; a date in the past is ignored and the timeline starts today. <span class="tag t-unver">Not verified</span> The Moon and Sun positions use the same calculation for any date; we have not checked how accurate they stay for dates years ahead. The picker allows up to ten years.</li>
     <li><b>Guided tour:</b> the page remembers only whether you finished or skipped the tour (and which version of it), under one key in your browser (<code>eme-tour</code> for the planner page and <code>eme-tour-obstructions</code> for the obstruction page). It is never sent anywhere, not even to your own backend. The tour shows small pop-ups using the <a href="https://driverjs.com">Driver.js</a> library (MIT licence), which ships with the page, so nothing is fetched at run time. <span class="tag t-assume">Our assumption</span> Someone who already has saved planner settings (or, on the obstruction page, an obstruction profile that is not empty) is treated as a returning user and is not offered the tour on its own; the Tour button at the top always starts it.</li>
     <li><b>QSO map</b> is worked out in your browser from your own settings; nothing is sent anywhere. A spot you click becomes a DX station stored with your other settings.</li>
+    <li><b>Shared sked page</b> (hosted app and local server, signed-in users): making a link stores a name or callsign you typed, the bands you ticked and a random 22-character code in one database row (or file) for you; stopping sharing, or deleting your account, removes it. What anyone who opens the link is sent, and what they are not, is in section 11. A visitor's own answers are kept only in their browser and are never sent anywhere.</li>
   </ul>
 </section>
 
@@ -315,8 +316,25 @@
   </ul>
 </section>
 
+<section class="card" id="sked">
+  <h2>11. Shared sked page: when you and another station can both use the Moon</h2>
+  <p>A signed-in user can make a link on <a href="share.html">share.html</a> (linked from the planner's header) and send it to anyone. The link opens <a href="sked.html">sked.html</a>, which lists the best windows for a sked with them. A visitor who is signed in is not asked for anything: their saved station and antenna figures are used. A visitor who is not signed in types in their locator, the lowest elevation their obstructions allow, and their antenna and radio figures. All the sums are done in the visitor's browser. Code: <code>js/skedshare.js</code> (the calculation), <code>js/skedview.js</code> (wording and tables), <code>server/share.js</code> (what a link may show); tests <code>test/skedshare-test.js</code>, <code>test/skedview-test.js</code>, <code>test/share-test.js</code>.</p>
+  <ul>
+    <li><span class="tag t-method">Published method</span> <b>Where the Moon is and what blocks it</b> at each end: the same ephemeris, refraction, obstruction profile, margin, Sun keep-out and foliage allowance as in sections 1 and 6, run for each station on its own. A moment is usable for the sked when it is usable at both. <code>test/skedshare-test.js</code> checks every listed window against the two stations' separate calculations.</li>
+    <li><span class="tag t-assume">Our assumption</span> <b>Sampling and listing:</b> the Moon is sampled every <span id="vSkedStep"></span> minutes, for 7, 14 or 30 days from now (the visitor chooses). A run of usable moments shorter than <span id="vSkedMin"></span> minutes is not offered, because a sked needs several transmit and receive periods; at most <span id="vSkedMax"></span> windows are listed, best first. All three numbers are our choices, not taken from a source.</li>
+    <li><span class="tag t-assume">Our assumption</span> <b>On the planner:</b> the link a sharer sends opens the planner (<code>index.html?c=…</code>) with their station added to your DX list. Their side of each moment is worked out through their own obstruction profile (the same model as above), yours through yours, and a moment is mutual only when both are usable. The foliage loss shown for a mutual moment is the two ends added together. The saved copy of their station is the one from the last time you opened the link, so it can be out of date. Compare sites and the QSO map still treat a DX station as a flat horizon at the DX minimum elevation.</li>
+    <li><span class="tag t-assume">Our assumption</span> <b>Sun keep-out</b> at each end is the planner's default for that band and beamwidth. A keep-out you set by hand in the planner is not shared, so the visitor's page uses the default for your station.</li>
+    <li><span class="tag t-assume">Our assumption</span> <b>Ranking:</b> at every usable moment the extra loss from section 4's "best sked times" list (path loss, foliage, atmosphere, receiver noise, polarisation offset) is worked out from each end and the two are averaged; a window is as good as its best moment, and windows are ordered by how many dB that is worse than the best of all. Foliage loss at the two ends is added. The average is our choice (adding them would count the path loss twice). The same left-out items apply as in section 4.</li>
+    <li><span class="tag t-method">Published method</span> <b>Whether the two can work each other</b> at a window's best moment comes from the link budget in section 4 (<a href="https://wsjt.sourceforge.io/Hbk_2010_Ch30_EME.pdf">ARRL Handbook</a>, chapter 30): how far above the chosen mode's threshold each end hears the other, using each end's own gain, power, feed loss, noise figure and beamwidth. Shown only when both ends have entered gain and power for the band; otherwise the page says what is missing. <span class="tag t-assume">Our assumption</span> The shared station's ground gain, weather and pointing settings are not shared, so they count as none, and Faraday rotation is not included; a visitor who types figures has none of these either.</li>
+    <li><b>What a link shows</b> (<code>server/share.js</code>, built from an allowlist each time the link is opened, so it follows your saved settings): the name you typed; your locator to 6 characters, with the position taken as the centre of that square, not your saved coordinates; your obstruction profile (the elevation, and the kind and depth of foliage, in each direction, but not the photo it came from); your margin, minimum elevation and foliage settings; and gain, power, feed losses, noise figure, beamwidth, dish size and polarisation for the bands you ticked. <b>Not</b> shown: your exact position, altitude, sites, scans, photos, DX list, weather, ground settings or QRZ login. <span class="tag t-assume">Our assumption</span> The centre of a 6-character square is at most about 5 km from the saved point (the squares are widest near the equator); 5 km is under 0.05° of arc on the Earth (5 km ÷ 6371 km), which is smaller than the Moon-position accuracy in section 1 (0.1° to 0.3°), so it does not change the windows in any way the model can resolve. Your obstruction profile is still what you measured at your real spot.</li>
+    <li><b>Who can open it:</b> anyone who has the link, with no sign-in. The code in it is 128 random bits and is the only protection, so send it only to people you are happy to show the above. You can see the link again on the share page, change what it shows without changing it, and stop sharing (the old link then stops working at once).</li>
+    <li><b>What a visitor sends:</b> the page asks the server only for the shared view, using the code. What a visitor types, or has saved in their own account, is never sent to the person who shared or to anyone else. A visitor who is not signed in has their answers kept in their own browser (<code>eme-sked-you</code>) so the form is filled in next time.</li>
+    <li><span class="tag t-unver">Not verified</span> The windows and their ranking have not been compared with another planning tool or with the outcome of real skeds. The link margins inherit the checks and the gaps of section 4.</li>
+  </ul>
+</section>
+
 <section class="card" id="status">
-  <h2>11. Verification status at a glance</h2>
+  <h2>12. Verification status at a glance</h2>
   <table>
     <tr><th>Item</th><th>Checked against</th><th>Not checked against</th></tr>
     <tr><td>Sun position</td><td>Meeus example 25.a</td><td>A modern ephemeris</td></tr>
@@ -335,6 +353,7 @@
     <tr><td>Foliage depth and multipliers</td><td>Nothing</td><td>Everything: these are our assumptions</td></tr>
     <tr><td>Obstruction type suggester</td><td>Synthetic images only</td><td>Real photographs</td></tr>
     <tr><td>QSO map (added 2026-12-13)</td><td>Every cell against the planner's own Moon calculation; your own spot shares all your usable time</td><td>Another planning tool; real contacts; obstructions at the other end (assumed none). Coastlines: placement checked at 12 known points only</td></tr>
+    <tr><td>Shared sked page (added 2026-12-15)</td><td>Each listed window against the two stations' own Moon calculations done separately; the ranking numbers against the loss model piece by piece; the link margins against the planner's link budget; what a link shows against an allowlist (nothing else gets through)</td><td>Another planning tool; the outcome of real skeds; the ranking's choice of averaging the two ends; the margins' left-out items (ground, weather, pointing, Faraday)</td></tr>
     <tr><td>QR code for phone sign-in (added 2026-12-15)</td><td>The grid for a sample address was read back to the same address by an independent reader (<a href="https://github.com/cozmo/jsQR">jsQR</a>) in a one-off check; finder patterns and size checked by the automated tests</td><td>Scanning from real phone cameras and screens; the sensor check on real phones and tablets</td></tr>
     <tr><td>Whole planner</td><td>Automated tests</td><td>Real EME contacts</td></tr>
   </table>
@@ -383,6 +402,10 @@
 <script src="js/appstate.js"></script>
 <script src="js/planview.js"></script>
 <script src="js/qsomap.js"></script>
+<script src="js/wmm.js"></script>
+<script src="js/faraday.js"></script>
+<script src="js/linkcalc.js"></script>
+<script src="js/skedshare.js"></script>
 <script src="js/rainprop.js"></script>
 <script src="js/datatables.js"></script>
 <script src="js/data.js"></script>

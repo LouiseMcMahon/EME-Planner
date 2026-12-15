@@ -40,22 +40,41 @@ async function photoContract(check, a) {
   check('deleted photo gone', !(await a.hasPhoto('p1')) && (await a.photoCount()) === 0);
 }
 
+async function shareContract(check, a, b) {
+  check('no share at first', (await a.getShare()) === null);
+  const s1 = await a.putShare({ label: 'M7NHD', bands: [144, 432] });
+  check('a share gets a 22-character code and the options', /^[A-Za-z0-9_-]{22}$/.test(s1.code) && s1.label === 'M7NHD' && s1.bands.join() === '144,432' && !!s1.createdAt && !!s1.updatedAt);
+  check('the share reads back the same', JSON.stringify(await a.getShare()) === JSON.stringify(s1));
+  const s2 = await a.putShare({ label: 'Garden', bands: [1296] });
+  check('saving again keeps the code and the first date but changes the options', s2.code === s1.code && s2.createdAt === s1.createdAt && s2.label === 'Garden' && s2.bands.join() === '1296');
+  check('the other dataset has no share', (await b.getShare()) === null);
+  const other = await b.putShare({ label: 'x', bands: [144] });
+  check('each dataset has its own code', other.code !== s1.code);
+  await b.deleteShare();
+  check('stopping one share leaves the other', (await b.getShare()) === null && (await a.getShare()).code === s1.code);
+  await a.deleteShare();
+  check('stopping a share removes it', (await a.getShare()) === null);
+  const s3 = await a.putShare({ label: 'again', bands: [144] });
+  check('sharing again makes a new code', s3.code !== s1.code);
+}
+
 async function isolationContract(check, a, b) {
   await a.putState((await a.getState()).rev, { lat: 10 });
-  await a.addScan(scan('only', 7)); await a.putPhoto('onlyp', jpg);
+  await a.addScan(scan('only', 7)); await a.putPhoto('onlyp', jpg); await a.putShare({ label: 'only', bands: [144] });
   check('other dataset sees none of the state', (await b.getState()).rev === 0);
   check('other dataset sees none of the scans', (await b.getScan('only')) === null && (await b.scanCount()) === 0);
   check('other dataset sees none of the photos', !(await b.hasPhoto('onlyp')));
   await b.reset();
-  check('resetting one dataset leaves the other alone', (await a.getScan('only')) !== null && (await a.hasPhoto('onlyp')) && (await a.getState()).data.lat === 10);
+  check('resetting one dataset leaves the other alone', (await a.getScan('only')) !== null && (await a.hasPhoto('onlyp')) && (await a.getState()).data.lat === 10 && (await a.getShare()) !== null);
   await a.reset();
-  check('reset empties a dataset', (await a.getState()).rev === 0 && (await a.scanCount()) === 0 && (await a.photoCount()) === 0);
+  check('reset empties a dataset, share included', (await a.getState()).rev === 0 && (await a.scanCount()) === 0 && (await a.photoCount()) === 0 && (await a.getShare()) === null);
 }
 
 async function runContract(check, a, b) {
   await stateContract(check, a);
   await scanContract(check, a);
   await photoContract(check, a);
+  await shareContract(check, a, b);
   await isolationContract(check, a, b);
 }
 module.exports = { runContract };

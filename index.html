@@ -16,6 +16,7 @@
   <div class="menuwrap" style="margin-left:auto"><button id="menuBtn" class="linkbtn" type="button" aria-haspopup="true" aria-expanded="false">☰ Menu</button>
     <div id="menuPanel" class="menupanel" role="menu" hidden>
       <a href="qsomap.html" role="menuitem">🌍 QSO map</a>
+      <a id="shareLink" href="share.html" role="menuitem">🔗 Share a sked page</a>
       <a id="dataLink" href="data.html" role="menuitem">ℹ Data &amp; sources</a>
       <button id="tourBtn" type="button" role="menuitem" title="Take the guided tour again">❓ Tour</button>
     </div></div>
@@ -133,10 +134,12 @@
     <ul id="dxList" class="dxlist"></ul>
     <label>DX min elevation °<input id="dxMinEl" type="number" step="1" min="-5" max="40"></label>
     <div class="hint">DX is assumed to have a flat horizon at this elevation. Pick a station to see mutual windows.</div>
+    <div class="hint">Want a station to work out a window with you? <a id="dxShareLink" href="share.html">Share a sked page</a>: they open your link and see the best times.</div>
   </section>
 </aside>
 
 <main class="main">
+  <section class="card" id="sharedBar" hidden></section>
   <section class="card" id="nowCard">
     <div class="cardhead"><h2>At <span id="atTime"></span></h2><button id="nowBtn">Jump to now</button></div>
     <div id="nowGrid" class="stats"></div>
@@ -252,6 +255,9 @@
 <script src="js/linkview.js"></script>
 <script src="js/planpage.js"></script>
 <script src="js/appstate.js"></script>
+<script src="js/bandtable.js"></script>
+<script src="js/skedshare.js"></script>
+<script src="js/skedview.js"></script>
 <script src="js/vendor/driver.js.iife.js"></script>
 <script src="js/vendor/flatpickr.min.js"></script>
 <script src="js/tour.js"></script>

@@ -7,6 +7,7 @@
  * for one user cannot be decrypted for another. Every query is scoped by the dataset id found from the (verified) user id. */
 const { eq, and, isNull, sql, count, lte, gt } = require('drizzle-orm');
 const T = require('./db/schema.js');
+const { newCode } = require('./share.js');
 const KEEP_BACKUPS = 30;
 
 // The dataset's id, creating the user and the dataset the first time they are seen.
@@ -74,9 +75,29 @@ function photoOps(db, id, blobs, prefix) {
 function resetOps(db, id, blobs) {
   return async function reset() {
     const keys = (await db.select({ k: T.photos.s3Key }).from(T.photos).where(eq(T.photos.datasetId, id))).map(r => r.k);
-    for (const t of [T.state, T.stateBackup, T.scans, T.photos]) await db.delete(t).where(eq(t.datasetId, id));
+    for (const t of [T.state, T.stateBackup, T.scans, T.photos, T.shares]) await db.delete(t).where(eq(t.datasetId, id));
     for (const k of keys) await blobs.del(k);
   };
+}
+
+// The shareable sked page: one per dataset. Saving again keeps the same code, so the link does not change; stopping and starting again makes a new one.
+const shareOf = r => ({ code: r.code, label: r.label, bands: r.bands, createdAt: r.createdAt, updatedAt: r.updatedAt });
+function shareOps(db, id) {
+  return {
+    async getShare() { const [r] = await db.select().from(T.shares).where(eq(T.shares.datasetId, id)); return r ? shareOf(r) : null; },
+    async putShare({ label, bands }) {
+      const now = new Date().toISOString();
+      const [r] = await db.insert(T.shares).values({ datasetId: id, code: newCode(), label, bands, createdAt: now, updatedAt: now })
+        .onConflictDoUpdate({ target: T.shares.datasetId, set: { label, bands, updatedAt: now } }).returning();
+      return shareOf(r);
+    },
+    async deleteShare() { await db.delete(T.shares).where(eq(T.shares.datasetId, id)); },
+  };
+}
+// Whoever holds a link: the share and its owner's saved state, or null for a code nobody has.
+async function findShare(db, code) {
+  const [r] = await db.select({ share: T.shares, state: T.state }).from(T.shares).leftJoin(T.state, eq(T.state.datasetId, T.shares.datasetId)).where(eq(T.shares.code, code));
+  return r ? { share: shareOf(r.share), state: stateOf(r.state) } : null;
 }
 
 function qrzOps(db, crypt, userId) {
@@ -113,7 +134,7 @@ async function takeHandoff(db, codeHash, now = Date.now()) {
 function createSqlStore({ db, blobs, crypt }) {
   async function dataset(userId, sandbox) {
     const id = await datasetId(db, userId, !!sandbox), prefix = 'photos/' + userId + '/' + (sandbox ? 'sandbox' : 'real');
-    return Object.assign({ sandbox: !!sandbox, userId, reset: resetOps(db, id, blobs) }, stateOps(db, id), scanOps(db, id), photoOps(db, id, blobs, prefix), qrzOps(db, crypt, userId), handoffOps(db, userId));
+    return Object.assign({ sandbox: !!sandbox, userId, reset: resetOps(db, id, blobs) }, stateOps(db, id), scanOps(db, id), photoOps(db, id, blobs, prefix), shareOps(db, id), qrzOps(db, crypt, userId), handoffOps(db, userId));
   }
   async function deleteUser(userId) {
     const rows = await db.select({ k: T.photos.s3Key }).from(T.photos).innerJoin(T.datasets, eq(T.photos.datasetId, T.datasets.id)).where(eq(T.datasets.userId, userId));
@@ -121,6 +142,6 @@ function createSqlStore({ db, blobs, crypt }) {
     for (const r of rows) await blobs.del(r.k);
     return rows.length;
   }
-  return { dataset, deleteUser, takeHandoff: (codeHash, now) => takeHandoff(db, codeHash, now) };
+  return { dataset, deleteUser, findShare: code => findShare(db, code), takeHandoff: (codeHash, now) => takeHandoff(db, codeHash, now) };
 }
 module.exports = { createSqlStore };

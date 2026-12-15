@@ -63,6 +63,20 @@ async function handoffs(db, store) {
   await db.delete(T.users).where(eq(T.users.id, U2)); await store.dataset(U2, false);     // keep the later steps' state as it was
 }
 
+async function sharing(db, store) {
+  const a = await store.dataset(U1, false), b = await store.dataset(U2, false);
+  await a.putState((await a.getState()).rev, { lat: 51 });
+  const s = await a.putShare({ label: 'A', bands: [144] }), found = await store.findShare(s.code);
+  check('a link finds its share and the owner state', all(found.share.code === s.code, found.share.bands[0] === 144, found.state.data.lat === 51));
+  const t = await b.putShare({ label: 'B', bands: [432] }), foundB = await store.findShare(t.code);
+  check('a share with no saved state finds an empty state', all(foundB.share.label === 'B', foundB.state.data === null));
+  check('an unknown code finds nothing', (await store.findShare('z'.repeat(22))) === null);
+  await a.deleteShare();
+  check('a stopped link finds nothing', (await store.findShare(s.code)) === null);
+  await store.deleteUser(U2); await store.dataset(U2, false);
+  check('deleting the account removes its share', all((await store.findShare(t.code)) === null, (await db.select().from(T.shares)).length === 0));
+}
+
 async function sqlSpecific(db, store, blobs) {
   const a = await store.dataset(U1, false), sb = await store.dataset(U1, true), b = await store.dataset(U2, false);
   await revisions(db, a); await softDeletes(db, blobs, a, sb, b); await accountDeletion(db, store, blobs, b);
@@ -76,7 +90,7 @@ async function run(name, options) {
   const blobs = memoryBlobs(), store = createSqlStore({ db, blobs });
   await runContract(check, await store.dataset(U1, false), await store.dataset(U2, false));
   await runContract(check, await store.dataset(U1, false), await store.dataset(U1, true));      // a user's sandbox is as separate as another user
-  await handoffs(db, store); await sqlSpecific(db, store, blobs);
+  await handoffs(db, store); await sharing(db, store); await sqlSpecific(db, store, blobs);
   await close();
 }
 

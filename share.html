@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EME Planner · Share a sked page</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { padding: 14px; max-width: 980px; margin: 0 auto; display: block; }
+  .bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .bar h1 { font-size: 20px; margin: 0; } .bar a.back { margin-left: auto; color: var(--accent); }
+  .card { margin-bottom: 12px; }
+  [hidden] { display: none !important; }
+  .chk { display: flex; align-items: center; gap: 6px; margin: 0; }
+  .chk input { width: auto; margin: 0; }
+  #shBands { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; margin: 6px 0 10px; }
+  .linkrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+  .linkrow input { flex: 1 1 280px; min-width: 0; font-family: var(--mono); }
+</style>
+</head>
+<body>
+<div class="bar"><h1>🔗 Share a sked page</h1><div class="menuwrap"><button id="menuBtn" class="linkbtn" type="button" aria-haspopup="true" aria-expanded="false" hidden>☰ Menu</button><div id="menuPanel" class="menupanel" role="menu" hidden></div></div><a class="back" href="index.html">← Planner</a></div>
+<section class="card" id="shareCard">
+  <p class="hint" style="margin-top:0">Make a link to send to someone you want to sked with. It shows when you and they can both use the Moon, best window first. They type in their own station and radio, or, if they are signed in, their saved ones are used.</p>
+  <div id="shNeedSignin" class="hint err" hidden></div>
+  <div id="shForm" hidden>
+    <label>Your name or callsign, as the link shows it<input id="shLabel" type="text" maxlength="40" placeholder="e.g. M7NHD" autocomplete="off"></label>
+    <div class="subhead">Bands to offer (the person opening the link picks one)</div>
+    <div id="shBands"></div>
+    <div class="btnrow"><button id="shSave" class="toggle on" type="button">Create link</button><button id="shStop" type="button" hidden>Stop sharing</button></div>
+    <div class="hint" id="shQuick" hidden>The link opens the planner with your station filled in as the DX station, using your obstructions for your side. For someone who only wants a quick answer there is also a <a id="shQuickLink" href="#">simpler page</a> that asks for just their location and radio.</div>
+    <div class="linkrow" id="shLinkRow" hidden><input id="shLink" type="text" readonly aria-label="Link to share"><button id="shCopy" type="button">Copy link</button><a id="shOpen" class="linkbtn" href="#" target="_blank" rel="noopener">Open it</a></div>
+    <div class="hint" id="shMsg" role="status"></div>
+    <div class="hint" id="shShows"></div>
+  </div>
+</section>
+
+<script src="js/env.js"></script>
+<script src="js/astro.js"></script>
+<script src="js/echo.js"></script>
+<script src="js/skymap-data.js"></script>
+<script src="js/skyfeatures.js"></script>
+<script src="js/horizon.js"></script>
+<script src="js/foliage.js"></script>
+<script src="js/locator.js"></script>
+<script src="js/skymap.js"></script>
+<script src="js/model.js"></script>
+<script src="js/atmos.js"></script>
+<script src="js/linktables.js"></script>
+<script src="js/wsjtmodes.js"></script>
+<script src="js/sunnoise.js"></script>
+<script src="js/link.js"></script>
+<script src="js/groundprop.js"></script>
+<script src="js/rainprop.js"></script>
+<script src="js/prop.js"></script>
+<script src="js/wmm.js"></script>
+<script src="js/faraday.js"></script>
+<script src="js/linkcalc.js"></script>
+<script src="js/planview.js"></script>
+<script src="js/appstate.js"></script>
+<script src="js/bandtable.js"></script>
+<script src="js/skedloss.js"></script>
+<script src="js/skedshare.js"></script>
+<script src="js/skedview.js"></script>
+<script src="js/authflow.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/share-page.js"></script>
+<footer class="sitefoot">Built by Louise McMahon <a href="https://www.qrz.com/db/M7NHD" target="_blank" rel="noopener">M7NHD</a> · <a href="https://github.com/LouiseMcMahon/EME-Planner" target="_blank" rel="noopener"><svg class="ghicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> EME Planner on GitHub</a></footer>
+</body>
+</html>

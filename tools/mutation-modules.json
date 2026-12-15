@@ -159,7 +159,10 @@
    "test/analytics-test.js"
   ]
  },
- "pending": [],
+ "pending": [
+  "js/skedshare.js",
+  "js/skedview.js"
+ ],
  "notExecutable": [
   "js/skymap-data.js",
   "js/worldmap-data.js",

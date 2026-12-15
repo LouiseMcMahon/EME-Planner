@@ -133,6 +133,30 @@
    ]
   },
   {
+   "id": "share.owner",
+   "states": ["signedIn"]
+  },
+  {
+   "id": "share.signInRequired",
+   "states": ["signedOut"]
+  },
+  {
+   "id": "sked.visitorForm",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "sked.visitorSaved",
+   "states": ["signedIn"]
+  },
+  {
+   "id": "sked.plannerJoin",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "sked.badLink",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
    "id": "obstructions.edit",
    "states": [
     "signedOut",

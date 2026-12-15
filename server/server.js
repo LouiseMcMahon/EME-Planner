@@ -111,7 +111,7 @@ function authorise(r) {
   return store.dataset(r.headers['x-eme-sandbox'] === '1');
 }
 // Ionosphere cache is kept in DATA, shared by the sandbox: it is not user data.
-const api = createApi({ authorise, qrz, iono: () => iono.get(iono.fileCache(DATA)) });
+const api = createApi({ authorise, qrz, iono: () => iono.get(iono.fileCache(DATA)), findShare: store.findShare });
 // The node request as the plain object the routes expect.
 const apiRequest = (req, url) => ({ node: req, method: req.method, path: url.pathname, query: url.searchParams, headers: req.headers,
   json: () => readBody(req), raw: limit => readRaw(req, limit) });

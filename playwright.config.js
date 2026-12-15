@@ -2,7 +2,7 @@
 // always in sandbox mode, so your real data (data/state.json, data/scans/) and your running servers (8787, 8788) are never touched.
 // Browser: Playwright's Chromium by default (npx playwright install chromium); set E2E_CHANNEL=msedge or chrome to use an installed one.
 const { defineConfig } = require('@playwright/test'), os = require('os'), fs = require('fs'), path = require('path');
-const FEATURES = /(planner|obstructions|scan|pages|backdrop|menu)\.spec\.js$/;
+const FEATURES = /(planner|obstructions|scan|pages|backdrop|menu|share)\.spec\.js$/;
 const PORT = +process.env.E2E_PORT || 8815, dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'eme-e2e-'));
 // token.spec.js gets a server of its own: the server locks an address out after 10 refused requests, and the other specs make a few unsigned ones on purpose
 const TOKEN_PORT = PORT + 1, tokenDir = fs.mkdtempSync(path.join(os.tmpdir(), 'eme-e2e-token-'));
