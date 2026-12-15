@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EME Planner</title>
+<link rel="stylesheet" href="js/vendor/driver.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,13 +13,14 @@
   <span class="sub">Moon windows through your actual horizon, with Sun &amp; Milky Way noise</span>
   <span class="clock" id="clock"></span>
   <a class="linkbtn" href="qsomap.html" style="margin-left:auto">🌍 QSO map</a>
-  <a class="linkbtn" href="data.html">ℹ Data &amp; sources</a>
+  <a class="linkbtn" id="dataLink" href="data.html">ℹ Data &amp; sources</a>
+  <button id="tourBtn" class="linkbtn" type="button" title="Take the guided tour again">❓ Tour</button>
   <button id="syncBtn" class="syncbtn" hidden></button>
 </header>
 
 <div class="layout">
 <aside class="side">
-  <section class="card">
+  <section class="card" id="sitesCard">
     <h2>Sites</h2>
     <label>Active site
       <select id="siteSel"></select>
@@ -31,7 +33,7 @@
     <div class="hint">Each site keeps its own location and obstruction profile. Edits and scans apply to the active site.</div>
   </section>
 
-  <section class="card">
+  <section class="card" id="stationCard">
     <h2>My station</h2>
     <label>Locator or lat, lon
       <input id="loc" placeholder="IO91wm  or  51.52, -0.12" autocomplete="off">
@@ -94,8 +96,9 @@
     <div class="hint" id="antHint"></div>
   </section>
 
-  <section class="card">
+  <section class="card" id="rulesCard">
     <h2>Usable-window rules</h2>
+    <div class="hint rulesnote" id="rulesNote" style="margin-top:0"></div>
     <div class="row2">
       <label>Min elevation °<input id="minEl" type="number" step="1" min="-5" max="60"></label>
       <label>Clearance margin °<input id="margin" type="number" step="0.5" min="0" max="20"></label>
@@ -116,7 +119,7 @@
     <div class="hint">Foliage-tagged obstructions only count as passable if their estimated loss is within this budget (0 = treat everything as solid). Estimates are editable on the obstructions page. Margin is added on top of your obstruction profile. Keep-out is roughly your beamwidth plus a bit.</div>
   </section>
 
-  <section class="card">
+  <section class="card" id="dxCard">
     <h2>DX stations (sked planner)</h2>
     <div class="dxadd">
       <input id="dxName" placeholder="Callsign / name" autocapitalize="characters" autocomplete="off">
@@ -154,7 +157,7 @@
     <div id="linkOut"></div>
   </section>
 
-  <section class="card">
+  <section class="card" id="skyCard">
     <div class="cardhead">
       <h2>Sky chart <span id="skyDay" class="dim"></span></h2>
       <span class="hint" id="skyReadout">Hover for az / el / noise</span>
@@ -167,7 +170,7 @@
     <canvas id="sky"></canvas>
     <div class="scrub"><span>00:00</span><input type="range" id="scrub" min="0" max="1439" step="1"><span>24:00</span></div>
     <div class="legend" id="skyLegend"></div>
-    <div class="skylink"><a class="linkbtn" href="obstructions.html">🌳 Configure obstructions…</a> <span class="hint" id="obsSummary"></span></div>
+    <div class="skylink"><a class="linkbtn" id="obsLink" href="obstructions.html">🌳 Configure obstructions…</a> <span class="hint" id="obsSummary"></span></div>
   </section>
 
   <section class="card">
@@ -175,7 +178,7 @@
     <canvas id="detail"></canvas>
   </section>
 
-  <section class="card">
+  <section class="card" id="timelineCard">
     <div class="cardhead"><h2>Timeline <span class="dim">click a day or time</span></h2></div>
     <div class="legend" id="tlLegend"></div>
     <canvas id="timeline"></canvas>
@@ -244,6 +247,8 @@
 <script src="js/linkview.js"></script>
 <script src="js/planpage.js"></script>
 <script src="js/appstate.js"></script>
+<script src="js/vendor/driver.js.iife.js"></script>
+<script src="js/tour.js"></script>
 <script src="js/authflow.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/backdrop.js"></script>

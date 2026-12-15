@@ -56,6 +56,15 @@
       + 'Rule of thumb: beamwidth ≈ 70 × wavelength / diameter, so a 3 m dish is about ' + Math.round(70 * lam / 3)
       + '° at this band. Use your antenna\'s published figure if you have it.';
   }
+  // The note at the top of "Usable-window rules": says the values were set sensibly for you, and which ones you have since changed.
+  // D = the planner's defaults (AppState.defaults()). The Sun keep-out follows your band and beamwidth until you type your own (S.sunKeepUser).
+  function rulesNote(S, D) {
+    const names = [['minEl', 'minimum elevation'], ['margin', 'clearance margin'], ['maxLoss', 'foliage loss limit'], ['season', 'foliage season']];
+    const changed = names.filter(([k]) => S[k] !== D[k]).map(r => r[1]).concat(S.sunKeepUser ? ['Sun keep-out'] : []);
+    const base = 'Sensible starting values are already set: minimum elevation ' + D.minEl + '°, margin ' + D.margin + '°, Sun keep-out ' + S.sunKeep + '° (it follows your band and beamwidth), foliage limit '
+      + D.maxLoss + ' dB, season by date. ';
+    return base + (changed.length ? 'You have changed: ' + changed.join(', ') + '.' : 'You can leave them as they are to begin with.');
+  }
   // The hint under "My antenna": the published (Handbook or W5LUA) typical station nearest this band.
   function antHint(S, a) {
     const nb = Link.nearestBand(S.freq, Link.BASE), b = Link.BASE[nb];
@@ -148,7 +157,7 @@
       + ' K (' + M.skyRatio(g.l, g.b, S.freq).toFixed(1) + '×)' + (labels ? PV.featureHint(PV.featurePositions(S.lat, lst), az, el) : '');
   }
 
-  const api = { esc, skyReadout, windowsTable, nowGrid, beamHint, antHint, dishSettings, legend, siteOptions, dxListHtml, obsSummary, looksLikeCall, qrzResult,
+  const api = { esc, skyReadout, windowsTable, nowGrid, beamHint, rulesNote, antHint, dishSettings, legend, siteOptions, dxListHtml, obsSummary, looksLikeCall, qrzResult,
     dxAddHint, compare };
   // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PageView = api;
