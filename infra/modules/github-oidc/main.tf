@@ -1,7 +1,7 @@
 # Lets GitHub Actions deploy without any stored AWS key: a workflow run proves who it is to AWS with a short-lived OpenID Connect token, and AWS hands
 # it a role for the next hour. Two roles, each usable only by one workflow of THIS repository, in the GitHub environment of the same name:
 #   prod     .github/workflows/deploy.yml as it is on main (runs after a merge)
-#   preview  .github/workflows/preview.yml on a pull request from this repository (never from a fork: forks get no token)
+#   preview  .github/workflows/preview.yml on a pull request from this repository (never from a fork: forks get no token), including the run after a merge that removes the preview
 # The preview role cannot touch anything of prod's: an explicit deny on every prod-named resource and on prod's Terraform state.
 # The provider is one per AWS account: set create_provider = false if the account already has one for GitHub.
 terraform {
@@ -12,10 +12,11 @@ terraform {
 
 locals {
   url = "token.actions.githubusercontent.com"
-  # environment -> the workflow run (job_workflow_ref) that may assume it
+  # environment -> the workflow runs (job_workflow_ref) that may assume it
   roles = {
-    prod    = { workflow = "${var.github_repo}/.github/workflows/deploy.yml@refs/heads/main", test = "StringEquals" }
-    preview = { workflow = "${var.github_repo}/.github/workflows/preview.yml@refs/pull/*", test = "StringLike" }
+    prod = { workflows = ["${var.github_repo}/.github/workflows/deploy.yml@refs/heads/main"], test = "StringEquals" }
+    # A run for a MERGED pull request ("closed", which tears the preview down) has no refs/pull ref any more: GitHub runs it from the base branch.
+    preview = { workflows = ["${var.github_repo}/.github/workflows/preview.yml@refs/pull/*", "${var.github_repo}/.github/workflows/preview.yml@refs/heads/main"], test = "StringLike" }
   }
 }
 
@@ -56,7 +57,7 @@ data "aws_iam_policy_document" "trust" {
     condition {
       test     = each.value.test
       variable = "${local.url}:job_workflow_ref"
-      values   = [each.value.workflow]
+      values   = each.value.workflows
     }
   }
 }

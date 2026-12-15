@@ -128,3 +128,7 @@ canvas.clickable { cursor: crosshair; }
 .driver-popover-footer button:hover, .driver-popover-footer button:focus-visible { border-color: var(--accent); background-color: var(--panel2); }
 .driver-popover-footer .driver-popover-btn-disabled[aria-disabled] { background-color: var(--panel2); color: var(--dim); }
 .driver-popover-close-btn { color: var(--dim); }
+
+.sitefoot { margin: 24px 0 0; padding: 12px 18px; border-top: 1px solid var(--line); color: var(--dim); font-size: 12px; text-align: center; }
+.sitefoot a { color: inherit; }
+.sitefoot .ghicon { vertical-align: -2px; margin-right: 3px; }
