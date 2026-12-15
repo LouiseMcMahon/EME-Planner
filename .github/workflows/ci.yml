@@ -68,7 +68,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      # runs the specs, then fails if page-script coverage fell (tools/e2e-coverage.js) or a flow, control, route or sync status has no test (tools/check-flows.js)
+      - run: npm run test:e2e:coverage
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
