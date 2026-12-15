@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
   const AF = root.AuthFlow, ENV = root.EME_ENV || { sandbox: false, key: k => k };
-  const KEY = ENV.key('eme-planner-v1'), CFG = ENV.key('eme-sync');
+  const KEY = ENV.key('eme-planner-v1'), CFG = ENV.key('eme-sync'), WAS = ENV.key('eme-was-signed-in');   // WAS: this browser holds a signed-in person's copy
   const { cfg, setCfg } = (() => {
     const defCfg = () => ({ token: '', rev: 0, dirty: false, last: null });
     // in sandbox mode the sign-in token may be borrowed from the real config (read only); everything else is separate
@@ -41,12 +41,21 @@
     if (AF.meAction(me) === 'refresh' && await renew()) me = await getMe();
     return me;
   }
+  // Access was refused. In the hosted app that means the session ended (it ran out and could not be renewed): remove the signed-in copy and come back as
+  // a guest with a message saying why. With the local server's token it only means the token is wrong.
+  function lostAccess() {
+    if (mode !== 'session') { setStatus(AF.statusOn401(mode)); return; }
+    localStorage.removeItem(KEY); localStorage.removeItem(CFG); localStorage.removeItem(WAS);
+    history.replaceState(null, '', root.location.pathname + root.location.search + '#signin=ended'); root.location.reload();
+  }
   async function init() {
     const m = location.hash.match(/token=([^&]+)/);
     if (m) { const c = cfg(); c.token = decodeURIComponent(m[1]); setCfg(c); history.replaceState(null, '', location.pathname + location.search); }
     let ping = null; try { ping = await (await fetch('api/ping', { cache: 'no-store' })).json(); } catch (e) { ping = null; }
     mode = AF.modeFromPing(ping); available = mode !== 'none';
     if (mode === 'session') session = await loadSession();
+    if (mode === 'session' && AF.sessionEnded({ mode, wasSignedIn: localStorage.getItem(WAS), signedInNow: signedIn() })) { lostAccess(); return false; }
+    if (mode === 'session' && signedIn()) localStorage.setItem(WAS, '1');
     const st = AF.startState({ mode, token: cfg().token, me: session });
     if (st.status) setStatus(st.status);
     return st.sync;
@@ -66,7 +75,7 @@
     if (!data) return { changed: false };
     let r; try { r = await api('PUT', 'state', { ifRev: cfg().rev, data }); } catch (e) { setStatus('offline'); return { changed: false }; }
     if (r.status === 409) return resolve(r.json.current);
-    if (r.status === 401) { setStatus(AF.statusOn401(mode)); return { changed: false }; }
+    if (r.status === 401) { lostAccess(); return { changed: false }; }
     if (!r.ok) { setStatus('error', r.json && r.json.error); return { changed: false }; }
     const c = cfg(); c.rev = r.json.rev; c.dirty = false; c.last = Date.now(); setCfg(c); setStatus('synced');
     return { changed: false };
@@ -75,7 +84,7 @@
   // The server's state document, or null (after setting the status) when it cannot be had.
   async function fetchRemote() {
     let r; try { r = await api('GET', 'state'); } catch (e) { setStatus('offline'); return null; }
-    if (r.status === 401) { setStatus(AF.statusOn401(mode)); return null; }
+    if (r.status === 401) { lostAccess(); return null; }
     if (!r.ok) { setStatus('error'); return null; }
     return r.json;
   }
@@ -143,7 +152,7 @@
     async function logoutTo() {
       const r = await fetch('auth/logout', { method: 'POST', cache: 'no-store', headers: headers() });
       const j = await r.json();
-      localStorage.removeItem(KEY); localStorage.removeItem(CFG);
+      localStorage.removeItem(KEY); localStorage.removeItem(CFG); localStorage.removeItem(WAS);
       root.location.assign(j.logoutUrl || './');
     }
     async function deleteAccount(say) {

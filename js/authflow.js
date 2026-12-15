@@ -59,20 +59,25 @@
     guestLink: 'Sign in or create an account',
     guestDismiss: 'Hide',
     signOutButton: 'Sign out',
-    deletePrompt: 'Delete your account?\n\nThis permanently deletes your saved sites, obstruction profiles, scans, photos and QRZ login from the server. It cannot be undone. A copy kept in this browser is not touched.',
+    deletePrompt: 'Delete your account?\n\nThis permanently deletes your saved sites, obstruction profiles, scans, photos and QRZ login from the server. It cannot be undone.',
     qrzNeedBoth: 'Enter your QRZ username and password.',
     qrzSaved: 'Saved. The password is not shown again.',
     qrzRemoved: 'Removed.',
     deleteFailed: 'Could not delete the account. Nothing was changed; try again.',
   };
-  const SIGNIN_MESSAGES = { denied: 'Sign-in was cancelled.', expired: 'That sign-in took too long or was already used. Please try again.', failed: 'Sign-in did not work. Please try again.' };
-  const signinMessage = hash => { const m = /signin=(denied|expired|failed)/.exec(String(hash)); return m ? SIGNIN_MESSAGES[m[1]] : null; };
+  const SIGNIN_MESSAGES = { denied: 'Sign-in was cancelled.', expired: 'That sign-in took too long or was already used. Please try again.', failed: 'Sign-in did not work. Please try again.',
+    ended: 'Your sign-in has expired, so the sites and obstruction profiles kept in this browser were removed. Sign in again to get them back.' };
+  // Someone who was signed in on this browser and no longer is (the session ran out and could not be renewed): their saved copy must go, so the page
+  // does not look as if it were still theirs. A guest, who never signed in, keeps theirs.
+  const sessionEnded = ({ mode, wasSignedIn, signedInNow }) => mode === 'session' && !!wasSignedIn && !signedInNow;
+  const signinMessage = hash => { const m = /signin=(denied|expired|failed|ended)/.exec(String(hash)); return m ? SIGNIN_MESSAGES[m[1]] : null; };
 
   const qrzStatusText = configured => (configured ? 'Your QRZ login is saved. Callsign lookups use it.' : 'No QRZ login saved. Add your own to look up callsigns.');
   const qrzFormError = (u, p) => (String(u || '').trim() && p ? null : TEXT.qrzNeedBoth);
   const failureText = (r, what) => (r && r.json && r.json.error) || what + ' (HTTP ' + (r ? r.status : '?') + ').';
 
-  const api = { modeFromPing, requestHeaders, startState, meAction, shouldRefresh, statusOn401, pullPlan, buttonView, showSignOut, TEXT, signinMessage, qrzStatusText, qrzFormError, failureText };
+  const api = { modeFromPing, requestHeaders, startState, meAction, shouldRefresh, statusOn401, sessionEnded, pullPlan, buttonView, showSignOut, TEXT,
+    signinMessage, qrzStatusText, qrzFormError, failureText };
   // Stryker disable next-line all: module wrapper (Node exports, browser global); both ends are exercised by the tests and the E2E suite
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AuthFlow = api;
 })(globalThis);

@@ -170,3 +170,24 @@ for (const page of ['index.html', 'bands.html', 'qsomap.html', 'sites.html', 'ob
     expect(errors).toEqual([]);
   });
 }
+
+test('when the sign-in has run out, the copy kept in this browser is removed and the page says to sign in again', async ({ page }) => {
+  await hosted(page, { me: [{ signedIn: true, email: 'amy@example.com' }], state: { rev: 1, updatedAt: 'x', data: { lat: 1.5 } } });
+  await openSandbox(page);
+  await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
+  expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).lat, SANDBOX_STATE)).toBe(1.5);
+  await page.route('**/auth/me', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ signedIn: false, canRefresh: false }) }));
+  await page.reload();                                    // the session cannot be renewed any more
+  await expect(page.locator('#guestBar')).toContainText('Your sign-in has expired');
+  await expect(page.locator('#syncBtn')).toHaveText('☁ Not saved: sign in');
+  expect(await page.evaluate(k => (JSON.parse(localStorage.getItem(k) || '{}') || {}).lat, SANDBOX_STATE)).not.toBe(1.5);
+});
+
+test('a guest who never signed in keeps their work when the page is reloaded', async ({ page }) => {
+  await hosted(page);
+  await openSandbox(page);
+  await page.evaluate(k => localStorage.setItem(k, JSON.stringify({ lat: 2.5 })), SANDBOX_STATE);
+  await page.reload();
+  await expect(page.locator('#syncBtn')).toHaveText('☁ Not saved: sign in');
+  expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).lat, SANDBOX_STATE)).toBe(2.5);
+});
