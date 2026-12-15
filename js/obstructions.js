@@ -234,7 +234,7 @@
   async function init() {
     bindChart(); bindTools(); profiles.bind(); render(); tour.init(read().horizon.el.some(e => e > 0));
     window.addEventListener('storage', e => { if (e.key === KEY) render(); });
-    if (window.Sync) { window.Sync.mountButton($('syncBtn')); await window.Sync.start(); bdropId = null; render(); }
+    if (window.Sync) { window.Sync.mountButton($('menuBtn')); await window.Sync.start(); bdropId = null; render(); }
   }
   init();
 })();

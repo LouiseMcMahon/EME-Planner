@@ -43,28 +43,32 @@ eq('plan: the server is newer, only the dirty flag is set but nothing differs: t
 eq('plan: same revision: send unsynced changes, otherwise nothing to do', [P({ remoteRev: 2, localRev: 2, dirty: true, hasLocal: true }), P({ remoteRev: 2, localRev: 2 }), P({ remoteRev: 1, localRev: 2, dirty: true }), P({ remoteRev: 1, localRev: 2 })],
   [{ action: 'push', changed: false }, { action: 'synced', changed: false }, { action: 'push', changed: false }, { action: 'synced', changed: false }]);
 
-// ---- the button ----
-const S = (status, o) => AF.buttonView(status, Object.assign({ mode: 'token', lastText: '', detail: '' }, o));
-eq('button: hidden with no backend, and until known', [S('none').hidden, S('unknown').hidden, S('synced').hidden, S('guest').hidden], [true, true, false, false]);
-eq('button: every status, in token mode', ['none', 'unknown', 'signin', 'guest', 'pending', 'synced', 'offline', 'error'].map(s => S(s).text),
-  ['', '', '☁ Sign in to backend', '☁ Not saved: sign in', '☁ Saving…', '☁ Synced', '☁ Offline — changes queued', '☁ Sync error']);
-eq('button: the class is the status', [S('synced').className, S('guest').className, S('error').className], ['syncbtn synced', 'syncbtn guest', 'syncbtn error']);
-eq('button: titles for the local server, the hosted app, and a guest', [S('synced').title, S('synced', { mode: 'session' }).title, S('guest', { mode: 'session' }).title, S('guest', { mode: 'token' }).title],
-  [' Click to sync now; shift-click to sign out.', ' Click for your account.', ' Click to sign in or create an account.', ' Click to sign in or create an account.']);
-eq('button: the title says when it last synced and any detail', [S('synced', { lastText: '1/2/2026, 10:00:00' }).title, S('error', { detail: 'HTTP 500' }).title, S('error', { lastText: 'now', detail: 'x', mode: 'session' }).title],
-  ['Last synced 1/2/2026, 10:00:00. Click to sync now; shift-click to sign out.', ' HTTP 500 Click to sync now; shift-click to sign out.', 'Last synced now. x Click for your account.']);
-eq('button: an unknown status shows nothing', S('weird').text, '');
-
-// ---- the sign-out button ----
+// ---- the account menu ----
 const statuses = ['none', 'unknown', 'signin', 'guest', 'pending', 'synced', 'offline', 'error'];
-eq('sign-out button: shown on the hosted app for a signed-in person, in every state they can be in', statuses.map(x => AF.showSignOut(x, 'session')), [false, false, false, false, true, true, true, true]);
-eq('sign-out button: never for a guest, and never on the local server (it has its own sign-out)', [AF.showSignOut('guest', 'session'), ...statuses.map(x => AF.showSignOut(x, 'token')), AF.showSignOut('synced', undefined)], [false, ...statuses.map(() => false), false]);
+eq('signed in: only while saving, synced, offline or in error', statuses.map(AF.isSignedIn), [false, false, false, false, true, true, true, true]);
+const account = [{ id: 'menuAccount', text: 'Account' }, { id: 'menuSignOut', text: 'Sign out' }];
+eq('menu: a signed-in person gets Account and Sign out, on the hosted app and the local server', [AF.menuItems({ mode: 'session', status: 'synced' }), AF.menuItems({ mode: 'token', status: 'error' }), AF.menuItems({ mode: 'session', status: 'pending' }), AF.menuItems({ mode: 'session', status: 'offline' })],
+  [account, account, account, account]);
+eq('menu: a guest on the hosted app is offered sign-in', AF.menuItems({ mode: 'session', status: 'guest' }), [{ id: 'menuSignIn', text: 'Sign in or create an account' }]);
+eq('menu: the local server without a token is offered sign-in to the backend', AF.menuItems({ mode: 'token', status: 'signin' }), [{ id: 'menuSignIn', text: 'Sign in to backend' }]);
+eq('menu: nothing to add with no backend, or before the status is known', [AF.menuItems({ mode: 'none', status: 'none' }), AF.menuItems({ mode: 'session', status: 'unknown' })], [[], []]);
+eq('menu tooltip: the words for every status', statuses.map(s => AF.menuTitle(s, { lastText: '' })), ['', '', '☁ Sign in to backend', '☁ Not saved: sign in', '☁ Saving…', '☁ Synced', '☁ Offline — changes queued', '☁ Sync error']);
+eq('menu button: the callsign, or the word Menu', [AF.menuLabel('G4ABC'), AF.menuLabel(''), AF.menuLabel(undefined)], ['☰ G4ABC', '☰ Menu', '☰ Menu']);
+eq('menu tooltip: the status, when it last synced, and any detail', [AF.menuTitle('synced', { lastText: '1/2/2026, 10:00:00', detail: '' }), AF.menuTitle('error', { lastText: '', detail: 'HTTP 500' }), AF.menuTitle('error', { lastText: 'now', detail: 'x' }),
+  AF.menuTitle('guest', { lastText: '', detail: '' }), AF.menuTitle('weird', { lastText: '' })], ['☁ Synced Last synced 1/2/2026, 10:00:00.', '☁ Sync error HTTP 500', '☁ Sync error Last synced now. x', '☁ Not saved: sign in', '']);
+eq('account panel: the hosted app shows the email, the QRZ login and deletion; the local server does not', [AF.accountView({ mode: 'session', email: 'a@b.c' }), AF.accountView({ mode: 'token' }), AF.accountView({ mode: 'session' })],
+  [{ who: 'Signed in as a@b.c', qrz: true, remove: true }, { who: 'Signed in to the local server.', qrz: false, remove: false }, { who: 'Signed in as ', qrz: true, remove: true }]);
+eq('callsign: tidied to capitals', [AF.normCallsign(' g4abc '), AF.normCallsign(null), AF.normCallsign(undefined)], ['G4ABC', '', '']);
+eq('callsign: blank, plain, with a prefix or a suffix are fine', ['', '  ', null, 'G4ABC', 'sm5/g4abc', 'G4ABC/P', 'G4ABC/PORT', 'W1AW'].map(AF.callsignError), [null, null, null, null, null, null, null, null]);
+eq('callsign: spaces, symbols and over-long text are refused', ['G4 ABC', 'G4ABC!', '/', 'ABCDEFGHIJKLMNOP', 'ABCDE12345678/ABCD'].map(AF.callsignError), Array(5).fill(AF.TEXT.callsignBad));
+eq('callsign: the longest accepted is 15 characters', [AF.callsignError('ABCD/ABCDEFGH/AB'), AF.callsignError('ABCD/ABCDEFGH/A')], [AF.TEXT.callsignBad, null]);
 
 // ---- wording ----
 eq('texts', AF.TEXT, {
   guestBanner: 'Not saved to an account: if you clear this browser, your sites and obstruction profiles are lost. Create an account to keep them.',
   guestLink: 'Sign in or create an account', guestDismiss: 'Hide',
   signOutButton: 'Sign out',
+  callsignBad: 'That does not look like a callsign (letters and digits, e.g. G4ABC or SM5/G4ABC).', callsignSaved: 'Callsign saved.',
   deletePrompt: 'Delete your account?\n\nThis permanently deletes your saved sites, obstruction profiles, scans, photos and QRZ login from the server. It cannot be undone.',
   qrzNeedBoth: 'Enter your QRZ username and password.', qrzSaved: 'Saved. The password is not shown again.', qrzRemoved: 'Removed.',
   deleteFailed: 'Could not delete the account. Nothing was changed; try again.' });

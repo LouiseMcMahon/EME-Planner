@@ -41,17 +41,27 @@
     return { action: dirty ? 'push' : 'synced', changed: false };
   }
 
+  // The words for each sync status. They are shown in the account panel and as the tooltip of the menu button; there is no separate sync box any more.
   const BUTTON_TEXT = { none: '', unknown: '', signin: '☁ Sign in to backend', guest: '☁ Not saved: sign in', pending: '☁ Saving…', synced: '☁ Synced',
     offline: '☁ Offline — changes queued', error: '☁ Sync error' };
-  const BUTTON_HINT = { token: ' Click to sync now; shift-click to sign out.', session: ' Click for your account.', guest: ' Click to sign in or create an account.' };
-  // Whether to show a plain "Sign out" button beside the sync button: only on the hosted app, and only for someone who is signed in (not a guest).
-  const showSignOut = (status, mode) => mode === 'session' && ['pending', 'synced', 'offline', 'error'].includes(status);
-  // The sync button: view = { hidden, text, className, title }. lastText is the time of the last sync, already formatted ('' when never).
-  function buttonView(status, { mode, lastText, detail }) {
-    const hint = status === 'guest' ? BUTTON_HINT.guest : BUTTON_HINT[mode === 'session' ? 'session' : 'token'];
-    return { hidden: status === 'none' || status === 'unknown', text: BUTTON_TEXT[status] || '', className: 'syncbtn ' + status,
-      title: (lastText ? 'Last synced ' + lastText + '.' : '') + (detail ? ' ' + detail : '') + hint };
+  // The statuses someone who is signed in can be in (a guest or someone yet to sign in is in neither).
+  const isSignedIn = status => ['pending', 'synced', 'offline', 'error'].includes(status);
+  // What the account menu adds to the page's own links: [{ id, text }]. A signed-in person gets Account and Sign out; anyone else gets Sign in (nothing when there is no backend).
+  function menuItems({ mode, status }) {
+    if (isSignedIn(status)) return [{ id: 'menuAccount', text: 'Account' }, { id: 'menuSignOut', text: TEXT.signOutButton }];
+    if (status === 'guest' || status === 'signin') return [{ id: 'menuSignIn', text: mode === 'session' ? TEXT.guestLink : 'Sign in to backend' }];
+    return [];
   }
+  // The menu button's label (the callsign once there is one) and its tooltip: the sync status, when it last synced (lastText, '' when never) and any detail.
+  const menuLabel = callsign => '☰ ' + (callsign || 'Menu');
+  const menuTitle = (status, { lastText, detail }) => [BUTTON_TEXT[status] || '', lastText ? 'Last synced ' + lastText + '.' : '', detail || ''].filter(Boolean).join(' ');
+  // What the account panel offers: the hosted app also has the email, the QRZ login and account deletion; the local server's QRZ login lives in its own files.
+  const accountView = ({ mode, email }) => ({ who: mode === 'session' ? 'Signed in as ' + (email || '') : 'Signed in to the local server.', qrz: mode === 'session', remove: mode === 'session' });
+
+  // A callsign as typed: letters and digits, with an optional prefix or suffix after a slash (the same shape the server accepts). Blank is fine (no callsign).
+  const CALLSIGN = /^[A-Z0-9]{1,4}\/?[A-Z0-9]{1,8}(\/[A-Z0-9]{1,4})?$/;
+  const normCallsign = v => String(v || '').trim().toUpperCase();
+  const callsignError = v => { const c = normCallsign(v); return c === '' || (c.length <= 15 && CALLSIGN.test(c)) ? null : TEXT.callsignBad; };
 
   // The guest banner and the messages after coming back from sign-in (#signin=denied|expired|failed).
   const TEXT = {
@@ -59,6 +69,8 @@
     guestLink: 'Sign in or create an account',
     guestDismiss: 'Hide',
     signOutButton: 'Sign out',
+    callsignBad: 'That does not look like a callsign (letters and digits, e.g. G4ABC or SM5/G4ABC).',
+    callsignSaved: 'Callsign saved.',
     deletePrompt: 'Delete your account?\n\nThis permanently deletes your saved sites, obstruction profiles, scans, photos and QRZ login from the server. It cannot be undone.',
     qrzNeedBoth: 'Enter your QRZ username and password.',
     qrzSaved: 'Saved. The password is not shown again.',
@@ -76,8 +88,8 @@
   const qrzFormError = (u, p) => (String(u || '').trim() && p ? null : TEXT.qrzNeedBoth);
   const failureText = (r, what) => (r && r.json && r.json.error) || what + ' (HTTP ' + (r ? r.status : '?') + ').';
 
-  const api = { modeFromPing, requestHeaders, startState, meAction, shouldRefresh, statusOn401, sessionEnded, pullPlan, buttonView, showSignOut, TEXT,
-    signinMessage, qrzStatusText, qrzFormError, failureText };
+  const api = { modeFromPing, requestHeaders, startState, meAction, shouldRefresh, statusOn401, sessionEnded, pullPlan, isSignedIn, menuItems, menuLabel, menuTitle,
+    accountView, normCallsign, callsignError, TEXT, signinMessage, qrzStatusText, qrzFormError, failureText };
   // Stryker disable next-line all: module wrapper (Node exports, browser global); both ends are exercised by the tests and the E2E suite
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AuthFlow = api;
 })(globalThis);

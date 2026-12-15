@@ -146,6 +146,14 @@
    "states": ["signedIn"]
   },
   {
+   "id": "menu.open",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "account.callsign",
+   "states": ["signedIn"]
+  },
+  {
    "id": "account.delete",
    "states": ["signedIn"]
   },

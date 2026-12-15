@@ -40,6 +40,11 @@ const QRZPORT = 8792;
 const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server', 'server.js')], { env: Object.assign({}, process.env, { PORT, HOST: '127.0.0.1', EME_DATA: dir, EME_TOKEN: TOKEN, EME_QRZ_URL: 'http://127.0.0.1:' + QRZPORT + '/xml/', EME_IONO_BASE: 'http://127.0.0.1:' + IONOPORT, EME_QRZ_USER: 'u', EME_QRZ_PASS: 'p&q' }) });
 srv.stderr.on('data', d => process.stderr.write(d));
 let r, id, sb, realBefore, raw, x;
+// The callsign in the saved settings: letters and digits (with an optional /prefix or /suffix), or blank.
+async function checkCallsigns(bad, sb) {
+  for (const c of ['G4 ABC', 4, 'A'.repeat(16)]) await bad('callsign ' + JSON.stringify(c) + ' rejected', { callsign: c });
+  for (const c of ['', 'G4ABC', 'SM5/G4ABC']) { const x = await sb('PUT', '/api/state', { ifRev: 1, data: { lat: 1, lon: 1, callsign: c } }); check('callsign ' + JSON.stringify(c) + ' accepted', x.status !== 400, String(x.status)); }
+}
 async function part1() {
   await new Promise(r => mockQrz.listen(QRZPORT, '127.0.0.1', r));
   await new Promise(r => mockIono.listen(IONOPORT, '127.0.0.1', r));
@@ -142,10 +147,10 @@ async function part5() {
   await bad('type array of wrong length rejected', { horizon: { bin: 5, el: new Array(72).fill(5), ty: [0, 1] } });
   await bad('maxLoss out of range rejected', { maxLoss: 99 });
   await bad('antenna with absurd gain rejected', { ants: { 432: { gain: 500, pw: 100 } } });
-  await bad('antenna with negative power rejected', { ants: { 432: { gain: 20, pw: -5 } } });
-  await bad('antenna keyed by a non-numeric band rejected', { ants: { abc: { gain: 20, pw: 5 } } });
+  for (const [name, ants] of [['antenna with negative power', { 432: { gain: 20, pw: -5 } }], ['antenna keyed by a non-numeric band', { abc: { gain: 20, pw: 5 } }]]) await bad(name + ' rejected', { ants });
   await bad('link with unknown mode rejected', { link: { mode: 'x', partner: 'base' } });
   { const x = await sb('PUT', '/api/state', { ifRev: 1, data: { lat: 1, lon: 1, link: { mode: 'q65-60b', partner: 'base' } } }); check('link with a Q65 mode accepted', x.status !== 400, String(x.status)); }
+  await checkCallsigns(bad, sb);
   await bad('unknown season rejected', { season: 'monsoon' });
   await bad('negative loss table value rejected', { lossTable: { evergreen: -4 } });
   await bad('tag model with wrong shape rejected', { tagModel: { w: [[1, 2]], n: 1 } });
