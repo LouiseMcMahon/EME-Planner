@@ -13,7 +13,7 @@ const logicFiles = fs.readdirSync('js').filter(f => f.endsWith('.js') && !domMod
 const pageGlobals = ['document', 'window', 'navigator', 'localStorage', 'sessionStorage', 'location', 'history', 'alert', 'confirm', 'prompt', 'fetch', 'Image', 'FileReader',
   'XMLHttpRequest', 'requestAnimationFrame', 'setTimeout', 'setInterval', 'Blob', 'URL', 'HTMLElement', 'Event'].map(name => ({ name, message: 'Logic modules must not touch the page; keep that in the page script (see CLAUDE.md).' }));
 module.exports = [
-  { ignores: ['node_modules/**', '.claude/**', '.stryker-tmp-*/**', '.stryker-tmp/**', 'reports/**', 'dist/**', 'test-results/**', 'data/**', 'js/skymap-data.js', 'js/worldmap-data.js', 'js/vendor/**'] },
+  { ignores: ['node_modules/**', '.claude/**', '.stryker-tmp-*/**', '.stryker-tmp/**', 'reports/**', 'dist/**', 'test-results/**', 'data/**', 'js/skymap-data.js', 'js/worldmap-data.js', 'js/vendor/**', 'js/qrcode-lib.js'] },
   js.configs.recommended,
   { files: ['js/**/*.js'], languageOptions: { sourceType: 'script', globals: { ...globals.browser, ...globals.node, ...shared } }, rules: { ...structure, 'max-len': ['error', { code: 200, ignoreUrls: true, ignoreStrings: true, ignoreTemplateLiterals: true, ignoreRegExpLiterals: true, ignoreComments: true }], 'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }] } },
   { files: logicFiles, rules: { 'no-restricted-globals': ['error', ...pageGlobals], 'no-restricted-properties': ['error', ...['document', 'localStorage', 'sessionStorage', 'window'].map(property => ({ object: 'root', property, message: 'Logic modules must not touch the page.' }))] } },

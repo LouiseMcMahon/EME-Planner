@@ -16,8 +16,7 @@
       return c;
     }, setCfg: c => localStorage.setItem(CFG, JSON.stringify(c)) };
   })();
-  let mode = 'none', session = null, available = false, status = 'unknown', timer = null;
-  const listeners = [];
+  let mode = 'none', session = null, available = false, status = 'unknown', timer = null, listeners = [];
   const setStatus = (s, detail) => { status = s; listeners.forEach(f => f(s, detail)); };
   const signedIn = () => (mode === 'session' ? !!(session && session.signedIn) : !!cfg().token);
   const headers = () => AF.requestHeaders({ mode, token: cfg().token, sandbox: ENV.sandbox });
@@ -36,6 +35,25 @@
   }
 
   const getMe = () => fetch('auth/me', { cache: 'no-store', headers: headers() }).then(r => r.json(), () => null);
+
+  // Phone sign-in by QR code (the hosted app). create(): this signed-in browser seals its sign-in (auth/handoff/seal) and the server keeps it under a short code.
+  // redeem(code): on the phone, trade the code for the sealed sign-in (api/handoff/take), then for this phone's own session cookies (auth/handoff/redeem).
+  const handoff = (() => {
+    const authPost = (path, body) => fetch('auth/' + path, { method: 'POST', cache: 'no-store', headers: Object.assign({ 'Content-Type': 'application/json' }, headers()), body: JSON.stringify(body || {}) })
+      .then(async r => ({ status: r.status, ok: r.ok, json: await r.json().catch(() => null) }), () => ({ status: 0, ok: false, json: null }));
+    return {
+      async create() {
+        let s = await authPost('handoff/seal');
+        if (AF.shouldRefresh({ mode, status: s.status, tried: false }) && await renew()) s = await authPost('handoff/seal');
+        return s.ok && s.json ? api('POST', 'handoff', { sealed: s.json.sealed }) : s;
+      },
+      async redeem(code) {
+        const t = await api('POST', 'handoff/take', { code });
+        return t.ok && t.json ? authPost('handoff/redeem', { sealed: t.json.sealed }) : t;
+      },
+      token: () => cfg().token,
+    };
+  })();
   async function loadSession() {
     let me = await getMe();
     if (AF.meAction(me) === 'refresh' && await renew()) me = await getMe();
@@ -222,7 +240,7 @@
     return { mountButton };
   })();
 
-  root.Sync = { start, noteChange, pushNow, pullToLocal, signIn, ready, scans, photos,
+  root.Sync = { start, noteChange, pushNow, pullToLocal, signIn, ready, scans, photos, handoff,
     qrz: call => api('GET', 'qrz' + (call ? '?call=' + encodeURIComponent(call) : '')), iono: () => api('GET', 'ionosphere'), mountButton: ui.mountButton, onStatus: f => listeners.push(f),
     sandboxReset: () => api('DELETE', 'sandbox'),
     get mode() { return mode; }, get status() { return status; }, get available() { return available; } };

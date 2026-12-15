@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "aws-jwt-verify": "5.2.1",
-    "drizzle-orm": "0.45.4"
+    "drizzle-orm": "0.45.4",
+    "qrcode-generator": "2.0.4"
   }
 }
