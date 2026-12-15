@@ -170,6 +170,33 @@ test('moving through time: timeline click, window row click, slider and sky read
   expect(errors).toEqual([]);
 });
 
+test('timeline calendar: a button opens a calendar, pick a future day, and back to today', flow('planner.timeNav'), async ({ page }) => {
+  const errors = await openSandbox(page);
+  const btn = page.locator('#startBtn'), cal = page.locator('.flatpickr-calendar.open'), startDate = () => page.evaluate(() => window.__eme.state.startDate);
+  const today = await btn.innerText();
+  expect(today).toMatch(/\d{4}$/);
+  expect(await startDate()).toBe('');
+  await btn.click();
+  await expect(cal).toBeVisible();
+  await cal.locator('.flatpickr-next-month').click();
+  await cal.locator('.dayContainer .flatpickr-day:not(.prevMonthDay):not(.nextMonthDay)').filter({ hasText: /^15$/ }).click();
+  await expect(cal).toHaveCount(0);
+  await expect(btn).not.toHaveText(today);
+  await expect(btn).toContainText(' 15 ');
+  expect(await startDate()).toMatch(/^\d{4}-\d{2}-15$/);
+  await expect(page.locator('#startDate')).toHaveValue(/^\d{4}-\d{2}-15$/);
+  const future0 = await page.locator('#skyDay').innerText();
+  await page.locator('#startToday').click();
+  await expect(btn).toHaveText(today);
+  expect(await startDate()).toBe('');
+  await expect(page.locator('#skyDay')).not.toHaveText(future0);
+  await btn.click(); await cal.locator('.flatpickr-next-month').click();
+  await cal.locator('.dayContainer .flatpickr-day:not(.prevMonthDay):not(.nextMonthDay)').filter({ hasText: /^15$/ }).click();
+  await page.locator('#nowBtn').click();
+  await expect(btn).toHaveText(today);
+  expect(errors).toEqual([]);
+});
+
 test('sites: save the working profile, compare, use and delete', flow('planner.siteProfiles'), async ({ page }) => {
   const errors = await openSandbox(page);
   page.on('dialog', d => (d.type() === 'prompt' ? d.accept('Back garden') : d.accept()));

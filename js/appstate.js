@@ -5,7 +5,7 @@
   const dep = (name, file) => root[name] || require(file);
   // Stryker disable next-line StringLiteral: the global name is only looked up in the browser; in Node the require path decides
   const M = dep('Model', './model.js');
-  const DAY = 86400000;
+  const DAY = 86400000, MAX_AHEAD = 3650;   // the timeline can start up to ten years from today
   const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const LINK = { mode: 'jt65a', partner: 'base', bw: 50, snr: 3, pGain: 30, pPw: 500 };
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -15,7 +15,7 @@
     lat: 52.0, lon: -1.0, freq: 144, minEl: 0, margin: 1, sunKeep: 15, days: 14, tz: 'utc',
     horizon: M.makeHorizon(5, 0), stations: [], dxSel: -1, dxMinEl: 0, brush: 10,
     sites: [], activeSite: null, beam: 0, faraday: false, ants: {}, link: Object.assign({}, LINK),
-    maxLoss: 3, season: 'auto', lossTable: {}, tagModel: null,
+    startDate: '', maxLoss: 3, season: 'auto', lossTable: {}, tagModel: null,
   });
   // The settings as saved (or null): defaults filled in. JT65A is the default comparison, so settings saved before that default (CW, never chosen by hand) move to it.
   function fromSaved(raw) {
@@ -63,7 +63,23 @@
     dayStart: (t, tz) => Math.floor((t + time.offset(tz)) / DAY) * DAY - time.offset(tz),
     hhmm(t, tz) { const d = new Date(t + time.offset(tz)); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); },
     date(t, tz) { const d = new Date(t + time.offset(tz)); return DOW[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MON[d.getUTCMonth()]; },
+    // A day with its year, for the start-date button: 'Sat 20 Mar 2027'.
+    dateYear: (t, tz) => time.date(t, tz) + ' ' + new Date(t + time.offset(tz)).getUTCFullYear(),
     label: tz => (tz === 'utc' ? 'UTC' : 'local'),
+    // A day as 'YYYY-MM-DD' (what a date input shows), in the chosen zone.
+    isoDate(t, tz) { const d = new Date(t + time.offset(tz)); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); },
+    // The start of a typed 'YYYY-MM-DD' day in the chosen zone, or undefined when it is not a real date.
+    parseDay(str, tz) {
+      // the round trip below rejects anything with extra text around the date, so the pattern needs no anchors
+      const m = /(\d{4})-(\d{2})-(\d{2})/.exec(String(str)); if (!m) return undefined;
+      const t = Date.UTC(+m[1], +m[2] - 1, +m[3]) - time.offset(tz);
+      return time.isoDate(t, tz) === str ? t : undefined;
+    },
+    // Where the timeline starts: the day you picked (S.startDate), but never before today and never more than MAX_AHEAD days away; otherwise today.
+    startFor(S, now) {
+      const today = time.dayStart(now, S.tz), t = time.parseDay(S.startDate, S.tz);
+      return t === undefined ? today : clamp(t, today, today + MAX_AHEAD * DAY);
+    },
   };
 
   // The DX station list: the selected one (or null), delete one keeping the selection on the same station, select or deselect one, add one.
@@ -114,7 +130,7 @@
   // The text for why the ionosphere maps could not be loaded (r = the backend's answer).
   const ionMsg = r => 'Could not get ionosphere data' + (r.json && r.json.error ? ': ' + r.json.error : r.status === 401 ? ': sign in to the backend first' : '') + '.';
 
-  const api = { DAY, clamp, defaults, fromSaved, linkOf, modeOf, syncSite, meFor, fieldValues, setBand, antFor, setBeam, setDish, time, stations, sites, clean, ionMsg };
+  const api = { DAY, MAX_AHEAD, clamp, defaults, fromSaved, linkOf, modeOf, syncSite, meFor, fieldValues, setBand, antFor, setBeam, setDish, time, stations, sites, clean, ionMsg };
   // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AppState = api;
 })(globalThis);   // globalThis is window in a browser

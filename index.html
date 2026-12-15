@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EME Planner</title>
 <link rel="stylesheet" href="js/vendor/driver.css">
+<link rel="stylesheet" href="js/vendor/flatpickr.min.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -179,7 +180,8 @@
   </section>
 
   <section class="card" id="timelineCard">
-    <div class="cardhead"><h2>Timeline <span class="dim">click a day or time</span></h2></div>
+    <div class="cardhead"><h2>Timeline <span class="dim">click a day or time</span></h2>
+      <span class="tlpick"><button id="startBtn" type="button" aria-label="Choose the timeline start date" title="Choose the timeline start date"></button><input type="text" id="startDate" aria-label="Timeline start date" tabindex="-1" readonly> <button id="startToday" type="button">Today</button></span></div>
     <div class="legend" id="tlLegend"></div>
     <canvas id="timeline"></canvas>
   </section>
@@ -248,6 +250,7 @@
 <script src="js/planpage.js"></script>
 <script src="js/appstate.js"></script>
 <script src="js/vendor/driver.js.iife.js"></script>
+<script src="js/vendor/flatpickr.min.js"></script>
 <script src="js/tour.js"></script>
 <script src="js/authflow.js"></script>
 <script src="js/sync.js"></script>
