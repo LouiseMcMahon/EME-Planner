@@ -85,6 +85,10 @@ async function removing({ db, handler, store, blobs, auth, deleted }) {
   check('without a deleteAccount hook the route does not exist', r.statusCode === 404);
 }
 
+for (const [u, ok] of [['https://xmldata.qrz.com/xml/current/', true], ['http://127.0.0.1:9/xml/', true], ['http://localhost:9/', true], ['http://xmldata.qrz.com/xml/', false], ['http://127.0.0.1.evil.test/', false], ['ftp://x/', false]]) {
+  let threw = false; try { createQrz({ url: u }); } catch (e) { threw = true; }
+  check('QRZ url ' + u + (ok ? ' is accepted' : ' is refused (the password must only travel over https)'), threw === !ok);
+}
 (async () => {
   const t = await setup();
   await saving(t); await lookups(t); await removing(t); await t.close();

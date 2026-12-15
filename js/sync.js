@@ -220,8 +220,7 @@
         make('h2', { textContent: 'Account' }), make('p', { id: 'acctWho', textContent: view.who }), make('p', { id: 'acctStatus' }),
         make('h3', { textContent: 'My callsign' }), input('acctCall', 'text', 'e.g. G4ABC', calls.get()), make('div', {}, [button('acctCallSave', 'Save callsign')]),
         ...qrzPart, make('p', { id: 'acctMsg', className: 'acctmsg' }),
-        make('div', {}, [button('acctSync', 'Sync now')].concat(view.remove ? [button('acctDelete', 'Delete my account…')] : [], [button('acctClose', 'Close')])),
-        make('p', {}, [make('a', { href: 'data.html', textContent: 'What is stored, and where' })])]);
+        make('div', {}, [button('acctSync', 'Sync now')].concat(view.remove ? [button('acctDelete', 'Delete my account…')] : [], [button('acctClose', 'Close')]))]);
       doc().body.appendChild(panel);
       wireAccount(panel, view);
     }
