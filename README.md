@@ -22,7 +22,7 @@ It runs in your web browser, works offline once loaded, and keeps your data on y
 - **Plans skeds.** Add your partner's callsign or locator and see exactly when you both have the Moon, with Doppler shift and path loss along the way.
 - **Maps who you can work.** The QSO map shades the world by how much of your Moon time a station in each square would share with you. Click anywhere to plan a sked with that spot.
 - **Compares sites.** Got a back garden, a front drive and an allotment? Save each with its own obstructions and rank them by usable Moon hours.
-- **Shows you round.** First time here, a short guided tour walks through the page (skip it if you know the tool). The ❓ Tour button at the top brings it back any time.
+- **Shows you round.** First time here, a short guided tour walks through the page (skip it if you know the tool). The ❓ Tour button at the top brings it back any time. The obstruction page has its own short tour, which points you to the phone scan first.
 
 ![The QSO map: the world shaded by how much of your Moon time a station there would share](docs/images/qsomap.png)
 
@@ -30,9 +30,9 @@ It runs in your web browser, works offline once loaded, and keeps your data on y
 
 Anything that blocks the Moon (buildings, hedges, sheds, hills, masts, foliage) is an *obstruction*. There are three ways to tell the planner about them:
 
-1. **Paint them.** Drag on the profile chart (with your panorama photo behind it to trace) to set how high the obstructions are in each direction.
+1. **Paint them.** Drag on the profile chart (with the picture from your phone scan behind it to trace) to set how high the obstructions are in each direction.
 2. **Add blocks.** "From azimuth A to B, height H" for a house or a shed.
-3. **Scan them with your phone.** Turn slowly on the spot with the camera pointed at the skyline and the planner builds the profile as you go, then offers a guess at what each part is made of. Or import a 360° panorama photo taken at the antenna position.
+3. **Scan them with your phone.** Turn slowly on the spot with the camera pointed at the skyline and the planner builds the profile as you go, then offers a guess at what each part is made of.
 
 Foliage is not always a wall. You can mark parts of the profile as deciduous or evergreen foliage, and the planner estimates the loss through it (lower in winter, higher in leaf) and counts it as usable when the loss is small enough.
 

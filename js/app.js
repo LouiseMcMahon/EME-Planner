@@ -278,11 +278,8 @@
       b.addEventListener('click', () => { tour.remember('skipped'); d.destroy(); }); pop.footerButtons.prepend(b);
     },
     start() {
-      const steps = Tour.visibleSteps(Tour.STEPS, sel => document.querySelector(sel)), L = Tour.LABELS;
-      const list = [{ popover: { title: Tour.WELCOME.title, description: Tour.WELCOME.text, nextBtnText: L.start, showButtons: ['next', 'close'], showProgress: false, onPopoverRender: p => tour.addSkip(p, d) } }]
-        .concat(steps.map(s => ({ element: s.target, popover: { title: s.title, description: s.text, side: s.side } })));
-      const d = window.driver.js.driver({ steps: list, showProgress: true, progressText: L.progress, nextBtnText: L.next, prevBtnText: L.prev, doneBtnText: L.done, smoothScroll: true,
-        onDestroyStarted: () => { tour.remember(Tour.outcomeOnClose(d.isLastStep())); d.destroy(); } });
+      const list = Tour.popoverList(Tour.WELCOME, Tour.STEPS, sel => document.querySelector(sel), { welcome: p => tour.addSkip(p, d) });
+      const d = window.driver.js.driver(Object.assign(Tour.driverOptions(list), { onDestroyStarted: () => { tour.remember(Tour.outcomeOnClose(d.isLastStep())); d.destroy(); } }));
       d.drive();
     },
     init() {

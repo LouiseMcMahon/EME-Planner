@@ -64,20 +64,6 @@ h = flat(); h.el[0] = 20; h.el[1] = 20; h.sb = new Array(36).fill(0); h.sb[0] = 
 check('summary mentions the base degrees', V.typeSummary(h).endsWith(' 10° have a solid base under the obstruction (solid up to the dashed line, the type above it).'));
 h.sb[0] = 0; check('summary is silent with no base', !V.typeSummary(h).includes('solid base'));
 
-// ---- export and import ----
-const sb = new Array(36).fill(0); sb[0] = 7; const el = new Array(36).fill(0); el[0] = 20;
-const txt = IO.exportJson({ lat: 1, lon: 2, horizon: { bin: 10, el, sb } });
-check('export carries the base', JSON.parse(txt).sb[0] === 7);
-const back = IO.parseImport(txt, 10, H.horizonFromPoints);
-check('import restores the base', back.sb && back.sb[0] === 7 && back.sb.length === 36);
-const bad = JSON.stringify({ bin: 10, el, sb: sb.slice(1) });
-check('import ignores a base of the wrong length', !('sb' in IO.parseImport(bad, 10, H.horizonFromPoints)));
-check('import ignores a base with impossible values', !('sb' in IO.parseImport(JSON.stringify({ bin: 10, el, sb: sb.map(() => 95) }), 10, H.horizonFromPoints)));
-const high = sb.slice(); high[0] = 50;
-check('import caps the base at the top', IO.parseImport(JSON.stringify({ bin: 10, el, sb: high }), 10, H.horizonFromPoints).sb[0] === 20);
-const ok = sb.map(() => 0); ok[0] = 90; ok[1] = 0;
-check('import accepts bases of exactly 0° and 90°', IO.parseImport(JSON.stringify({ bin: 10, el: el.map(() => 90), sb: ok }), 10, H.horizonFromPoints).sb[0] === 90);
-for (const [n, v] of [['one too high', 95], ['negative', -1], ['not a number', 'x']]) { const q = sb.slice(); q[5] = v; check('import ignores a base with a value ' + n, !('sb' in IO.parseImport(JSON.stringify({ bin: 10, el, sb: q }), 10, H.horizonFromPoints))); }
 // ---- the type keys ----
 const keys = (sel, base) => V.keysHtml(sel, base), count = (h, re) => (h.match(re) || []).length;
 check('keys: four buttons, one per choice, each with a tooltip', count(keys('keep', false), /<button /g) === 4 && count(keys('keep', false), / title="/g) === 4 && keys('keep', false).includes('Height only') && keys('keep', false).includes('Evergreen foliage'));

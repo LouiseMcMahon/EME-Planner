@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EME Planner · Obstructions</title>
+<link rel="stylesheet" href="js/vendor/driver.css">
 <link rel="stylesheet" href="style.css">
 <style>
   body { padding: 14px; max-width: 1000px; margin: 0 auto; display: block; }
@@ -18,13 +19,13 @@
 </style>
 </head>
 <body>
-<div class="bar"><h1>🌳 Configure obstructions</h1><button id="syncBtn" class="syncbtn" hidden></button><a class="back" href="index.html">← Planner</a></div>
+<div class="bar"><h1>🌳 Configure obstructions</h1><button id="syncBtn" class="syncbtn" hidden></button><button id="tourBtn" type="button" title="Take the guided tour of this page">❓ Tour</button><a class="back" href="index.html">← Planner</a></div>
 <p class="who" id="who"></p>
 
 <section class="card">
   <div class="cardhead"><h2>Obstruction profile <span class="dim">how high the obstructions are in each direction</span></h2><span class="hint" id="hzReadout">Drag on the chart to paint</span></div>
   <canvas id="hz"></canvas>
-  <div class="row2" style="margin-top:8px">
+  <div class="row2" id="paintBox" style="margin-top:8px">
     <label>Brush width °<select id="brush"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>30</option></select></label>
     <label>Bin size °<select id="bin"><option>2</option><option selected>5</option><option>10</option></select></label>
     <label>Paint the
@@ -47,14 +48,13 @@
   <section class="card">
     <h2>Measure it</h2>
     <div class="btnrow">
-      <a href="scan.html" class="linkbtn">📱 Live scan (phone)</a>
-      <button id="photoBtn">📷 From panorama photo…</button>
+      <a href="scan.html" id="scanBtn" class="linkbtn">📱 Live scan (phone)</a>
     </div>
     <div class="btnrow"><button id="profBtn">🗂 Saved profiles…</button></div>
     <div class="hint">The live scan saves straight into your active site (or a new one). Saved profiles are the history of earlier scans.</div>
   </section>
 
-  <section class="card">
+  <section class="card" id="blockCard">
     <h2>Add an obstruction</h2>
     <div class="row3">
       <label>From az<input id="blkFrom" type="number" value="150" min="0" max="360"></label>
@@ -70,7 +70,7 @@
     </div>
   </section>
 
-  <section class="card">
+  <section class="card" id="lossCard">
     <h2>Foliage loss estimates</h2>
     <div class="row3">
       <label>What the Moon path passes through<select id="depthSel"></select></label>
@@ -84,15 +84,6 @@
     <div class="hint" id="lossNow"></div>
   </section>
 
-  <section class="card">
-    <h2>Export / import</h2>
-    <div class="btnrow">
-      <button id="hzExport">Export</button>
-      <button id="hzImport">Import…</button>
-      <input type="file" id="hzFile" accept=".json,.csv,.txt" hidden>
-    </div>
-    <div class="hint">Import accepts JSON from Export, or CSV lines of <code>azimuth,elevation</code> (e.g. from a clinometer / compass walk-round).</div>
-  </section>
 </div>
 
 <dialog id="profDlg">
@@ -104,26 +95,6 @@
   </div>
   <div class="tablewrap"><table id="profTable"></table></div>
 </dialog>
-<dialog id="photoDlg">
-  <div class="cardhead"><h2>Obstructions from a panorama photo</h2><button id="phClose">✕ Close</button></div>
-  <div class="hint">Processed entirely in your browser, nothing is uploaded. Shoot a 360° panorama standing where the antenna is, camera level (a phone panorama or an equirectangular 360 photo both work). Best on a bright or evenly overcast sky.</div>
-  <input type="file" id="phFile" accept="image/*">
-  <div class="hint" id="phExif" hidden></div>
-  <canvas id="phCv"></canvas>
-  <div class="phGrid">
-    <label>Horizontal span covered (°)<input id="phSpan" type="number" value="360" min="30" max="360"></label>
-    <label>Azimuth at left edge (°)<input id="phLeft" type="number" value="0" min="0" max="360" step="0.5"></label>
-    <label>Or: click a landmark in the photo, then enter its compass bearing (°)<input id="phBear" type="number" min="0" max="360" step="0.5" placeholder="click photo first"></label>
-    <label>Horizon line, % down from top <b id="phHzV"></b><input id="phHz" type="range" min="5" max="95" step="0.1" value="50"></label>
-    <label>Sky sensitivity <b id="phSensV"></b><input id="phSens" type="range" min="40" max="230" step="1" value="120"></label>
-  </div>
-  <div class="hint">Drag the cyan horizon line until it sits on the true horizon (flat ground at eye level). Orange is the detected skyline: raise the sensitivity if sky is being treated as obstructions, lower it if obstructions are being treated as sky.</div>
-  <div class="hint" id="phReadout"></div>
-  <div class="btnrow">
-    <button id="phApply" class="primary">Apply to my obstructions</button>
-    <button id="phCancel">Cancel</button>
-  </div>
-</dialog>
 
 <script src="js/env.js"></script>
 <script src="js/astro.js"></script>
@@ -132,13 +103,13 @@
 <script src="js/locator.js"></script>
 <script src="js/skymap.js"></script>
 <script src="js/model.js"></script>
-<script src="js/photo.js"></script>
-<script src="js/exif.js"></script>
 <script src="js/authflow.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/backdrop.js"></script>
 <script src="js/obstructview.js"></script>
 <script src="js/obstructio.js"></script>
+<script src="js/vendor/driver.js.iife.js"></script>
+<script src="js/tour.js"></script>
 <script src="js/obstructions.js"></script>
 <footer class="sitefoot">Built by Louise McMahon <a href="https://www.qrz.com/db/M7NHD" target="_blank" rel="noopener">M7NHD</a> · <a href="https://github.com/LouiseMcMahon/EME-Planner" target="_blank" rel="noopener"><svg class="ghicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> EME Planner on GitHub</a></footer>
 </body>

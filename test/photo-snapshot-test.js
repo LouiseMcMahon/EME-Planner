@@ -32,13 +32,5 @@ snap('run length scales with height', [100, 200, 300, 333, 334, 350, 500, 1000].
 // ---- median ----
 const mr = lcg(9);
 snap('median3', [[], [5], [1, 9], [3, 1, 2], [1, 2, 3], [3, 2, 1], [5, 5, 1, 5, 5], [1, 100, 1, 100, 1], [10, 0, 10, 0, 10, 0], Array.from({ length: 12 }, () => Math.round(mr() * 50)), [2, 7, 4, 4, 1, 9, 3]].map(a => arr(P.median3(Float32Array.from(a)))));
-// ---- elevations ----
-snap('column elevations', [[Float32Array.from([50, 60, 100, 0, 30]), 5, 50, 100], [Float32Array.from([50, 60, 100, 0, 30]), 5, 25, 80], [Float32Array.from([200, 190]), 2, 360, 100], [Float32Array.from([10, 20, 30]), 3, 36, 40], [Float32Array.from([-20, 5]), 2, 10, 0], [Float32Array.from([0]), 100, 360, 360], [Float32Array.from([300, 0]), 2, 2, 400], [Float32Array.from([0, 1]), 640, 120, 330], [Float32Array.from([9, 8, 7]), 3, 90, 50]].map(([ys, W, s, h]) => arr(P.columnElevations(ys, W, s, h))));
-// ---- bins ----
-const bins = (col, span, left, bin) => P.toBins(Float32Array.from(col), span, left, bin);
-const wave = n => Array.from({ length: n }, (_, i) => (i * 7) % 23 / 2);
-snap('bins', [bins(wave(40), 90, 0, 5), bins(wave(40), 90, 350, 5), bins(wave(40), 90, -30, 5), bins(wave(40), 360, 0, 5), bins(wave(40), 360, 200, 10), bins(wave(7), 15, 100, 1), bins(wave(100), 60, 725, 2.5), bins(wave(20), 40, 0, 10), bins(wave(40), 90, 10, 5),
-  bins([0, 0, 0], 30, 0, 10), bins([30.24, 30.25, 30.26, 30.74, 30.75, 30.76, 0.24, 0.25, 0.26], 90, 0, 10), bins([1], 10, 5, 5), bins([1, 2], 10, 359, 5), bins([4, 3, 2, 1], 40, 355, 10), bins([5, 1], 20, 0, 10), bins([89.99, 90, 91], 30, 0, 10), bins(wave(37), 123, 77, 3)]);
-
 if (fail) { console.log(fail + ' check(s) failed'); process.exit(1); }
 console.log('All photo snapshot tests passed');

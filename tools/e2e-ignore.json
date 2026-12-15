@@ -19,19 +19,10 @@
    "blkFrom",
    "blkTo",
    "brush",
-   "hzImport",
    "lossBare",
    "lossEver",
    "lossLeaf",
    "paintDepth",
-   "phApply",
-   "phBear",
-   "phClose",
-   "phFile",
-   "phHz",
-   "phLeft",
-   "phSens",
-   "phSpan",
    "profName",
    "profSave",
    "revConfirm",
@@ -61,8 +52,6 @@
    "nFrom"
   ],
   "js/obstructio.js": [
-   "phUseHead",
-   "phUseLoc"
   ],
   "js/env.js": [
    "sbReset"

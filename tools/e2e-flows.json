@@ -82,10 +82,6 @@
    "states": ["signedOut", "signedIn"]
   },
   {
-   "id": "obstructions.importExport",
-   "states": ["signedOut", "signedIn"]
-  },
-  {
    "id": "obstructions.dialogs",
    "states": ["signedOut", "signedIn"]
   },

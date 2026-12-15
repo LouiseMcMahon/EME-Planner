@@ -2,12 +2,11 @@
  * Edits the working horizon of the stored planner state (and mirrors it into the active site). */
 (function () {
   'use strict';
-  const M = window.Model, P = window.Photo, OV = window.ObstructView, OIO = window.ObstructIO, ENV = window.EME_ENV || { key: k => k };
+  const M = window.Model, OV = window.ObstructView, OIO = window.ObstructIO, Tour = window.Tour, ENV = window.EME_ENV || { key: k => k };
   const KEY = ENV.key('eme-planner-v1');
   const $ = id => document.getElementById(id);
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-  const cloneHz = h => M.cloneHorizon(h);
-  const MAXEL = 60;
+  const cloneHz = h => M.cloneHorizon(h), MAXEL = 60;
 
   const read = () => {
     let S = {}; try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { S = {}; }
@@ -166,95 +165,11 @@
       ['lossDepth', 'lossBare', 'lossLeaf', 'lossEver'].forEach(id => $(id).addEventListener('change', lossSet));
       $('lossReset').addEventListener('click', () => mutate(S => { S.lossTable = {}; }));
     },
-    files() {
+    clear() {
       $('hzFlat').addEventListener('click', () => { if (confirm('Clear all obstructions back to a flat 0° horizon?')) mutate(S => { S.horizon = M.makeHorizon(S.horizon.bin, 0); }); });
-      $('hzExport').addEventListener('click', () => {
-        const blob = new Blob([OIO.exportJson(read())], { type: 'application/json' });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'eme-horizon.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      });
-      $('hzImport').addEventListener('click', () => $('hzFile').click());
-      $('hzFile').addEventListener('change', async () => {
-        const f = $('hzFile').files[0]; if (!f) return; const txt = await f.text(); $('hzFile').value = '';
-        try { const hz = OIO.parseImport(txt, read().horizon.bin, M.horizonFromPoints); mutate(S => { S.horizon = hz; }); }
-        catch (e) { alert('Could not read that file. Use Export JSON, or CSV lines of azimuth,elevation.'); }
-      });
     },
   };
-  function bindTools() { tools.review(); tools.paint(); tools.loss(); tools.files(); }
-
-  /* ---------- panorama photo import ---------- */
-  const pano = { src: null, marker: null, ys: null, bins: null, pending: false };   // the photo being imported, the landmark you clicked, its skyline and the bins it gives
-  const photoDlg = {
-    vals() { return OIO.photoVals({ span: $('phSpan').value, left: $('phLeft').value, hz: $('phHz').value, sens: $('phSens').value }); },
-    compute() {
-      if (!pano.src) return; const v = photoDlg.vals();
-      pano.ys = P.median3(P.skylineRows(pano.src.data, pano.src.W, pano.src.H, v.sens));
-      pano.bins = P.toBins(P.columnElevations(pano.ys, pano.src.W, v.span, v.hz * pano.src.H), v.span, v.left, read().horizon.bin);
-    },
-    // The skyline found in the photo (orange) and the horizon line you set (blue dashes).
-    skyline(ctx, sc, v, w, h) {
-      ctx.strokeStyle = '#ff9a3c'; ctx.lineWidth = 2; ctx.beginPath();
-      for (let x = 0; x < pano.src.W; x++) { const px = (x + 0.5) * sc, py = pano.ys[x] * sc; if (x === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
-      ctx.stroke();
-      ctx.strokeStyle = '#33d6ff'; ctx.setLineDash([8, 5]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, v.hz * h); ctx.lineTo(w, v.hz * h); ctx.stroke(); ctx.setLineDash([]);
-    },
-    ticks(ctx, v, w) {
-      ctx.font = '11px system-ui'; ctx.textAlign = 'center'; ctx.strokeStyle = '#ffffff55'; ctx.lineWidth = 1;
-      for (let a = 0; a < 360; a += 15) {
-        const d = ((a - v.left) % 360 + 360) % 360; if (d > v.span) continue;
-        const x = d / v.span * w; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 14); ctx.stroke();
-        ctx.fillStyle = '#000a'; ctx.fillRect(x - 14, 14, 28, 14); ctx.fillStyle = '#fff'; ctx.fillText(a + '°', x, 25);
-      }
-    },
-    draw() {
-      pano.pending = false; if (!pano.src) return; photoDlg.compute();
-      const { src } = pano, v = photoDlg.vals(), w = $('phCv').clientWidth || 800, h = Math.round(w * src.H / src.W), sc = w / src.W, { ctx } = setup($('phCv'), h);
-      ctx.drawImage(src.cv, 0, 0, w, h);
-      photoDlg.skyline(ctx, sc, v, w, h);
-      photoDlg.ticks(ctx, v, w);
-      if (pano.marker !== null) { ctx.strokeStyle = '#ff7ad9'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(pano.marker * sc, 0); ctx.lineTo(pano.marker * sc, h); ctx.stroke(); }
-      $('phHzV').textContent = (v.hz * 100).toFixed(1) + '%'; $('phSensV').textContent = v.sens;
-      $('phReadout').textContent = OIO.photoReadout(pano.bins, read().horizon.bin);
-    },
-    schedule() { if (!pano.pending) { pano.pending = true; requestAnimationFrame(photoDlg.draw); } },
-    async showExif(file) {
-      const box = $('phExif'); box.hidden = true; box.innerHTML = '';
-      let ex = null; try { ex = window.Exif.readExif(await file.arrayBuffer()); } catch (e) { /* ignore */ }
-      const html = OIO.exifHtml(ex, OIO.isHeic(file), M.latLonToLoc);
-      if (!html) return; box.innerHTML = html; box.hidden = false;
-      const ul = $('phUseLoc'), uh = $('phUseHead');
-      if (ul) ul.onclick = () => { mutate(S => { S.lat = ex.lat; S.lon = ex.lon; }); ul.textContent = 'Location set ✓'; };
-      if (uh) uh.onclick = () => { $('phLeft').value = ex.heading.toFixed(1); photoDlg.schedule(); uh.textContent = 'Heading set ✓'; };
-    },
-    load(f) {
-      const url = URL.createObjectURL(f), img = new Image();
-      img.onload = () => {
-        const sc = Math.min(1, 2400 / img.width), W = Math.round(img.width * sc), H = Math.round(img.height * sc);
-        const oc = document.createElement('canvas'); oc.width = W; oc.height = H;
-        const octx = oc.getContext('2d', { willReadFrequently: true }); octx.drawImage(img, 0, 0, W, H);
-        pano.src = { cv: oc, data: octx.getImageData(0, 0, W, H).data, W, H }; pano.marker = null; URL.revokeObjectURL(url);
-        $('phSpan').value = 360; $('phHz').value = Math.abs(W / H - 2) < 0.1 ? 50 : 65; photoDlg.schedule();
-      };
-      img.onerror = () => alert('Could not read that image.'); img.src = url;
-    },
-    bind() {
-      const dlg = $('photoDlg'), cv = $('phCv');
-      $('photoBtn').addEventListener('click', () => { dlg.showModal(); photoDlg.schedule(); });
-      $('phClose').addEventListener('click', () => dlg.close()); $('phCancel').addEventListener('click', () => dlg.close());
-      ['phSpan', 'phLeft', 'phHz', 'phSens'].forEach(id => $(id).addEventListener('input', photoDlg.schedule));
-      window.addEventListener('resize', () => { if (dlg.open) photoDlg.schedule(); });
-      $('phFile').addEventListener('change', () => { const f = $('phFile').files[0]; if (f) { photoDlg.showExif(f); photoDlg.load(f); } });
-      cv.addEventListener('click', e => { if (!pano.src) return; const r = cv.getBoundingClientRect(); pano.marker = (e.clientX - r.left) / r.width * pano.src.W; $('phBear').value = ''; $('phBear').focus(); photoDlg.schedule(); });
-      $('phBear').addEventListener('change', () => {
-        if (pano.marker === null) return; const b = parseFloat($('phBear').value); if (isNaN(b)) return;
-        $('phLeft').value = OIO.leftEdgeFor(b, pano.marker, pano.src.W, photoDlg.vals().span); photoDlg.schedule();
-      });
-      $('phApply').addEventListener('click', () => {
-        if (!pano.src) { alert('Choose a photo first.'); return; } photoDlg.compute();
-        if (mutate(S => { pano.bins.el.forEach((e, i) => { if (pano.bins.covered[i]) S.horizon.el[i] = e; }); })) { dlg.close(); profiles.record('photo', 'Photo import ' + new Date().toLocaleDateString()); }
-      });
-    },
-  };
+  function bindTools() { tools.review(); tools.paint(); tools.loss(); tools.clear(); }
 
   /* ---------- saved profiles (backend) ---------- */
   const profiles = {
@@ -292,8 +207,32 @@
     },
   };
 
+  /* ---------- guided tour (steps and decisions: js/tour.js; popovers: vendored Driver.js) ---------- */
+  const tour = {
+    KEY: ENV.key('eme-tour-obstructions'),
+    saved() { try { return JSON.parse(localStorage.getItem(tour.KEY) || 'null'); } catch (e) { return null; } },
+    remember(outcome) { try { localStorage.setItem(tour.KEY, JSON.stringify(Tour.nextState(outcome))); } catch (e) { /* ignore */ } },
+    // Extra buttons in the popover footer: skip the whole tour (welcome), or go straight to the phone scan (scan steps).
+    addSkip(pop, d) {
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'tourSkip'; b.textContent = Tour.LABELS.skip; b.className = 'driver-popover-footer-btn';
+      b.addEventListener('click', () => { tour.remember('skipped'); d.destroy(); }); pop.footerButtons.prepend(b);
+    },
+    addScan(pop) {
+      const a = document.createElement('a'); a.href = 'scan.html'; a.className = 'driver-popover-footer-btn tourscan'; a.textContent = '📱 Open the phone scan'; pop.footerButtons.prepend(a);
+    },
+    start() {
+      const list = Tour.popoverList(Tour.OBSTRUCTIONS_WELCOME, Tour.OBSTRUCTIONS_STEPS, sel => document.querySelector(sel), { welcome: p => tour.addSkip(p, d), scan: tour.addScan });
+      const d = window.driver.js.driver(Object.assign(Tour.driverOptions(list), { onDestroyStarted: () => { tour.remember(Tour.outcomeOnClose(d.isLastStep())); d.destroy(); } }));
+      d.drive();
+    },
+    init(hasObstructions) {
+      $('tourBtn').addEventListener('click', () => tour.start());
+      if (Tour.shouldAutoStartObstructions({ saved: tour.saved(), hasObstructions })) tour.start();
+    },
+  };
+
   async function init() {
-    bindChart(); bindTools(); photoDlg.bind(); profiles.bind(); render();
+    bindChart(); bindTools(); profiles.bind(); render(); tour.init(read().horizon.el.some(e => e > 0));
     window.addEventListener('storage', e => { if (e.key === KEY) render(); });
     if (window.Sync) { window.Sync.mountButton($('syncBtn')); await window.Sync.start(); bdropId = null; render(); }
   }
