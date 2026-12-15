@@ -65,7 +65,6 @@ eq('texts', AF.TEXT, {
   guestBanner: 'Not saved to an account: if you clear this browser, your sites and obstruction profiles are lost. Create an account to keep them.',
   guestLink: 'Sign in or create an account', guestDismiss: 'Hide',
   signOutButton: 'Sign out',
-  signOutPrompt: 'Signed out. Also remove the copy of your sites and obstruction profiles kept in this browser?\n\nOK = remove it (shared computer)\nCancel = keep it here',
   deletePrompt: 'Delete your account?\n\nThis permanently deletes your saved sites, obstruction profiles, scans, photos and QRZ login from the server. It cannot be undone. A copy kept in this browser is not touched.',
   qrzNeedBoth: 'Enter your QRZ username and password.', qrzSaved: 'Saved. The password is not shown again.', qrzRemoved: 'Removed.',
   deleteFailed: 'Could not delete the account. Nothing was changed; try again.' });

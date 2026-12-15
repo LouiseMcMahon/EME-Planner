@@ -59,7 +59,6 @@
     guestLink: 'Sign in or create an account',
     guestDismiss: 'Hide',
     signOutButton: 'Sign out',
-    signOutPrompt: 'Signed out. Also remove the copy of your sites and obstruction profiles kept in this browser?\n\nOK = remove it (shared computer)\nCancel = keep it here',
     deletePrompt: 'Delete your account?\n\nThis permanently deletes your saved sites, obstruction profiles, scans, photos and QRZ login from the server. It cannot be undone. A copy kept in this browser is not touched.',
     qrzNeedBoth: 'Enter your QRZ username and password.',
     qrzSaved: 'Saved. The password is not shown again.',

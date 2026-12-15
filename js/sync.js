@@ -139,16 +139,17 @@
       doc().body.insertBefore(bar, doc().body.firstChild);
     }
 
-    async function logoutTo(askToClear) {
+    // Signing out always removes this browser's copy: an account's data lives on the server, and a leftover copy would look like a guest's work.
+    async function logoutTo() {
       const r = await fetch('auth/logout', { method: 'POST', cache: 'no-store', headers: headers() });
       const j = await r.json();
-      if (askToClear && root.confirm(AF.TEXT.signOutPrompt)) { localStorage.removeItem(KEY); localStorage.removeItem(CFG); }
+      localStorage.removeItem(KEY); localStorage.removeItem(CFG);
       root.location.assign(j.logoutUrl || './');
     }
     async function deleteAccount(say) {
       if (!root.confirm(AF.TEXT.deletePrompt)) return;
       let r; try { r = await api('DELETE', 'account'); } catch (e) { r = null; }
-      if (r && r.ok) await logoutTo(false); else say(AF.TEXT.deleteFailed);
+      if (r && r.ok) await logoutTo(); else say(AF.TEXT.deleteFailed);
     }
     async function saveQrz(say, refreshStatus) {
       const u = doc().getElementById('acctQrzUser').value, p = doc().getElementById('acctQrzPass').value, bad = AF.qrzFormError(u, p);
@@ -181,7 +182,7 @@
       refreshStatus();
       on('acctQrzSave', () => saveQrz(say, refreshStatus)); on('acctQrzRemove', () => removeQrz(say, refreshStatus));
       on('acctSync', async () => { const r = await (cfg().dirty ? pushNow() : pullToLocal()); if (r && r.changed) root.location.reload(); });
-      on('acctSignOut', () => logoutTo(true)); on('acctDelete', () => deleteAccount(say)); on('acctClose', () => panel.remove());
+      on('acctSignOut', () => logoutTo()); on('acctDelete', () => deleteAccount(say)); on('acctClose', () => panel.remove());
     }
 
 
@@ -203,7 +204,7 @@
       };
       // a plain Sign out button next to it, for someone who is signed in (the same sign-out as in the account panel)
       const out = make('button', { id: 'signOutBtn', className: 'syncbtn', textContent: AF.TEXT.signOutButton, hidden: true });
-      out.addEventListener('click', () => logoutTo(true));
+      out.addEventListener('click', () => logoutTo());
       el.after(out);
       listeners.push((s, detail) => { paint(s, detail); out.hidden = !AF.showSignOut(s, mode); });
       paint(status); out.hidden = !AF.showSignOut(status, mode);

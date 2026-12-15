@@ -101,16 +101,16 @@ test('account panel: QRZ login is saved, checked for emptiness, and removed', as
   await expect(page.locator('#accountPanel')).toHaveCount(0);
 });
 
-test('sign out: the cookies are cleared by the server, and this browser\'s copy is removed only if asked', async ({ page }) => {
+test('sign out: the cookies are cleared by the server, and this browser\'s copy is always removed, with no question asked', async ({ page }) => {
   const backend = await hosted(page, { me: [{ signedIn: true, email: 'amy@example.com' }], state: { rev: 1, updatedAt: 'x', data: { lat: 1.5 } } });
   await openSandbox(page);
   await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
-  let prompt = '';
-  page.once('dialog', d => { prompt = d.message(); d.accept(); });
+  let asked = false;
+  page.on('dialog', d => { asked = true; d.dismiss(); });
   await page.locator('#syncBtn').click();
   await page.locator('#acctSignOut').click();
   await expect(page).toHaveURL(/\/signed-out\.html$/);
-  expect(prompt).toContain('Also remove the copy');
+  expect(asked).toBe(false);
   expect(backend.count('POST', '/auth/logout')).toBe(1);
   expect(await page.evaluate(k => localStorage.getItem(k), SANDBOX_STATE)).toBeNull();
 });
@@ -121,10 +121,11 @@ test('a Sign out button sits beside the sync button for someone signed in, and s
   await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
   await expect(page.locator('#signOutBtn')).toBeVisible();
   await expect(page.locator('#signOutBtn')).toHaveText('Sign out');
-  page.once('dialog', d => d.dismiss());      // keep this browser's copy
+  page.on('dialog', d => d.dismiss());
   await page.locator('#signOutBtn').click();
   await expect(page).toHaveURL(/\/signed-out\.html$/);
   expect(backend.count('POST', '/auth/logout')).toBe(1);
+  expect(await page.evaluate(k => localStorage.getItem(k), SANDBOX_STATE)).toBeNull();
 });
 
 test('a guest has no Sign out button', async ({ page }) => {
