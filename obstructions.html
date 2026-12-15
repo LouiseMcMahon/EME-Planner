@@ -19,7 +19,7 @@
 </style>
 </head>
 <body>
-<div class="bar"><h1>🌳 Configure obstructions</h1><button id="syncBtn" class="syncbtn" hidden></button><button id="tourBtn" type="button" title="Take the guided tour of this page">❓ Tour</button><a class="back" href="index.html">← Planner</a></div>
+<div class="bar"><h1>🌳 Configure obstructions</h1><div class="menuwrap"><button id="menuBtn" class="linkbtn" type="button" aria-haspopup="true" aria-expanded="false" hidden>☰ Menu</button><div id="menuPanel" class="menupanel" role="menu" hidden></div></div><button id="tourBtn" type="button" title="Take the guided tour of this page">❓ Tour</button><a class="back" href="index.html">← Planner</a></div>
 <p class="who" id="who"></p>
 
 <section class="card">
@@ -96,6 +96,7 @@
   <div class="tablewrap"><table id="profTable"></table></div>
 </dialog>
 
+<script src="js/analytics.js"></script>
 <script src="js/env.js"></script>
 <script src="js/astro.js"></script>
 <script src="js/horizon.js"></script>

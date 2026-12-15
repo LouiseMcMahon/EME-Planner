@@ -7,7 +7,7 @@ const S3 = require('@aws-sdk/client-s3'), KMS = require('@aws-sdk/client-kms'), 
 const { CognitoJwtVerifier } = require('aws-jwt-verify');
 const { createDb } = require('./db/client.js'), { createSqlStore } = require('./store-sql.js'), { createAuth } = require('./auth.js');
 const { createLambdaHandler } = require('./lambda.js'), { createQrz } = require('./qrz.js'), iono = require('./iono.js');
-const A = require('./aws.js');
+const A = require('./aws.js'), { createEvents } = require('./events.js');
 
 function build() {
   const region = env.AWS_REGION, s3 = new S3.S3Client({ region });
@@ -21,6 +21,7 @@ function build() {
   const cache = A.makeJsonCache({ s3, cmds: S3, bucket: env.CACHE_BUCKET, key: 'ionosphere-cache.json' });
   return createLambdaHandler({
     auth, origin: env.APP_ORIGIN, store, iono: () => iono.get(cache),
+    events: createEvents({ db, secret: env.ORIGIN_SECRET }),       // visitor hashes are keyed with the origin secret, so only this deployment can make them
     qrz: createQrz({ url: 'https://xmldata.qrz.com/xml/current/' }),
     async deleteAccount(D) { await store.deleteUser(D.userId); await deleteCognito(D.userId); },
   });

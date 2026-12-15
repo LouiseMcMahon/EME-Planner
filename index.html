@@ -13,11 +13,13 @@
   <h1>EME Planner</h1>
   <span class="sub">Moon windows through your actual horizon, with Sun &amp; Milky Way noise</span>
   <span class="clock" id="clock"></span>
-  <a class="linkbtn" href="qsomap.html" style="margin-left:auto">🌍 QSO map</a>
-  <a class="linkbtn" id="shareLink" href="share.html">🔗 Share a sked page</a>
-  <a class="linkbtn" id="dataLink" href="data.html">ℹ Data &amp; sources</a>
-  <button id="tourBtn" class="linkbtn" type="button" title="Take the guided tour again">❓ Tour</button>
-  <button id="syncBtn" class="syncbtn" hidden></button>
+  <div class="menuwrap" style="margin-left:auto"><button id="menuBtn" class="linkbtn" type="button" aria-haspopup="true" aria-expanded="false">☰ Menu</button>
+    <div id="menuPanel" class="menupanel" role="menu" hidden>
+      <a href="qsomap.html" role="menuitem">🌍 QSO map</a>
+      <a id="shareLink" href="share.html" role="menuitem">🔗 Share a sked page</a>
+      <a id="dataLink" href="data.html" role="menuitem">ℹ Data &amp; sources</a>
+      <button id="tourBtn" type="button" role="menuitem" title="Take the guided tour again">❓ Tour</button>
+    </div></div>
 </header>
 
 <div class="layout">
@@ -219,6 +221,7 @@
 </dialog>
 <div class="tip" id="tip" hidden></div>
 
+<script src="js/analytics.js"></script>
 <script src="js/env.js"></script>
 <script src="js/astro.js"></script>
 <script src="js/echo.js"></script>

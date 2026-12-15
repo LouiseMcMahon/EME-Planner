@@ -48,6 +48,6 @@
   $('shSave').addEventListener('click', save);
   $('shStop').addEventListener('click', stop);
   $('shCopy').addEventListener('click', copy);
-  window.Sync.mountButton($('syncBtn'));
+  window.Sync.mountButton($('menuBtn'));
   init();
 })();

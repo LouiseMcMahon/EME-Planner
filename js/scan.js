@@ -319,7 +319,7 @@
       btn.disabled = true; btn.textContent = '⏳ Saving…';
       let ok = false;
       try { ok = await store.save(); } finally { btn.disabled = false; btn.textContent = label0; }
-      if (ok) { btn.textContent = '✓ Saved'; setTimeout(() => { if (!btn.disabled) btn.textContent = '💾 Save to planner'; }, 3000); }
+      if (ok) { window.EME_ENV.track('scan_saved'); btn.textContent = '✓ Saved'; setTimeout(() => { if (!btn.disabled) btn.textContent = '💾 Save to planner'; }, 3000); }
     },
     download() {
       const blob = new Blob([SL.downloadJson(store.merged())], { type: 'application/json' });
@@ -428,7 +428,7 @@
     store.fillTargets();
     setInterval(panoUi.preview, 1500);
     device.start();
-    if (window.Sync) { window.Sync.mountButton($('syncBtn')); window.Sync.start().then(r => { if (r && r.changed) location.reload(); else { device.phoneIn(); device.paint(); } }); }
+    if (window.Sync) { window.Sync.mountButton($('menuBtn')); window.Sync.start().then(r => { if (r && r.changed) location.reload(); else { device.phoneIn(); device.paint(); } }); }
     window.__scan = { scanner, st, clf, pano };
   }
   init();

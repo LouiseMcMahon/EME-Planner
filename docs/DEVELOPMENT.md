@@ -132,6 +132,12 @@ npm run test:e2e           # front-end tests in a real browser (Playwright), aga
 
 The tests never touch your real data (`data/`) or the network. `test/data/` holds NOAA's published WMM2025 test values, two real GloTEC maps (public data, saved 2026-12-12), a regional extract of the UPC-IonSAT ionosphere maps for 2-3 Jan 2015 and 25 JPL Horizons rows, used as fixtures. `node tools/persistence-check.js` re-measures how well "same time yesterday" predicts the ionosphere (it downloads about 75 MB of public NOAA maps).
 
+## Usage monitoring (hosted app)
+
+Anonymous counts, no cookies, no third party. The page sends `POST /api/event` with only an event name (`js/analytics.js` has the list and the rules for when to send: never in the sandbox, on localhost, in an automated browser or with Do Not Track). `server/events.js` turns each one into a CloudWatch metric (embedded metric format on stdout, namespace `EmePlanner/Usage`: `Events` by `Event`, and `Visitors`) and keeps a daily HMAC hash of address and browser in `visitor_days` to tell a new visitor from a repeat; the daily purge Lambda deletes hashes after two days. CloudFront forwards `CloudFront-Viewer-Address` to `/api/event` only (`infra/modules/edge`). The `<prefix>-usage` dashboard in CloudWatch (`infra/modules/monitoring`) shows visitors, events, traffic, errors and database load. Previews have no monitoring, so no dashboard.
+
+To count a new action: add its name to `EVENTS` in `js/analytics.js` (and its test), call `window.EME_ENV.track('name')` where it happens, add the name to `local.events` in the monitoring module and to `data.html` section 9. Locally the route accepts and discards counts.
+
 ## Site manager
 
 `bands.html` ("📡 All bands table…" under My antenna & radio) shows the antenna and radio settings for every band in one table (beamwidth, dish, gain, power, feed losses, noise figure, height, polarisation, pointing error). It edits the same saved settings as the planner.
@@ -158,6 +164,19 @@ The lookup runs on the backend, so your QRZ password never reaches a browser. Se
     { "username": "YOUR_QRZ_CALLSIGN", "password": "YOUR_QRZ_PASSWORD" }
 
 or set the environment variables `EME_QRZ_USER` and `EME_QRZ_PASS` before starting the server. Restart is not needed after editing the file. QRZ only returns a grid / lat-lon to accounts with an XML subscription, and applies its own daily lookup limits. Results are cached for 24 hours and only the callsign is sent to QRZ. Requires the backend: it does nothing on a static copy of the app.
+
+### How a user's QRZ login is protected (hosted app)
+
+Anyone may ask, so this is the full picture (code: `server/routes.js`, `server/store-sql.js`, `server/aws.js`, `server/qrz.js`):
+
+- **Why a password:** QRZ's callsign lookup signs in with a username and password. We have not found a lookup API key (QRZ's logbook API key is a different service); the QRZ spec page could not be fetched when this was checked, so that is **not verified**. If QRZ offers a lookup key, switch to it.
+- **Checked before it is kept:** `PUT /api/qrz/credentials` logs in to QRZ first and stores nothing if QRZ refuses it.
+- **Encrypted at rest:** the username and password are encrypted with an AWS KMS key before they reach the database (`qrz_creds.ciphertext`). The user's id is the KMS encryption context, so a login stored for one user cannot be decrypted for another. The KMS key has automatic rotation on (`infra/modules/storage`).
+- **Never returned:** the API only says whether a login is saved (`GET /api/qrz` returns `configured`). The password is never sent back to a browser, and the panel clears the password box after saving.
+- **Only used on the server, only over https:** the server decrypts it per lookup and sends it to QRZ, which takes it in the request URL, so `createQrz` refuses any QRZ address that is not https (loopback is allowed for tests). Only the callsign typed is sent to QRZ with it.
+- **Not logged:** the Lambda logs errors but never the request (`server/lambda.js`).
+- **Removable:** "Remove login" deletes the row; deleting the account deletes everything for that user.
+- **Local server:** one person's own machine; the login is in `data/qrz.json` or environment variables, never served.
 
 ## Obstruction types, foliage loss and the tag suggester
 

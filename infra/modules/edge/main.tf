@@ -1,6 +1,7 @@
 # CloudFront: one origin for the whole app, so the session cookies stay first-party and the page's "connect-src 'self'" policy holds.
 #   /*                 -> site bucket (Origin Access Control; the bucket is never public)
 #   /api/ionosphere    -> API, cached briefly (global public maps, nothing about the user)
+#   /api/event         -> API, never cached, only the headers the usage counter needs
 #   /api/*, /auth/*    -> API, never cached, all cookies and query strings passed through
 # The API behaviours appear only once api_domain is set (a later phase). The security headers match SEC in server/server.js, plus HSTS.
 terraform {
@@ -82,6 +83,24 @@ resource "aws_cloudfront_cache_policy" "ionosphere" {
   }
 }
 
+# Anonymous usage counting (POST /api/event): only the headers the counter needs are forwarded. CloudFront-Viewer-Address is how the API learns the visitor's
+# address, which is hashed with the day and a secret and never stored. No cookies and no query string reach this route.
+resource "aws_cloudfront_origin_request_policy" "event" {
+  name = "${var.name_prefix}-event"
+  cookies_config {
+    cookie_behavior = "none"
+  }
+  headers_config {
+    header_behavior = "whitelist"
+    headers {
+      items = ["CloudFront-Viewer-Address", "User-Agent", "Origin", "X-EME-Request", "Content-Type"]
+    }
+  }
+  query_strings_config {
+    query_string_behavior = "none"
+  }
+}
+
 resource "aws_cloudfront_distribution" "this" {
   enabled             = true
   comment             = "${var.name_prefix} EME planner"
@@ -136,6 +155,21 @@ resource "aws_cloudfront_distribution" "this" {
       cached_methods             = ["GET", "HEAD"]
       compress                   = true
       cache_policy_id            = aws_cloudfront_cache_policy.ionosphere.id
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.security.id
+    }
+  }
+
+  dynamic "ordered_cache_behavior" {
+    for_each = local.has_api ? [1] : []
+    content {
+      path_pattern               = "/api/event"
+      target_origin_id           = "api"
+      viewer_protocol_policy     = "https-only"
+      allowed_methods            = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = data.aws_cloudfront_cache_policy.disabled.id
+      origin_request_policy_id   = aws_cloudfront_origin_request_policy.event.id
       response_headers_policy_id = aws_cloudfront_response_headers_policy.security.id
     }
   }

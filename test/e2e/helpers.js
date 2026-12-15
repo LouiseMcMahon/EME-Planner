@@ -14,6 +14,11 @@ async function openSandbox(page, file, opts) {
   await page.evaluate(() => new Promise(r => setTimeout(r, 0))).catch(() => page.waitForFunction(() => !window.Sync || window.Sync.status !== 'unknown', null, { timeout: 5000 }));
   return errors;
 }
+// Opens the header menu (if it is closed) and clicks one of its items: menuAccount, menuSignOut, menuSignIn, or a page's own link such as tourBtn.
+async function menuItem(page, id) {
+  if (await page.locator('#menuPanel').isHidden()) await page.locator('#menuBtn').click();
+  await page.locator('#' + id).click();
+}
 // Sets a field the way a user would (type, then leave the field so the change event fires).
 async function fill(page, id, value) { await page.locator('#' + id).fill(String(value)); await page.locator('#' + id).blur(); }
 async function choose(page, id, value) { await page.locator('#' + id).selectOption(String(value)); }
@@ -124,4 +129,4 @@ const test = base.test.extend(Object.assign({}, coverage, {
     await use(backend);
   }, { auto: true }],
 }));
-module.exports = { test, flow, expect, hosted, openSandbox, fill, choose, scrubTo, noBadText, useStation };
+module.exports = { test, flow, expect, hosted, openSandbox, menuItem, fill, choose, scrubTo, noBadText, useStation };

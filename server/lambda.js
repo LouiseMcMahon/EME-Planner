@@ -4,6 +4,7 @@
  *   auth: createAuth(...) from auth.js. The user id for /api comes only from its verified session cookie; /auth/* are its sign-in routes.
  *   origin: the app's address (https://...). Every request that changes something must carry X-EME-Request: 1 and this Origin (see csrfOk in auth.js).
  *   store: createSqlStore(...)   qrz, iono: as for createApi (the ionosphere maps are public so guests can use them)
+ *   events: createEvents(...) from events.js (anonymous usage counts)
  *   deleteAccount(D): removes the signed-in user's data and sign-in account. */
 const { createApi } = require('./routes.js');
 const { csrfOk } = require('./auth.js');
@@ -40,9 +41,9 @@ function toResponse({ status, body, headers, cookies }) {
   return res;
 }
 
-function createLambdaHandler({ auth, origin, store, qrz, iono, deleteAccount }) {
+function createLambdaHandler({ auth, origin, store, qrz, iono, deleteAccount, events = null }) {
   const authorise = async req => store.dataset(await auth.sessionUser(req), req.headers['x-eme-sandbox'] === '1');
-  const api = createApi({ authorise, qrz, iono, publicIonosphere: true, ping: { auth: 'session' }, deleteAccount, takeHandoff: store.takeHandoff, findShare: store.findShare });
+  const api = createApi({ authorise, qrz, iono, publicIonosphere: true, ping: { auth: 'session' }, deleteAccount, takeHandoff: store.takeHandoff, events, findShare: store.findShare });
   const AUTH_ROUTES = { 'GET /auth/login': auth.login, 'GET /auth/callback': auth.callback, 'POST /auth/refresh': auth.refresh, 'POST /auth/logout': auth.logout, 'GET /auth/me': auth.me,
     'POST /auth/handoff/seal': auth.handoffSeal, 'POST /auth/handoff/redeem': auth.handoffRedeem };
   async function route(req) {

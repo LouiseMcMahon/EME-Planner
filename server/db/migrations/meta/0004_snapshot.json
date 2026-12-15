@@ -1,5 +1,5 @@
 {
-  "id": "3c5c800f-db34-4b8e-984f-5423c3d79a7d",
+  "id": "816e5212-031f-4fc9-80e5-20b01c9913fd",
   "prevId": "07584dfe-f368-4cd3-8e36-5daaf1afdd83",
   "version": "7",
   "dialect": "postgresql",
@@ -498,73 +498,35 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.shares": {
-      "name": "shares",
+    "public.visitor_days": {
+      "name": "visitor_days",
       "schema": "",
       "columns": {
-        "dataset_id": {
-          "name": "dataset_id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "code": {
-          "name": "code",
+        "day": {
+          "name": "day",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "label": {
-          "name": "label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bands": {
-          "name": "bands",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
+        "hash": {
+          "name": "hash",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "shares_dataset_id_datasets_id_fk": {
-          "name": "shares_dataset_id_datasets_id_fk",
-          "tableFrom": "shares",
-          "tableTo": "datasets",
-          "columnsFrom": [
-            "dataset_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "shares_code_unique": {
-          "name": "shares_code_unique",
-          "nullsNotDistinct": false,
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "visitor_days_day_hash_pk": {
+          "name": "visitor_days_day_hash_pk",
           "columns": [
-            "code"
+            "day",
+            "hash"
           ]
         }
       },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

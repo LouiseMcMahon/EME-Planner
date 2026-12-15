@@ -151,7 +151,7 @@
   async function init() {
     bind(); render();
     if (window.Sync) {
-      window.Sync.mountButton($('syncBtn'));
+      window.Sync.mountButton($('menuBtn'));
       const r = await window.Sync.start(); if (r && r.changed) { render(); }
       if (window.Sync.ready()) { try { const l = await window.Sync.scans.list(); if (l.ok && Array.isArray(l.json)) scans = l.json; } catch (e) { /* ignore */ } }
     }

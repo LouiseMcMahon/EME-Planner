@@ -65,6 +65,6 @@
   for (const id of Object.values(FIELD_IDS)) $(id).addEventListener('change', () => { remember(); later(); });
   for (const id of ['skBand', 'skMode', 'skDays', 'skTz']) $(id).addEventListener('change', later);
   $('skCopy').addEventListener('click', copy);
-  window.Sync.mountButton($('syncBtn'));
+  window.Sync.mountButton($('menuBtn'));
   init();
 })();

@@ -21,11 +21,12 @@
 </style>
 </head>
 <body>
-<div class="bar"><h1>📡 Antenna &amp; radio, all bands</h1><button id="syncBtn" class="syncbtn" hidden></button><a class="back" href="index.html">← Planner</a></div>
+<div class="bar"><h1>📡 Antenna &amp; radio, all bands</h1><div class="menuwrap"><button id="menuBtn" class="linkbtn" type="button" aria-haspopup="true" aria-expanded="false" hidden>☰ Menu</button><div id="menuPanel" class="menupanel" role="menu" hidden></div></div><a class="back" href="index.html">← Planner</a></div>
 <p class="meta">One row per band, the same settings as My antenna &amp; radio in the planner. Changes save as you leave a field and sync to the backend. A dish diameter sets that band&rsquo;s beamwidth and gain (as in the planner); overtype either if you know better.</p>
 <div class="wrap" id="table"></div>
 <div id="toast"></div>
 
+<script src="js/analytics.js"></script>
 <script src="js/env.js"></script>
 <script src="js/astro.js"></script>
 <script src="js/echo.js"></script>

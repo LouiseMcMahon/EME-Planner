@@ -27,7 +27,7 @@
 </style>
 </head>
 <body>
-<div class="bar"><h1>📍 Site manager</h1><button id="syncBtn" class="syncbtn" hidden></button><a class="back" href="index.html">← Planner</a></div>
+<div class="bar"><h1>📍 Site manager</h1><div class="menuwrap"><button id="menuBtn" class="linkbtn" type="button" aria-haspopup="true" aria-expanded="false" hidden>☰ Menu</button><div id="menuPanel" class="menupanel" role="menu" hidden></div></div><a class="back" href="index.html">← Planner</a></div>
 <p class="meta">Each site has a name, a location and its own obstruction profile. Changes save automatically and sync to the backend. Use <b>Compare sites</b> in the planner to see which is best.</p>
 
 <div class="newbox">
@@ -46,6 +46,7 @@
 <div class="meta" id="empty" hidden>No sites yet. Add one above, or save one from the planner or a live scan.</div>
 <div id="toast"></div>
 
+<script src="js/analytics.js"></script>
 <script src="js/env.js"></script>
 <script src="js/astro.js"></script>
 <script src="js/horizon.js"></script>

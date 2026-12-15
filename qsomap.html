@@ -13,7 +13,7 @@
 </style>
 </head>
 <body>
-<div class="bar"><h1>🌍 QSO map</h1><span class="hint" style="margin:0">where a station shares the Moon with you</span><button id="syncBtn" class="syncbtn" hidden></button><a class="back" href="index.html">← Planner</a></div>
+<div class="bar"><h1>🌍 QSO map</h1><span class="hint" style="margin:0">where a station shares the Moon with you</span><div class="menuwrap"><button id="menuBtn" class="linkbtn" type="button" aria-haspopup="true" aria-expanded="false" hidden>☰ Menu</button><div id="menuPanel" class="menupanel" role="menu" hidden></div></div><a class="back" href="index.html">← Planner</a></div>
 <section class="card" id="mapCard">
   <canvas id="qsomap" class="clickable"></canvas>
   <div class="hint maprd" id="mapReadout">Hover for mutual time · click to plan a sked</div>
@@ -22,6 +22,7 @@
   <div class="hint">Uses your station, band, usable-window rules, days ahead and DX min elevation from the <a href="index.html">planner</a>. <a href="data.html#qsomap">How this is calculated</a>.</div>
 </section>
 
+<script src="js/analytics.js"></script>
 <script src="js/env.js"></script>
 <script src="js/astro.js"></script>
 <script src="js/echo.js"></script>

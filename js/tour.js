@@ -18,7 +18,7 @@
     { target: '#timelineCard', title: 'Timeline', side: 'top', text: 'Every usable window over the coming days. Click a day or a time to jump to it, or pick a start date to plan further ahead.' },
     { target: '#passCard', title: 'My usable windows', side: 'top', text: 'The same windows as a table, with how long each lasts and how good the sky is.' },
     { target: '#obsLink', title: 'Describe your obstructions', side: 'bottom', text: 'The windows are only as good as your obstruction profile. Scan it with your phone camera or draw it by hand here. Scans should say when they were taken, because foliage changes the profile through the year.' },
-    { target: '#dataLink', title: 'Where the numbers come from', side: 'bottom', text: 'Every figure is explained here: its source, how it is calculated, what is assumed and what has not been verified.' },
+    { target: '#menuBtn', title: 'Menu: where the numbers come from', side: 'bottom', text: 'Data & sources explains every figure: its source, how it is calculated, what is assumed and what has not been verified. The menu also has the QSO map, this tour, and your account (callsign and QRZ login).' },
   ];
   // The tour of the obstruction page (obstructions.html). It is remembered separately from the planner tour. `scan` marks the steps that also offer
   // a button straight to the phone scan, which is the quickest way to describe your obstructions.
