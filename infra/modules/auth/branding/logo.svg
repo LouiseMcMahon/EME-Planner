@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="50" viewBox="0 0 200 50">
+  <circle cx="25" cy="25" r="18" fill="#121c30"/>
+  <path d="M25 7a18 18 0 1 0 0 36 14 14 0 1 1 0-36z" fill="#eee8c8"/>
+  <circle cx="25" cy="25" r="18" fill="none" stroke="#4aa8ff" stroke-width="2"/>
+  <text x="51" y="32" font-family="system-ui, 'Segoe UI', sans-serif" font-size="21" font-weight="600" fill="#d8dee6">EME Planner</text>
+</svg>

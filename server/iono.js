@@ -48,13 +48,21 @@ async function build() {
   maps.sort((a, b) => a.t - b.t);
   return { fetched: Date.now(), source: 'NOAA SWPC GloTEC', latest, grid: { nlon: NLON, nlat: NLAT, lon0: -177.5, dlon: 5, lat0: -88.75, dlat: 2.5 }, scale: 10, maps };
 }
+// Where the compact maps are kept between requests: { read() -> Promise<object|null>, write(object) -> Promise }.
+// fileCache is the local server's (data/ionosphere-cache.json); the hosted version keeps the same JSON as an S3 object.
+function fileCache(dir) {
+  const file = path.join(dir, 'ionosphere-cache.json');
+  return {
+    async read() { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return null; } },
+    async write(obj) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, JSON.stringify(obj)); },
+  };
+}
 let inflight = null;
-async function get(dir) {
-  const file = path.join(dir, 'ionosphere-cache.json'); let cached = null;
-  try { cached = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { /* none yet */ }
+async function get(cache) {
+  const cached = await cache.read();
   if (cached && Date.now() - cached.fetched < MAX_AGE) return cached;
   inflight = inflight || build().finally(() => { inflight = null; });
-  try { const fresh = await inflight; fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, JSON.stringify(fresh)); return fresh; }
+  try { const fresh = await inflight; await cache.write(fresh); return fresh; }
   catch (e) { if (cached) return Object.assign({}, cached, { stale: true, error: String(e.message || e) }); throw e; }
 }
-module.exports = { get, compact, build };
+module.exports = { get, fileCache, compact, build };
