@@ -220,7 +220,8 @@ resource "aws_s3_bucket_cors_configuration" "photos" {
 
 # Optional custom domain (not chosen yet): an alias record in an existing Route 53 hosted zone.
 resource "aws_route53_record" "alias" {
-  for_each = local.has_domain && var.route53_zone_id != "" ? toset(["A", "AAAA"]) : toset([])
+  # Decided from the inputs alone, not from has_domain: a new certificate is only known after apply, and for_each must be known at plan.
+  for_each = var.domain_name != "" && var.route53_zone_id != "" ? toset(["A", "AAAA"]) : toset([])
   zone_id  = var.route53_zone_id
   name     = var.domain_name
   type     = each.value
