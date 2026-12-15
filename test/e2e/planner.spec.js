@@ -253,3 +253,11 @@ test('all bands table: edit one band, it shows in the planner, and the table fol
   await expect(page.locator('#antGain')).toHaveValue('31.5');
   expect(errors).toEqual([]);
 });
+
+test('planner: the moon logo is drawn beside the title', async ({ page }) => {
+  await openSandbox(page);
+  const logo = await page.locator('.top h1').evaluate(el => { const b = getComputedStyle(el, '::before'); return { w: parseFloat(b.width), img: b.backgroundImage }; });
+  expect(logo.w).toBeGreaterThan(10);
+  expect(logo.img).toContain('data:image/svg+xml');
+  await expect(page.locator('.top h1')).toHaveText('EME Planner');
+});
