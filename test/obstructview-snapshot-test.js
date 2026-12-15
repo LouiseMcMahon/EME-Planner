@@ -3,7 +3,7 @@ const OV = require('../js/obstructview.js');
 let fail = 0;
 const check = (name, ok, extra) => { if (!ok) fail++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? ': ' + extra : '')); };
 const snap = require('./snap.js')(check);
-const O = (...o) => Object.assign({}, ...o), clone = x => JSON.parse(JSON.stringify(x));
+const clone = x => JSON.parse(JSON.stringify(x));
 const hz = (n, set) => { const h = { bin: 360 / n, el: new Array(n).fill(0) }; for (const [i, e, ty, dp, tq] of set) { h.el[i] = e; if (ty !== undefined) { h.ty = h.ty || new Array(n).fill(0); h.ty[i] = ty; } if (dp !== undefined) { h.dp = h.dp || new Array(n).fill(0); h.dp[i] = dp; } if (tq !== undefined) { h.tq = h.tq || new Array(n).fill(-1); h.tq[i] = tq; } } return h; };
 
 snap('constants and who', [OV.TYCOL, OV.TYNAME, OV.legendHtml(), OV.whoHtml(null, ''), OV.whoHtml({ name: 'Back <garden>' }, 'IO91wm&'), OV.whoHtml({ name: "O'Neil" }, '"x"')]);

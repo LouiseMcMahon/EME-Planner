@@ -14,7 +14,8 @@
     "lint:infra": "node tools/infra.js lint",
     "deploy:prod": "node tools/infra.js deploy prod",
     "db:generate": "drizzle-kit generate",
-    "test:e2e:coverage": "playwright test && node tools/e2e-coverage.js && node tools/check-flows.js"
+    "test:e2e:coverage": "playwright test && node tools/e2e-coverage.js && node tools/check-flows.js",
+    "lint:unused": "knip"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",
@@ -26,6 +27,7 @@
     "esbuild": "0.25.12",
     "eslint": "^9.39.5",
     "globals": "^17.15.0",
+    "knip": "^6.56.0",
     "pg": "8.23.1"
   },
   "dependencies": {

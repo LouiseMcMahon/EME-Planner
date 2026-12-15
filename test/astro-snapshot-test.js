@@ -18,7 +18,6 @@ snap('topocentric of fixed vectors', [[1e5, 0, 0], [0, 1e5, 0], [0, 0, 1e5], [-1
 const vs = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [1, 1, 1], [-1, 0, 0], [2, 0, 0], [0, -3, 0], [1, 1e-9, 0], [1, 0.5, 0.25], [-0.3, 0.8, 0.1]];
 snap('angle between vectors', vs.flatMap(a => vs.map(b => A.angleBetween(a, b))));
 snap('vector to right ascension and declination', vs.concat([[0, 0, -1], [-1, -1, -1], [1e5, 2e5, -3e5]]).map(A.vecToRaDec));
-const lsts = [0, 90, 180, 270, 359.9, 45.5];
 snap('horizon to equatorial', [[0, 0], [90, 30], [180, 45], [270, 60], [45, 89.9], [10, -20], [359.9, 5], [135, 0], [0, 90], [200, -89.9]].flatMap(([az, el]) => [[51.5, 0], [0, 100], [-34, 200], [89.9, 359], [-89.9, 10]].flatMap(([la, ls]) => A.horizToEq(az, el, la, ls))));
 snap('equatorial to horizon', [[0, 0], [90, 30], [180, -45], [270, 60], [359.9, 89.9], [45, -89.9], [123.4, 12.3]].flatMap(([ra, dec]) => [[51.5, 0], [0, 100], [-34, 200], [89.9, 359], [-89.9, 10]].map(([la, ls]) => A.eqToHoriz(ra, dec, la, ls))));
 const gals = [[0, 0], [0, 90], [0, -90], [180, 0], [123.4, 56.7], [359.9, 0.1], [90, 45], [270, -45], [30, 10], [300, -60]];

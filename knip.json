@@ -1,0 +1,7 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["server/lambda-*.js", "server/restore.js", "tools/*.{js,mjs}", "test/**/*.js"],
+  "project": ["server/**/*.js", "tools/**/*.{js,mjs}", "test/**/*.js", "*.js"],
+  "ignoreDependencies": ["@stryker-mutator/core", "@stryker-mutator/api", "qrcode-generator", "@aws-sdk/.*", "espree"],
+  "exclude": ["exports", "types", "nsExports", "nsTypes"]
+}
