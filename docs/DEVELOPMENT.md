@@ -158,6 +158,19 @@ The lookup runs on the backend, so your QRZ password never reaches a browser. Se
 
 or set the environment variables `EME_QRZ_USER` and `EME_QRZ_PASS` before starting the server. Restart is not needed after editing the file. QRZ only returns a grid / lat-lon to accounts with an XML subscription, and applies its own daily lookup limits. Results are cached for 24 hours and only the callsign is sent to QRZ. Requires the backend: it does nothing on a static copy of the app.
 
+### How a user's QRZ login is protected (hosted app)
+
+Anyone may ask, so this is the full picture (code: `server/routes.js`, `server/store-sql.js`, `server/aws.js`, `server/qrz.js`):
+
+- **Why a password:** QRZ's callsign lookup signs in with a username and password. We have not found a lookup API key (QRZ's logbook API key is a different service); the QRZ spec page could not be fetched when this was checked, so that is **not verified**. If QRZ offers a lookup key, switch to it.
+- **Checked before it is kept:** `PUT /api/qrz/credentials` logs in to QRZ first and stores nothing if QRZ refuses it.
+- **Encrypted at rest:** the username and password are encrypted with an AWS KMS key before they reach the database (`qrz_creds.ciphertext`). The user's id is the KMS encryption context, so a login stored for one user cannot be decrypted for another. The KMS key has automatic rotation on (`infra/modules/storage`).
+- **Never returned:** the API only says whether a login is saved (`GET /api/qrz` returns `configured`). The password is never sent back to a browser, and the panel clears the password box after saving.
+- **Only used on the server, only over https:** the server decrypts it per lookup and sends it to QRZ, which takes it in the request URL, so `createQrz` refuses any QRZ address that is not https (loopback is allowed for tests). Only the callsign typed is sent to QRZ with it.
+- **Not logged:** the Lambda logs errors but never the request (`server/lambda.js`).
+- **Removable:** "Remove login" deletes the row; deleting the account deletes everything for that user.
+- **Local server:** one person's own machine; the login is in `data/qrz.json` or environment variables, never served.
+
 ## Obstruction types, foliage loss and the tag suggester
 
 Not every obstruction blocks the Moon equally. Each direction (bin) of the obstruction profile can carry a **type**:
