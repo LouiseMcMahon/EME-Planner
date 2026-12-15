@@ -1,6 +1,8 @@
 // Layered obstructions: a solid base (wall, building, hill) under foliage. js/horizon.js, js/model.js, js/obstructview.js, js/obstructio.js.
 // Run: node test/layers-test.js
-const H = require('../js/horizon.js'), M = require('../js/model.js'), V = require('../js/obstructview.js'), IO = require('../js/obstructio.js'), F = require('../js/foliage.js');
+const H = require('../js/horizon.js'), M = require('../js/model.js'), V = require('../js/obstructview.js');
+require('../js/obstructio.js');
+const F = require('../js/foliage.js');
 let fail = 0;
 const check = (name, ok, extra) => { if (!ok) fail++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? ': ' + extra : '')); };
 const flat = (bin = 10) => H.makeHorizon(bin, 0);
