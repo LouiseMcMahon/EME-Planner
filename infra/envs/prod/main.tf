@@ -21,6 +21,7 @@ module "stack" {
   build_dir           = var.build_dir
   domain_name         = var.domain_name
   zone_name           = var.zone_name
+  send_from_domain    = true
   rate_limit_per_5min = var.rate_limit_per_5min
   db_max_capacity     = var.db_max_capacity
   alert_email         = var.alert_email

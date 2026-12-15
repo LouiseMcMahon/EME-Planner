@@ -73,6 +73,12 @@ module "github" {
   state_bucket_name     = var.state_bucket_name
 }
 
+# Email from our own domain (Cognito's sign-up and password-reset emails), shared by prod and every preview.
+module "ses" {
+  source    = "../modules/ses"
+  zone_name = var.zone_name
+}
+
 # Shared by every pull request preview, so each preview does not need its own VPC (an account may have only 5 per region).
 module "preview_network" {
   source      = "../modules/network"
@@ -96,4 +102,8 @@ variable "github_subject_prefix" {
   description = "The start of GitHub's OIDC token subject for this repository (gh api repos/<owner>/<name>/actions/oidc/customization/sub, sub_claim_prefix)."
   type        = string
   default     = "repo:LouiseMcMahon@21160245/EME-Planner@1496244096"
+}
+
+output "ses_identity_arn" {
+  value = module.ses.identity_arn
 }

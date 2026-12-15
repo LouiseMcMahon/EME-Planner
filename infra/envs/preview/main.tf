@@ -36,5 +36,6 @@ module "stack" {
   db_max_capacity     = 1
   domain_name         = "pr-${var.pr_number}.preview.${var.zone_name}"
   zone_name           = var.zone_name
+  send_from_domain    = true
   certificate_arn     = data.aws_acm_certificate.preview.arn
 }

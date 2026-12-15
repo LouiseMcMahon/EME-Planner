@@ -44,6 +44,8 @@
   const BUTTON_TEXT = { none: '', unknown: '', signin: '☁ Sign in to backend', guest: '☁ Not saved: sign in', pending: '☁ Saving…', synced: '☁ Synced',
     offline: '☁ Offline — changes queued', error: '☁ Sync error' };
   const BUTTON_HINT = { token: ' Click to sync now; shift-click to sign out.', session: ' Click for your account.', guest: ' Click to sign in or create an account.' };
+  // Whether to show a plain "Sign out" button beside the sync button: only on the hosted app, and only for someone who is signed in (not a guest).
+  const showSignOut = (status, mode) => mode === 'session' && ['pending', 'synced', 'offline', 'error'].includes(status);
   // The sync button: view = { hidden, text, className, title }. lastText is the time of the last sync, already formatted ('' when never).
   function buttonView(status, { mode, lastText, detail }) {
     const hint = status === 'guest' ? BUTTON_HINT.guest : BUTTON_HINT[mode === 'session' ? 'session' : 'token'];
@@ -56,21 +58,26 @@
     guestBanner: 'Not saved to an account: if you clear this browser, your sites and obstruction profiles are lost. Create an account to keep them.',
     guestLink: 'Sign in or create an account',
     guestDismiss: 'Hide',
-    signOutPrompt: 'Signed out. Also remove the copy of your sites and obstruction profiles kept in this browser?\n\nOK = remove it (shared computer)\nCancel = keep it here',
-    deletePrompt: 'Delete your account?\n\nThis permanently deletes your saved sites, obstruction profiles, scans, photos and QRZ login from the server. It cannot be undone. A copy kept in this browser is not touched.',
+    signOutButton: 'Sign out',
+    deletePrompt: 'Delete your account?\n\nThis permanently deletes your saved sites, obstruction profiles, scans, photos and QRZ login from the server. It cannot be undone.',
     qrzNeedBoth: 'Enter your QRZ username and password.',
     qrzSaved: 'Saved. The password is not shown again.',
     qrzRemoved: 'Removed.',
     deleteFailed: 'Could not delete the account. Nothing was changed; try again.',
   };
-  const SIGNIN_MESSAGES = { denied: 'Sign-in was cancelled.', expired: 'That sign-in took too long or was already used. Please try again.', failed: 'Sign-in did not work. Please try again.' };
-  const signinMessage = hash => { const m = /signin=(denied|expired|failed)/.exec(String(hash)); return m ? SIGNIN_MESSAGES[m[1]] : null; };
+  const SIGNIN_MESSAGES = { denied: 'Sign-in was cancelled.', expired: 'That sign-in took too long or was already used. Please try again.', failed: 'Sign-in did not work. Please try again.',
+    ended: 'You have been signed out. Sign in again to carry on.' };
+  // Someone who was signed in on this browser and no longer is (the session ran out and could not be renewed): their saved copy must go, so the page
+  // does not look as if it were still theirs. A guest, who never signed in, keeps theirs.
+  const sessionEnded = ({ mode, wasSignedIn, signedInNow }) => mode === 'session' && !!wasSignedIn && !signedInNow;
+  const signinMessage = hash => { const m = /signin=(denied|expired|failed|ended)/.exec(String(hash)); return m ? SIGNIN_MESSAGES[m[1]] : null; };
 
   const qrzStatusText = configured => (configured ? 'Your QRZ login is saved. Callsign lookups use it.' : 'No QRZ login saved. Add your own to look up callsigns.');
   const qrzFormError = (u, p) => (String(u || '').trim() && p ? null : TEXT.qrzNeedBoth);
   const failureText = (r, what) => (r && r.json && r.json.error) || what + ' (HTTP ' + (r ? r.status : '?') + ').';
 
-  const api = { modeFromPing, requestHeaders, startState, meAction, shouldRefresh, statusOn401, pullPlan, buttonView, TEXT, signinMessage, qrzStatusText, qrzFormError, failureText };
+  const api = { modeFromPing, requestHeaders, startState, meAction, shouldRefresh, statusOn401, sessionEnded, pullPlan, buttonView, showSignOut, TEXT,
+    signinMessage, qrzStatusText, qrzFormError, failureText };
   // Stryker disable next-line all: module wrapper (Node exports, browser global); both ends are exercised by the tests and the E2E suite
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AuthFlow = api;
 })(globalThis);

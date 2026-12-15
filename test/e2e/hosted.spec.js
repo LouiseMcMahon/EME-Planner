@@ -99,18 +99,38 @@ test('account panel: QRZ login is saved, checked for emptiness, and removed', fl
   await expect(page.locator('#accountPanel')).toHaveCount(0);
 });
 
-test('sign out: the cookies are cleared by the server, and this browser\'s copy is removed only if asked', flow('auth.signOut@signedIn'), async ({ page }) => {
+test('sign out: the cookies are cleared by the server, and this browser\'s copy is always removed, with no question asked', flow('auth.signOut@signedIn'), async ({ page }) => {
   const backend = await hosted(page, { me: [{ signedIn: true, email: 'amy@example.com' }], state: { rev: 1, updatedAt: 'x', data: { lat: 1.5 } } });
   await openSandbox(page);
   await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
-  let prompt = '';
-  page.once('dialog', d => { prompt = d.message(); d.accept(); });
+  let asked = false;
+  page.on('dialog', d => { asked = true; d.dismiss(); });
   await page.locator('#syncBtn').click();
   await page.locator('#acctSignOut').click();
   await expect(page).toHaveURL(/\/signed-out\.html$/);
-  expect(prompt).toContain('Also remove the copy');
+  expect(asked).toBe(false);
   expect(backend.count('POST', '/auth/logout')).toBe(1);
   expect(await page.evaluate(k => localStorage.getItem(k), SANDBOX_STATE)).toBeNull();
+});
+
+test('a Sign out button sits beside the sync button for someone signed in, and signs them out', flow('auth.signOut@signedIn'), async ({ page }) => {
+  const backend = await hosted(page, { me: [{ signedIn: true, email: 'amy@example.com' }] });
+  await openSandbox(page);
+  await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
+  await expect(page.locator('#signOutBtn')).toBeVisible();
+  await expect(page.locator('#signOutBtn')).toHaveText('Sign out');
+  page.on('dialog', d => d.dismiss());
+  await page.locator('#signOutBtn').click();
+  await expect(page).toHaveURL(/\/signed-out\.html$/);
+  expect(backend.count('POST', '/auth/logout')).toBe(1);
+  expect(await page.evaluate(k => localStorage.getItem(k), SANDBOX_STATE)).toBeNull();
+});
+
+test('a guest has no Sign out button', flow('auth.guestMode@signedOut'), async ({ page }) => {
+  await hosted(page);
+  await openSandbox(page);
+  await expect(page.locator('#syncBtn')).toHaveText('☁ Not saved: sign in');
+  await expect(page.locator('#signOutBtn')).toBeHidden();
 });
 
 test('delete my account: asks first, deletes on the server, then signs out', flow('account.delete@signedIn'), async ({ page }) => {
@@ -148,3 +168,24 @@ for (const page of ['index.html', 'bands.html', 'qsomap.html', 'sites.html', 'ob
     expect(errors).toEqual([]);
   });
 }
+
+test('when the sign-in has run out, the copy kept in this browser is removed and the page says to sign in again', flow('auth.retryAfter401@signedIn'), async ({ page }) => {
+  await hosted(page, { me: [{ signedIn: true, email: 'amy@example.com' }], state: { rev: 1, updatedAt: 'x', data: { lat: 1.5 } } });
+  await openSandbox(page);
+  await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
+  expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).lat, SANDBOX_STATE)).toBe(1.5);
+  await page.route('**/auth/me', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ signedIn: false, canRefresh: false }) }));
+  await page.reload();                                    // the session cannot be renewed any more
+  await expect(page.locator('#guestBar')).toContainText('You have been signed out');
+  await expect(page.locator('#syncBtn')).toHaveText('☁ Not saved: sign in');
+  expect(await page.evaluate(k => (JSON.parse(localStorage.getItem(k) || '{}') || {}).lat, SANDBOX_STATE)).not.toBe(1.5);
+});
+
+test('a guest who never signed in keeps their work when the page is reloaded', flow('auth.guestMode@signedOut'), async ({ page }) => {
+  await hosted(page);
+  await openSandbox(page);
+  await page.evaluate(k => localStorage.setItem(k, JSON.stringify({ lat: 2.5 })), SANDBOX_STATE);
+  await page.reload();
+  await expect(page.locator('#syncBtn')).toHaveText('☁ Not saved: sign in');
+  expect(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).lat, SANDBOX_STATE)).toBe(2.5);
+});

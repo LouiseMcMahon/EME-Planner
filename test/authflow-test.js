@@ -55,16 +55,29 @@ eq('button: the title says when it last synced and any detail', [S('synced', { l
   ['Last synced 1/2/2026, 10:00:00. Click to sync now; shift-click to sign out.', ' HTTP 500 Click to sync now; shift-click to sign out.', 'Last synced now. x Click for your account.']);
 eq('button: an unknown status shows nothing', S('weird').text, '');
 
+// ---- the sign-out button ----
+const statuses = ['none', 'unknown', 'signin', 'guest', 'pending', 'synced', 'offline', 'error'];
+eq('sign-out button: shown on the hosted app for a signed-in person, in every state they can be in', statuses.map(x => AF.showSignOut(x, 'session')), [false, false, false, false, true, true, true, true]);
+eq('sign-out button: never for a guest, and never on the local server (it has its own sign-out)', [AF.showSignOut('guest', 'session'), ...statuses.map(x => AF.showSignOut(x, 'token')), AF.showSignOut('synced', undefined)], [false, ...statuses.map(() => false), false]);
+
 // ---- wording ----
 eq('texts', AF.TEXT, {
   guestBanner: 'Not saved to an account: if you clear this browser, your sites and obstruction profiles are lost. Create an account to keep them.',
   guestLink: 'Sign in or create an account', guestDismiss: 'Hide',
-  signOutPrompt: 'Signed out. Also remove the copy of your sites and obstruction profiles kept in this browser?\n\nOK = remove it (shared computer)\nCancel = keep it here',
-  deletePrompt: 'Delete your account?\n\nThis permanently deletes your saved sites, obstruction profiles, scans, photos and QRZ login from the server. It cannot be undone. A copy kept in this browser is not touched.',
+  signOutButton: 'Sign out',
+  deletePrompt: 'Delete your account?\n\nThis permanently deletes your saved sites, obstruction profiles, scans, photos and QRZ login from the server. It cannot be undone.',
   qrzNeedBoth: 'Enter your QRZ username and password.', qrzSaved: 'Saved. The password is not shown again.', qrzRemoved: 'Removed.',
   deleteFailed: 'Could not delete the account. Nothing was changed; try again.' });
 eq('sign-in messages', [AF.signinMessage('#signin=denied'), AF.signinMessage('#signin=expired'), AF.signinMessage('#signin=failed'), AF.signinMessage('#signin=other'), AF.signinMessage(''), AF.signinMessage(undefined), AF.signinMessage('#x')],
   ['Sign-in was cancelled.', 'That sign-in took too long or was already used. Please try again.', 'Sign-in did not work. Please try again.', null, null, null, null]);
+eq('after the sign-in has ended, a message says what was removed and what to do', AF.signinMessage('#signin=ended'),
+  'You have been signed out. Sign in again to carry on.');
+eq('session ended: only for someone who was signed in on this hosted app and no longer is', [
+  AF.sessionEnded({ mode: 'session', wasSignedIn: '1', signedInNow: false }),   // expired: remove the copy
+  AF.sessionEnded({ mode: 'session', wasSignedIn: '1', signedInNow: true }),    // still signed in
+  AF.sessionEnded({ mode: 'session', wasSignedIn: null, signedInNow: false }),  // a guest keeps their work
+  AF.sessionEnded({ mode: 'token', wasSignedIn: '1', signedInNow: false }),     // the local server has its own token
+  AF.sessionEnded({ mode: 'none', wasSignedIn: '1', signedInNow: false })], [true, false, false, false, false]);
 eq('QRZ status wording', [AF.qrzStatusText(true), AF.qrzStatusText(false)], ['Your QRZ login is saved. Callsign lookups use it.', 'No QRZ login saved. Add your own to look up callsigns.']);
 eq('QRZ form: both fields needed, spaces alone do not count', [AF.qrzFormError('ann', 'pw'), AF.qrzFormError('', 'pw'), AF.qrzFormError('  ', 'pw'), AF.qrzFormError('ann', ''), AF.qrzFormError(null, null), AF.qrzFormError(undefined, 'p')],
   [null, AF.TEXT.qrzNeedBoth, AF.TEXT.qrzNeedBoth, AF.TEXT.qrzNeedBoth, AF.TEXT.qrzNeedBoth, AF.TEXT.qrzNeedBoth]);

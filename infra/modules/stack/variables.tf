@@ -63,3 +63,9 @@ variable "certificate_arn" {
   type        = string
   default     = ""
 }
+
+variable "send_from_domain" {
+  description = "Send the sign-in emails from the domain's own verified SES identity (made in the bootstrap) instead of Cognito's anonymous sender."
+  type        = bool
+  default     = false
+}

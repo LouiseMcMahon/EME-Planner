@@ -20,7 +20,7 @@ resource "aws_cognito_user_pool" "this" {
   }
 
   password_policy {
-    minimum_length                   = 12
+    minimum_length                   = 8
     require_lowercase                = true
     require_uppercase                = true
     require_numbers                  = true
@@ -45,6 +45,20 @@ resource "aws_cognito_user_pool" "this" {
 
   admin_create_user_config {
     allow_admin_create_user_only = false
+  }
+
+  # Our own sender when there is a verified SES identity, otherwise Cognito's default.
+  email_configuration {
+    email_sending_account = var.ses_identity_arn == "" ? "COGNITO_DEFAULT" : "DEVELOPER"
+    source_arn            = var.ses_identity_arn == "" ? null : var.ses_identity_arn
+    from_email_address    = var.ses_identity_arn == "" ? null : var.from_email
+  }
+
+  # The emails say plainly that they are from EME Planner and what to do with the code.
+  verification_message_template {
+    default_email_option = "CONFIRM_WITH_CODE"
+    email_subject        = "EME Planner: your verification code"
+    email_message        = "Your EME Planner verification code is {####}\n\nEnter it on the sign-up page to finish creating your account. If you did not ask for this, ignore this email and nothing will happen.\n\nEME Planner: Moon windows for your station."
   }
 
   lifecycle {
@@ -93,10 +107,32 @@ resource "aws_cognito_user_pool_client" "this" {
   }
 }
 
+# The sign-in pages in the app's own look (dark, the same colours and logo), so they do not feel like a different site. The settings were made from
+# Cognito's own defaults with the app's palette (style.css) applied; the logo and favicon are in branding/.
 resource "aws_cognito_managed_login_branding" "this" {
-  client_id                   = aws_cognito_user_pool_client.this.id
-  user_pool_id                = aws_cognito_user_pool.this.id
-  use_cognito_provided_values = true
+  client_id    = aws_cognito_user_pool_client.this.id
+  user_pool_id = aws_cognito_user_pool.this.id
+  settings     = file("${path.module}/branding/settings.json")
+
+  dynamic "asset" {
+    for_each = ["DARK", "LIGHT"]
+    content {
+      category   = "PAGE_HEADER_LOGO"
+      color_mode = asset.value
+      extension  = "SVG"
+      bytes      = filebase64("${path.module}/branding/logo.svg")
+    }
+  }
+
+  dynamic "asset" {
+    for_each = ["DARK", "LIGHT"]
+    content {
+      category   = "FAVICON_ICO"
+      color_mode = asset.value
+      extension  = "ICO"
+      bytes      = filebase64("${path.module}/branding/favicon.ico")
+    }
+  }
 }
 
 # The auth Lambda's own secret: the client secret, and the key that encrypts the refresh-token cookie (32 random bytes).
