@@ -63,6 +63,8 @@
     dayStart: (t, tz) => Math.floor((t + time.offset(tz)) / DAY) * DAY - time.offset(tz),
     hhmm(t, tz) { const d = new Date(t + time.offset(tz)); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); },
     date(t, tz) { const d = new Date(t + time.offset(tz)); return DOW[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MON[d.getUTCMonth()]; },
+    // A day with its year, for the start-date button: 'Sat 20 Mar 2027'.
+    dateYear: (t, tz) => time.date(t, tz) + ' ' + new Date(t + time.offset(tz)).getUTCFullYear(),
     label: tz => (tz === 'utc' ? 'UTC' : 'local'),
     // A day as 'YYYY-MM-DD' (what a date input shows), in the chosen zone.
     isoDate(t, tz) { const d = new Date(t + time.offset(tz)); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); },

@@ -44,8 +44,10 @@ process.env.TZ = 'Asia/Kolkata';
 check('local zone: offset, day start at local midnight, time and date', AS.time.offset('local') === 19800000 && AS.time.dayStart(t, 'local') === Date.UTC(2026, 11, 11, 18, 30) && AS.time.dayStart(Date.UTC(2026, 11, 12, 20), 'local') === Date.UTC(2026, 11, 12, 18, 30)
   && AS.time.hhmm(t, 'local') === '19:15' && AS.time.date(Date.UTC(2026, 11, 12, 20), 'local') === 'Sun 13 Dec' && AS.time.date(Date.UTC(2026, 11, 12, 20), 'utc') === 'Sat 12 Dec');
 check('local zone: a typed day starts at local midnight and is shown the same way', AS.time.parseDay('2026-12-13', 'local') === Date.UTC(2026, 11, 12, 18, 30) && AS.time.isoDate(Date.UTC(2026, 11, 12, 20), 'local') === '2026-12-13' && AS.time.isoDate(Date.UTC(2026, 11, 12, 20), 'utc') === '2026-12-12');
+check('local zone: dateYear rolls the year at local midnight', AS.time.dateYear(Date.UTC(2026, 11, 31, 20), 'local') === 'Fri 1 Jan 2027' && AS.time.dateYear(Date.UTC(2026, 11, 31, 20), 'utc') === 'Thu 31 Dec 2026');
 process.env.TZ = 'UTC';
 check('time of day is zero padded', AS.time.hhmm(Date.UTC(2026, 0, 1, 3, 5), 'utc') === '03:05');
+check('dateYear: the date with its year, in the chosen zone', AS.time.dateYear(Date.UTC(2027, 2, 20, 12), 'utc') === 'Sat 20 Mar 2027' && AS.time.dateYear(Date.UTC(2026, 11, 31, 23), 'utc') === 'Thu 31 Dec 2026');
 check('isoDate: zero padded year-month-day', AS.time.isoDate(Date.UTC(2026, 0, 5, 23, 59), 'utc') === '2026-01-05' && AS.time.isoDate(Date.UTC(2026, 11, 31), 'utc') === '2026-12-31');
 check('parseDay: a real day gives its start, anything else gives nothing', AS.time.parseDay('2027-03-04', 'utc') === Date.UTC(2027, 2, 4)
   && ['', undefined, null, '2027-3-4', '2027-02-30', '2027-13-01', 'x2027-03-04', '2027-03-04x', '2027-03-04 '].every(s => AS.time.parseDay(s, 'utc') === undefined));

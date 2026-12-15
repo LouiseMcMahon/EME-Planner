@@ -9,6 +9,9 @@
   const S = AS.fromSaved((() => { try { return JSON.parse(savedRaw || 'null'); } catch (e) { return null; } })());
   const run = { samples: [], passes: [], mutuals: [], startMs: 0, scrubT: Date.now() };
   const ion = { io: null, busy: false, msg: '' };
+  // The start-date calendar (flatpickr, vendored in js/vendor/): it works in plain 'YYYY-MM-DD' days, which are the days of the chosen time zone.
+  const startPicker = window.flatpickr($('startDate'), { disableMobile: true, dateFormat: 'Y-m-d', locale: { firstDayOfWeek: 1 }, positionElement: $('startBtn'),
+    onChange: (dates, str) => { S.startDate = str; save(); run.scrubT = 0; recompute(); } });
   const save = () => {
     AS.syncSite(S);
     try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
@@ -115,7 +118,9 @@
     day() {
       $('skyDay').textContent = '— ' + fmtD(run.startMs + selDay() * DAY);
       $('scrub').value = Math.round(dayMin());
-      $('startDate').min = T.isoDate(T.dayStart(Date.now(), S.tz), S.tz); $('startDate').value = T.isoDate(run.startMs, S.tz);
+      const today = T.dayStart(Date.now(), S.tz);
+      startPicker.set('minDate', T.isoDate(today, S.tz)); startPicker.set('maxDate', T.isoDate(today + AS.MAX_AHEAD * DAY, S.tz)); startPicker.setDate(T.isoDate(run.startMs, S.tz), false);
+      $('startBtn').textContent = '📅 ' + T.dateYear(run.startMs, S.tz);
     },
     all() {
       this.fields(); this.lists(); this.now(); this.day(); chart.all();
@@ -163,8 +168,7 @@
       for (const [id, key, after] of [['minEl', 'minEl'], ['margin', 'margin'], ['sunKeep', 'sunKeep', settings.sunKeep], ['dxMinEl', 'dxMinEl'], ['maxLoss', 'maxLoss'], ['beam', 'beam', settings.beamSet]]) $(id).addEventListener('change', settings.num(id, key, after));
       wire([['dish', 'change', settings.dish], ['season', 'change', settings.text('season', 'season')], ['days', 'change', settings.count('days', 'days')], ['tz', 'change', settings.text('tz', 'tz')],
         ['lat', 'change', () => settings.pick({ id: 'lat', k: 'lat' }, AS.clean.latitude)], ['lon', 'change', () => settings.pick({ id: 'lon', k: 'lon' }, AS.clean.longitude)],
-        ['loc', 'change', settings.loc], ['band', 'change', settings.band], ['nowBtn', 'click', settings.today], ['startToday', 'click', settings.today],
-        ['startDate', 'change', () => { S.startDate = $('startDate').value; save(); run.scrubT = 0; recompute(); }]]);
+        ['loc', 'change', settings.loc], ['band', 'change', settings.band], ['nowBtn', 'click', settings.today], ['startToday', 'click', settings.today], ['startBtn', 'click', () => startPicker.open()]]);
     },
   };
 

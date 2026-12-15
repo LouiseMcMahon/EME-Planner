@@ -170,22 +170,30 @@ test('moving through time: timeline click, window row click, slider and sky read
   expect(errors).toEqual([]);
 });
 
-test('timeline calendar: start on a future date, and back to today', flow('planner.timeNav'), async ({ page }) => {
+test('timeline calendar: a button opens a calendar, pick a future day, and back to today', flow('planner.timeNav'), async ({ page }) => {
   const errors = await openSandbox(page);
-  const input = page.locator('#startDate'), today = await input.inputValue();
-  expect(today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  expect(await input.getAttribute('min')).toBe(today);
-  const future = String(+today.slice(0, 4) + 1) + today.slice(4);
-  await input.fill(future);
-  await expect(input).toHaveValue(future);
-  await expect(page.locator('#atTime')).not.toHaveText('');
+  const btn = page.locator('#startBtn'), cal = page.locator('.flatpickr-calendar.open'), startDate = () => page.evaluate(() => window.__eme.state.startDate);
+  const today = await btn.innerText();
+  expect(today).toMatch(/\d{4}$/);
+  expect(await startDate()).toBe('');
+  await btn.click();
+  await expect(cal).toBeVisible();
+  await cal.locator('.flatpickr-next-month').click();
+  await cal.locator('.dayContainer .flatpickr-day:not(.prevMonthDay):not(.nextMonthDay)').filter({ hasText: /^15$/ }).click();
+  await expect(cal).toHaveCount(0);
+  await expect(btn).not.toHaveText(today);
+  await expect(btn).toContainText(' 15 ');
+  expect(await startDate()).toMatch(/^\d{4}-\d{2}-15$/);
+  await expect(page.locator('#startDate')).toHaveValue(/^\d{4}-\d{2}-15$/);
   const future0 = await page.locator('#skyDay').innerText();
   await page.locator('#startToday').click();
-  await expect(input).toHaveValue(today);
+  await expect(btn).toHaveText(today);
+  expect(await startDate()).toBe('');
   await expect(page.locator('#skyDay')).not.toHaveText(future0);
-  await input.fill(future);
+  await btn.click(); await cal.locator('.flatpickr-next-month').click();
+  await cal.locator('.dayContainer .flatpickr-day:not(.prevMonthDay):not(.nextMonthDay)').filter({ hasText: /^15$/ }).click();
   await page.locator('#nowBtn').click();
-  await expect(input).toHaveValue(today);
+  await expect(btn).toHaveText(today);
   expect(errors).toEqual([]);
 });
 
