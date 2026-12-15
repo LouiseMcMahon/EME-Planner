@@ -1,0 +1,185 @@
+{
+ "note": "Every user flow and the sign-in states it must be proved in. A test says which it proves with flow('id@state'). tools/check-flows.js fails when a pair has no passing test or a test cites an unknown one. Add the flow here in the same change that adds the feature.",
+ "flows": [
+  {
+   "id": "pages.load",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "data.page",
+   "states": ["signedOut"]
+  },
+  {
+   "id": "data.links",
+   "states": ["signedOut"]
+  },
+  {
+   "id": "planner.load",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "planner.location",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "planner.linkBudget",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "planner.bandModes",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "planner.settings",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "planner.ground",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "planner.weather",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "planner.dxStations",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "planner.polarisation",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "planner.mutual",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "planner.timeNav",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "planner.windows",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "planner.siteProfiles",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "planner.faraday",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "bands.table",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "qsomap.view",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "obstructions.edit",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "obstructions.dialogs",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "obstructions.foliageBase",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "sites.manage",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "sites.editMap",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "scan.readouts",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "scan.calibrate",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "scan.save",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "auth.guestMode",
+   "states": ["signedOut"]
+  },
+  {
+   "id": "auth.guestBanner",
+   "states": ["signedOut"]
+  },
+  {
+   "id": "auth.signinFailed",
+   "states": ["signedOut"]
+  },
+  {
+   "id": "auth.firstSignin",
+   "states": ["signedIn"]
+  },
+  {
+   "id": "auth.loadAccount",
+   "states": ["signedIn"]
+  },
+  {
+   "id": "auth.silentRefresh",
+   "states": ["signedIn"]
+  },
+  {
+   "id": "auth.retryAfter401",
+   "states": ["signedIn"]
+  },
+  {
+   "id": "auth.signOut",
+   "states": ["signedIn"]
+  },
+  {
+   "id": "account.qrz",
+   "states": ["signedIn"]
+  },
+  {
+   "id": "account.delete",
+   "states": ["signedIn"]
+  },
+  {
+   "id": "sync.noBackend",
+   "states": ["signedOut"]
+  },
+  {
+   "id": "sync.offline",
+   "states": ["signedIn"]
+  },
+  {
+   "id": "sync.error",
+   "states": ["signedIn"]
+  },
+  {
+   "id": "sync.conflictKeepLocal",
+   "states": ["signedIn"]
+  },
+  {
+   "id": "sync.conflictTakeServer",
+   "states": ["signedIn"]
+  },
+  {
+   "id": "token.signIn",
+   "states": ["signedIn"]
+  },
+  {
+   "id": "token.badToken",
+   "states": ["signedOut"]
+  },
+  {
+   "id": "token.signOut",
+   "states": ["signedIn"]
+  }
+ ]
+}

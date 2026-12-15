@@ -1,5 +1,9 @@
 # EME Planner
 
+[![CI](https://github.com/LouiseMcMahon/EME-Planner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LouiseMcMahon/EME-Planner/actions/workflows/ci.yml?query=branch%3Amain)
+[![Test coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fgist.githubusercontent.com%2FLouiseMcMahon%2FGIST_ID%2Fraw%2Fcoverage.json)](docs/DEVELOPMENT.md)
+[![Mutation score](https://img.shields.io/endpoint?url=https%3A%2F%2Fgist.githubusercontent.com%2FLouiseMcMahon%2FGIST_ID%2Fraw%2Fmutation.json)](docs/DEVELOPMENT.md)
+
 **Work out when the Moon is really usable from your own garden, not from an imaginary flat horizon.**
 
 Moonbounce (EME) needs the Moon to be above whatever is around your antenna: the house, the hedge, the neighbour's shed. A normal Moon calculator only knows about a perfectly flat horizon. EME Planner lets you describe your actual obstructions, then tells you when the Moon is clear of them, how noisy the sky will be behind it, whether the Sun is out of the way, and when you can share the Moon with another station to arrange a sked.

@@ -1,11 +1,9 @@
 // The hosted app's two ways of being used, against a FAKE hosted backend (the browser's network calls are answered by the test, so nothing leaves the machine):
 // as a guest (everything stays in this browser) and signed in (saved to the account). Always in sandbox mode, like the other E2E tests.
-const { test, expect } = require('@playwright/test');
-const { openSandbox, useStation } = require('./helpers.js');
-const { hosted } = require('./helpers.js');
+const { test, expect, flow, openSandbox, useStation, hosted } = require('./helpers');
 const SANDBOX_STATE = 'eme-planner-v1-sandbox';
 
-test('guest: the whole planner works, nothing is sent to the server, and a banner says it is not saved', async ({ page }) => {
+test('guest: the whole planner works, nothing is sent to the server, and a banner says it is not saved', flow('auth.guestMode@signedOut', 'planner.settings@signedOut'), async ({ page }) => {
   const backend = await hosted(page);
   const errors = await openSandbox(page);
   await expect(page.locator('#guestBar')).toContainText('Not saved to an account');
@@ -18,7 +16,7 @@ test('guest: the whole planner works, nothing is sent to the server, and a banne
   expect(errors).toEqual([]);
 });
 
-test('guest: the banner can be hidden for the session, and the button goes to sign-in', async ({ page }) => {
+test('guest: the banner can be hidden for the session, and the button goes to sign-in', flow('auth.guestBanner@signedOut'), async ({ page }) => {
   await hosted(page);
   await openSandbox(page);
   await page.locator('#guestHide').click();
@@ -30,14 +28,14 @@ test('guest: the banner can be hidden for the session, and the button goes to si
   await expect(page).toHaveURL(/\/auth\/login$/);
 });
 
-test('guest: coming back from a failed sign-in explains what happened', async ({ page }) => {
+test('guest: coming back from a failed sign-in explains what happened', flow('auth.signinFailed@signedOut'), async ({ page }) => {
   await hosted(page);
   await page.goto('/index.html?sandbox=1#signin=failed');
   await expect(page.locator('#guestBar')).toContainText('Sign-in did not work. Please try again.');
   expect(page.url()).not.toContain('signin=');
 });
 
-test('signing in with work already done as a guest keeps that work: it becomes the account\'s first save', async ({ page }) => {
+test('signing in with work already done as a guest keeps that work: it becomes the account\'s first save', flow('auth.firstSignin@signedIn'), async ({ page }) => {
   await page.addInitScript(k => { if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ lat: 48.25, lon: 11.5 })); }, SANDBOX_STATE);
   const backend = await hosted(page, { me: [{ signedIn: true, email: 'amy@example.com' }] });
   const errors = await openSandbox(page);
@@ -53,7 +51,7 @@ test('signing in with work already done as a guest keeps that work: it becomes t
   expect(errors).toEqual([]);
 });
 
-test('signed in: the account\'s saved state is loaded on a new browser', async ({ page }) => {
+test('signed in: the account\'s saved state is loaded on a new browser', flow('auth.loadAccount@signedIn'), async ({ page }) => {
   await hosted(page, { me: [{ signedIn: true, email: 'amy@example.com' }], state: { rev: 5, updatedAt: 'x', data: { lat: 10.5, lon: 20.5 } } });
   await openSandbox(page);
   await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
@@ -61,7 +59,7 @@ test('signed in: the account\'s saved state is loaded on a new browser', async (
   await expect.poll(() => page.evaluate(k => JSON.parse(localStorage.getItem(k) || '{}').lat, SANDBOX_STATE).catch(() => null)).toBe(10.5);
 });
 
-test('an expired access cookie is renewed quietly, once, without signing the user out', async ({ page }) => {
+test('an expired access cookie is renewed quietly, once, without signing the user out', flow('auth.silentRefresh@signedIn'), async ({ page }) => {
   const backend = await hosted(page, { me: [{ signedIn: false, canRefresh: true }, { signedIn: true, email: 'amy@example.com' }] });
   await openSandbox(page);
   await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
@@ -70,7 +68,7 @@ test('an expired access cookie is renewed quietly, once, without signing the use
   await expect(page.locator('#guestBar')).toHaveCount(0);
 });
 
-test('a request refused mid-session renews the session and tries again', async ({ page }) => {
+test('a request refused mid-session renews the session and tries again', flow('auth.retryAfter401@signedIn'), async ({ page }) => {
   const backend = await hosted(page, { me: [{ signedIn: true, email: 'amy@example.com' }], stateFirst401: true });
   await openSandbox(page);
   await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
@@ -78,7 +76,7 @@ test('a request refused mid-session renews the session and tries again', async (
   expect(backend.count('GET', '/api/state')).toBe(2);
 });
 
-test('account panel: QRZ login is saved, checked for emptiness, and removed', async ({ page }) => {
+test('account panel: QRZ login is saved, checked for emptiness, and removed', flow('account.qrz@signedIn'), async ({ page }) => {
   const backend = await hosted(page, { me: [{ signedIn: true, email: 'amy@example.com' }] });
   await openSandbox(page);
   await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
@@ -101,7 +99,7 @@ test('account panel: QRZ login is saved, checked for emptiness, and removed', as
   await expect(page.locator('#accountPanel')).toHaveCount(0);
 });
 
-test('sign out: the cookies are cleared by the server, and this browser\'s copy is always removed, with no question asked', async ({ page }) => {
+test('sign out: the cookies are cleared by the server, and this browser\'s copy is always removed, with no question asked', flow('auth.signOut@signedIn'), async ({ page }) => {
   const backend = await hosted(page, { me: [{ signedIn: true, email: 'amy@example.com' }], state: { rev: 1, updatedAt: 'x', data: { lat: 1.5 } } });
   await openSandbox(page);
   await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
@@ -115,7 +113,7 @@ test('sign out: the cookies are cleared by the server, and this browser\'s copy 
   expect(await page.evaluate(k => localStorage.getItem(k), SANDBOX_STATE)).toBeNull();
 });
 
-test('a Sign out button sits beside the sync button for someone signed in, and signs them out', async ({ page }) => {
+test('a Sign out button sits beside the sync button for someone signed in, and signs them out', flow('auth.signOut@signedIn'), async ({ page }) => {
   const backend = await hosted(page, { me: [{ signedIn: true, email: 'amy@example.com' }] });
   await openSandbox(page);
   await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
@@ -128,14 +126,14 @@ test('a Sign out button sits beside the sync button for someone signed in, and s
   expect(await page.evaluate(k => localStorage.getItem(k), SANDBOX_STATE)).toBeNull();
 });
 
-test('a guest has no Sign out button', async ({ page }) => {
+test('a guest has no Sign out button', flow('auth.guestMode@signedOut'), async ({ page }) => {
   await hosted(page);
   await openSandbox(page);
   await expect(page.locator('#syncBtn')).toHaveText('☁ Not saved: sign in');
   await expect(page.locator('#signOutBtn')).toBeHidden();
 });
 
-test('delete my account: asks first, deletes on the server, then signs out', async ({ page }) => {
+test('delete my account: asks first, deletes on the server, then signs out', flow('account.delete@signedIn'), async ({ page }) => {
   const backend = await hosted(page, { me: [{ signedIn: true, email: 'amy@example.com' }] });
   await openSandbox(page);
   await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
@@ -153,7 +151,7 @@ test('delete my account: asks first, deletes on the server, then signs out', asy
   expect(backend.count('POST', '/auth/logout')).toBe(1);
 });
 
-test('guests still get the ionosphere maps for the Faraday estimate', async ({ page }) => {
+test('guests still get the ionosphere maps for the Faraday estimate', flow('planner.faraday@signedOut'), async ({ page }) => {
   const backend = await hosted(page);
   await openSandbox(page);
   await useStation(page, 432);
@@ -162,7 +160,7 @@ test('guests still get the ionosphere maps for the Faraday estimate', async ({ p
 });
 
 for (const page of ['index.html', 'bands.html', 'qsomap.html', 'sites.html', 'obstructions.html', 'scan.html']) {
-  test('hosted: ' + page + ' loads as a guest, with the sync button and banner and no errors', async ({ page: pg }) => {
+  test('hosted: ' + page + ' loads as a guest, with the sync button and banner and no errors', flow('pages.load@signedOut'), async ({ page: pg }) => {
     await hosted(pg);
     const errors = await openSandbox(pg, page);
     await expect(pg.locator('#syncBtn')).toHaveText('☁ Not saved: sign in');
@@ -171,7 +169,7 @@ for (const page of ['index.html', 'bands.html', 'qsomap.html', 'sites.html', 'ob
   });
 }
 
-test('when the sign-in has run out, the copy kept in this browser is removed and the page says to sign in again', async ({ page }) => {
+test('when the sign-in has run out, the copy kept in this browser is removed and the page says to sign in again', flow('auth.retryAfter401@signedIn'), async ({ page }) => {
   await hosted(page, { me: [{ signedIn: true, email: 'amy@example.com' }], state: { rev: 1, updatedAt: 'x', data: { lat: 1.5 } } });
   await openSandbox(page);
   await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
@@ -183,7 +181,7 @@ test('when the sign-in has run out, the copy kept in this browser is removed and
   expect(await page.evaluate(k => (JSON.parse(localStorage.getItem(k) || '{}') || {}).lat, SANDBOX_STATE)).not.toBe(1.5);
 });
 
-test('a guest who never signed in keeps their work when the page is reloaded', async ({ page }) => {
+test('a guest who never signed in keeps their work when the page is reloaded', flow('auth.guestMode@signedOut'), async ({ page }) => {
   await hosted(page);
   await openSandbox(page);
   await page.evaluate(k => localStorage.setItem(k, JSON.stringify({ lat: 2.5 })), SANDBOX_STATE);
