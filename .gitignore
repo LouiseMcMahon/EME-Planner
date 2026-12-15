@@ -7,3 +7,14 @@ reports/
 /data/
 .stryker-run-*.json
 .stryker-tmp-*/
+
+# Terraform working files and state (state lives in S3; the lock file .terraform.lock.hcl is committed)
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+dist/
+
+# Terraform plan files can hold state (never commit them)
+tfplan
+*.tfplan
