@@ -75,4 +75,11 @@ const handoffs = pgTable('handoffs', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 });
 
-module.exports = { users, datasets, state, stateBackup, scans, photos, qrzCreds, handoffs };
+// Anonymous visitor counting: one row per visitor per day, a keyed hash of address and browser that cannot be turned back into either (server/events.js).
+// Only used to tell a first visit today from a repeat; deleted after two days. Not linked to users.
+const visitorDays = pgTable('visitor_days', {
+  day: text('day').notNull(),
+  hash: text('hash').notNull(),
+}, t => [primaryKey({ columns: [t.day, t.hash] })]);
+
+module.exports = { users, datasets, state, stateBackup, scans, photos, qrzCreds, handoffs, visitorDays };

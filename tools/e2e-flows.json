@@ -3,147 +3,244 @@
  "flows": [
   {
    "id": "pages.load",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "data.page",
-   "states": ["signedOut"]
+   "states": [
+    "signedOut"
+   ]
   },
   {
    "id": "data.links",
-   "states": ["signedOut"]
+   "states": [
+    "signedOut"
+   ]
   },
   {
    "id": "planner.load",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "planner.location",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "planner.linkBudget",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "planner.bandModes",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "planner.settings",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "planner.ground",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "planner.weather",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "planner.dxStations",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "planner.polarisation",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "planner.mutual",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "planner.timeNav",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "planner.windows",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "planner.siteProfiles",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "planner.faraday",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "bands.table",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "qsomap.view",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "obstructions.edit",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "obstructions.dialogs",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "obstructions.foliageBase",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "sites.manage",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "sites.editMap",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "scan.readouts",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "scan.calibrate",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "scan.save",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "auth.guestMode",
-   "states": ["signedOut"]
+   "states": [
+    "signedOut"
+   ]
   },
   {
    "id": "auth.guestBanner",
-   "states": ["signedOut"]
+   "states": [
+    "signedOut"
+   ]
   },
   {
    "id": "auth.signinFailed",
-   "states": ["signedOut"]
+   "states": [
+    "signedOut"
+   ]
   },
   {
    "id": "auth.firstSignin",
-   "states": ["signedIn"]
+   "states": [
+    "signedIn"
+   ]
   },
   {
    "id": "auth.loadAccount",
-   "states": ["signedIn"]
+   "states": [
+    "signedIn"
+   ]
   },
   {
    "id": "auth.silentRefresh",
-   "states": ["signedIn"]
+   "states": [
+    "signedIn"
+   ]
   },
   {
    "id": "auth.retryAfter401",
-   "states": ["signedIn"]
+   "states": [
+    "signedIn"
+   ]
   },
   {
    "id": "auth.signOut",
-   "states": ["signedIn"]
+   "states": [
+    "signedIn"
+   ]
   },
   {
    "id": "account.qrz",
-   "states": ["signedIn"]
+   "states": [
+    "signedIn"
+   ]
   },
   {
    "id": "menu.open",
@@ -155,51 +252,84 @@
   },
   {
    "id": "account.delete",
-   "states": ["signedIn"]
+   "states": [
+    "signedIn"
+   ]
   },
   {
    "id": "sync.noBackend",
-   "states": ["signedOut"]
+   "states": [
+    "signedOut"
+   ]
   },
   {
    "id": "sync.offline",
-   "states": ["signedIn"]
+   "states": [
+    "signedIn"
+   ]
   },
   {
    "id": "sync.error",
-   "states": ["signedIn"]
+   "states": [
+    "signedIn"
+   ]
   },
   {
    "id": "sync.conflictKeepLocal",
-   "states": ["signedIn"]
+   "states": [
+    "signedIn"
+   ]
   },
   {
    "id": "sync.conflictTakeServer",
-   "states": ["signedIn"]
+   "states": [
+    "signedIn"
+   ]
   },
   {
    "id": "token.signIn",
-   "states": ["signedIn"]
+   "states": [
+    "signedIn"
+   ]
   },
   {
    "id": "token.badToken",
-   "states": ["signedOut"]
+   "states": [
+    "signedOut"
+   ]
   },
   {
    "id": "token.signOut",
-   "states": ["signedIn"]
+   "states": [
+    "signedIn"
+   ]
   },
   {
    "id": "bands.page",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   },
   {
    "id": "obstructions.backdrop",
-   "states": ["signedIn"]
+   "states": [
+    "signedIn"
+   ]
   },
   {
    "id": "sandbox.reset",
-   "states": ["signedOut", "signedIn"]
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
+  },
+  {
+   "id": "usage.count",
+   "states": [
+    "signedOut",
+    "signedIn"
+   ]
   }
  ]
 }

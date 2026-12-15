@@ -18,7 +18,7 @@ Status: all modules are written and pass `terraform validate`, but nothing has b
 | `modules/auth/` | Cognito user pool (Essentials tier: email + password, passkeys, optional authenticator-app MFA), a confidential app client, managed login, and the auth Lambda's secret. |
 | `modules/apigw/` | The HTTP API gateway (throttled, access log without headers or bodies). Separate from `api` so CloudFront can learn its address first. |
 | `modules/api/` | The five Lambdas (api, auth, iono, migrate, purge), one least-privilege IAM role each, routes, schedules, log groups. |
-| `modules/monitoring/` | Alarms to an SNS topic, a monthly budget, and CloudTrail. Set `alert_email` in the tfvars to get mail. |
+| `modules/monitoring/` | Alarms to an SNS topic, a monthly budget, CloudTrail, and the `<prefix>-usage` CloudWatch dashboard (visitors, feature counts, traffic). Set `alert_email` in the tfvars to get mail. |
 | `modules/stack/` | One complete copy of the app (everything above wired together). |
 | `envs/prod`, `envs/preview` | `prod` is the real site. `preview` is one disposable copy per pull request. Each calls `modules/stack` with its own state file. |
 

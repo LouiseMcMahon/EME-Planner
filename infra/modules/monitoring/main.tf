@@ -159,3 +159,35 @@ resource "aws_cloudtrail" "this" {
   enable_log_file_validation    = true
   depends_on                    = [module.trail_bucket]
 }
+
+# ---- usage dashboard: who uses the site and which features ----
+# Visitors and feature counts come from the anonymous counter in the API (server/events.js, namespace EmePlanner/Usage); traffic, errors and load come from
+# the metrics AWS already keeps. CloudFront metrics live in us-east-1, so those widgets name that region. One dashboard is within the free allowance.
+locals {
+  region    = data.aws_region.current.region
+  usage_ns  = "EmePlanner/Usage"
+  events    = ["page_view", "scan_saved", "site_saved", "faraday_on", "qrz_lookup"]
+  day       = 86400
+  text_note = "Visitors are counted once per day per browser and address (a daily keyed hash that is deleted after two days). Nothing links one day to the next, so weekly and monthly numbers are sums of daily visitors and count a returning person each day. Visits from the sandbox, localhost, automated browsers and browsers sending Do Not Track are not counted."
+}
+
+resource "aws_cloudwatch_dashboard" "usage" {
+  dashboard_name = "${var.name_prefix}-usage"
+  dashboard_body = jsonencode({
+    widgets = [
+      { type = "text", x = 0, y = 0, width = 24, height = 2, properties = { markdown = "## Usage\n${local.text_note}" } },
+      { type = "metric", x = 0, y = 2, width = 8, height = 6, properties = { title = "Visitors per day", region = local.region, view = "bar", stat = "Sum", period = local.day,
+      metrics = [[local.usage_ns, "Visitors"]] } },
+      { type = "metric", x = 8, y = 2, width = 16, height = 6, properties = { title = "Events per day", region = local.region, view = "timeSeries", stacked = true, stat = "Sum", period = local.day,
+      metrics = [for e in local.events : [local.usage_ns, "Events", "Event", e]] } },
+      { type = "metric", x = 0, y = 8, width = 12, height = 6, properties = { title = "Page requests at the edge (CloudFront)", region = "us-east-1", view = "timeSeries", stat = "Sum", period = 3600,
+      metrics = [["AWS/CloudFront", "Requests", "DistributionId", var.distribution_id, "Region", "Global"]] } },
+      { type = "metric", x = 12, y = 8, width = 12, height = 6, properties = { title = "API requests and errors", region = local.region, view = "timeSeries", stat = "Sum", period = 3600,
+      metrics = [["AWS/ApiGateway", "Count", "ApiId", var.api_id], [".", "4xx", ".", "."], [".", "5xx", ".", "."]] } },
+      { type = "metric", x = 0, y = 14, width = 12, height = 6, properties = { title = "API function: invocations and errors", region = local.region, view = "timeSeries", stat = "Sum", period = 3600,
+      metrics = [["AWS/Lambda", "Invocations", "FunctionName", var.function_names["api"]], [".", "Errors", ".", "."]] } },
+      { type = "metric", x = 12, y = 14, width = 12, height = 6, properties = { title = "Database capacity (ACU)", region = local.region, view = "timeSeries", stat = "Maximum", period = 3600,
+      metrics = [["AWS/RDS", "ServerlessDatabaseCapacity", "DBClusterIdentifier", var.db_cluster_id]] } },
+    ]
+  })
+}

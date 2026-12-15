@@ -131,6 +131,12 @@ npm run test:e2e           # front-end tests in a real browser (Playwright), aga
 
 The tests never touch your real data (`data/`) or the network. `test/data/` holds NOAA's published WMM2025 test values, two real GloTEC maps (public data, saved 2026-12-12), a regional extract of the UPC-IonSAT ionosphere maps for 2-3 Jan 2015 and 25 JPL Horizons rows, used as fixtures. `node tools/persistence-check.js` re-measures how well "same time yesterday" predicts the ionosphere (it downloads about 75 MB of public NOAA maps).
 
+## Usage monitoring (hosted app)
+
+Anonymous counts, no cookies, no third party. The page sends `POST /api/event` with only an event name (`js/analytics.js` has the list and the rules for when to send: never in the sandbox, on localhost, in an automated browser or with Do Not Track). `server/events.js` turns each one into a CloudWatch metric (embedded metric format on stdout, namespace `EmePlanner/Usage`: `Events` by `Event`, and `Visitors`) and keeps a daily HMAC hash of address and browser in `visitor_days` to tell a new visitor from a repeat; the daily purge Lambda deletes hashes after two days. CloudFront forwards `CloudFront-Viewer-Address` to `/api/event` only (`infra/modules/edge`). The `<prefix>-usage` dashboard in CloudWatch (`infra/modules/monitoring`) shows visitors, events, traffic, errors and database load. Previews have no monitoring, so no dashboard.
+
+To count a new action: add its name to `EVENTS` in `js/analytics.js` (and its test), call `window.EME_ENV.track('name')` where it happens, add the name to `local.events` in the monitoring module and to `data.html` section 9. Locally the route accepts and discards counts.
+
 ## Site manager
 
 `bands.html` ("📡 All bands table…" under My antenna & radio) shows the antenna and radio settings for every band in one table (beamwidth, dish, gain, power, feed losses, noise figure, height, polarisation, pointing error). It edits the same saved settings as the planner.

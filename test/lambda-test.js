@@ -30,6 +30,12 @@ async function publicAndAuth() {
   check('state without a user -> 401', all(r.statusCode === 401, j(r).error === 'unauthorised'));
   r = await handler(ev('GET', '/api/ionosphere'));
   check('ionosphere maps are public (guests can use them)', all(r.statusCode === 200, ionoCalls === 1));
+  r = await handler(ev('POST', '/api/event', { body: { name: 'page_view' } }));
+  check('a usage count needs no sign-in (guests are counted too)', r.statusCode === 202);
+  r = await handler(ev('POST', '/api/event', { body: { name: 'who_is_this' } }));
+  check('an event that is not on the list -> 400', r.statusCode === 400);
+  r = await handler(ev('POST', '/api/event', { body: { name: 'page_view' }, headers: { Origin: 'https://evil.test' } }));
+  check('a count from another site is refused like every other write', r.statusCode === 403);
   r = await handler(ev('GET', '/api/nope', { user: 'alice' }));
   check('unknown path -> 404', r.statusCode === 404);
   r = await handler(ev('GET', '/api/qrz', { user: 'alice', qs: 'call=G4ABC' }));
