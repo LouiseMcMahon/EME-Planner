@@ -58,6 +58,15 @@ async function purging(db, { ev, setTime }) {
   check('counting without a secret is refused', threw);
 }
 
+// Accounts: counted from the users table and published as a metric with no dimension.
+async function accounts(db) {
+  const out = [], ev = createEvents({ db, emit: l => out.push(JSON.parse(l)), now: () => T0 });
+  check('no accounts: the count is 0 and is published', await ev.countUsers() === 0 && out.length === 1 && out[0].Users === 0 && !('Event' in out[0]));
+  await db.insert(T.users).values([{ id: '11111111-1111-4111-8111-111111111111' }, { id: '22222222-2222-4222-8222-222222222222' }]);
+  check('two accounts: the count is 2', await ev.countUsers() === 2 && out[1].Users === 2 && out[1]._aws.Timestamp === T0);
+  check('the metric is named Users, in the usage namespace, with no dimension', out[1]._aws.CloudWatchMetrics[0].Metrics[0].Name === 'Users' && JSON.stringify(out[1]._aws.CloudWatchMetrics[0].Dimensions) === '[[]]' && out[1]._aws.CloudWatchMetrics[0].Namespace === 'EmePlanner/Usage');
+}
+
 // The route: an allowlisted name is counted, anything else is refused, and no events object still answers.
 async function route() {
   const seen = [];
@@ -76,6 +85,7 @@ async function main() {
   const { db, migrate, close } = createDb({ driver: 'pglite' });
   await migrate();
   await purging(db, await counting(db));
+  await accounts(db);
   await route();
   await close();
   process.exit(fail ? 1 : 0);

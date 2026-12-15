@@ -176,9 +176,11 @@ resource "aws_cloudwatch_dashboard" "usage" {
   dashboard_body = jsonencode({
     widgets = [
       { type = "text", x = 0, y = 0, width = 24, height = 2, properties = { markdown = "## Usage\n${local.text_note}" } },
-      { type = "metric", x = 0, y = 2, width = 8, height = 6, properties = { title = "Visitors per day", region = local.region, view = "bar", stat = "Sum", period = local.day,
+      { type = "metric", x = 0, y = 2, width = 6, height = 6, properties = { title = "Visitors per day", region = local.region, view = "bar", stat = "Sum", period = local.day,
       metrics = [[local.usage_ns, "Visitors"]] } },
-      { type = "metric", x = 8, y = 2, width = 16, height = 6, properties = { title = "Events per day", region = local.region, view = "timeSeries", stacked = true, stat = "Sum", period = local.day,
+      { type = "metric", x = 6, y = 2, width = 6, height = 6, properties = { title = "Accounts (counted once a day from the database)", region = local.region, view = "timeSeries", stat = "Maximum", period = local.day,
+      metrics = [[local.usage_ns, "Users"]] } },
+      { type = "metric", x = 12, y = 2, width = 12, height = 6, properties = { title = "Events per day", region = local.region, view = "timeSeries", stacked = true, stat = "Sum", period = local.day,
       metrics = [for e in local.events : [local.usage_ns, "Events", "Event", e]] } },
       { type = "metric", x = 0, y = 8, width = 12, height = 6, properties = { title = "Page requests at the edge (CloudFront)", region = "us-east-1", view = "timeSeries", stat = "Sum", period = 3600,
       metrics = [["AWS/CloudFront", "Requests", "DistributionId", var.distribution_id, "Region", "Global"]] } },
