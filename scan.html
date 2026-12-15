@@ -27,6 +27,9 @@
   #saveDlg h2 { margin: 0 0 8px; font-size: 20px; } #saveDlg ul { margin: 8px 0 12px; padding-left: 20px; line-height: 1.5; }
   #saveDlg .acts { display: flex; gap: 8px; flex-wrap: wrap; } #saveDlg .acts a, #saveDlg .acts button { flex: 1; text-align: center; padding: 10px; }
   #diag { font: 11px/1.4 var(--mono); white-space: pre-wrap; background: #0b0e13; padding: 8px; border-radius: 6px; color: #9fb3c8; }
+  #qrCanvas { width: min(100%, 300px); height: auto; image-rendering: pixelated; background: #fff; border-radius: 6px; display: block; margin: 8px 0; }
+  .linkbtn { display: inline-block; padding: 10px 14px; } .linkbtn[hidden] { display: none; }
+  @media (hover: none) and (pointer: coarse) { #phoneCard { display: none; } }   /* a phone or tablet is already the device to scan with */
   details { margin-top: 8px; }
   ol { padding-left: 20px; } li { margin: 4px 0; }
 </style>
@@ -36,6 +39,19 @@
 
 <div id="msg" hidden></div>
 <dialog id="saveDlg"><h2 id="saveTitle"></h2><div id="saveBody"></div><div class="acts"><a class="linkbtn" id="saveOpen" href="obstructions.html">Review obstructions</a><button id="saveClose" class="primary">OK</button></div></dialog>
+
+<section class="card" id="phoneIn" hidden>
+  <h2 id="phoneInTitle"></h2><p id="phoneInText"></p>
+  <div class="btns"><button id="phoneInYes" class="primary"></button><button id="phoneInNo"></button></div>
+</section>
+
+<section class="card" id="phoneCard" hidden>
+  <h2>📲 Scan on your phone or tablet</h2>
+  <p class="hint" id="phoneText"></p>
+  <div class="btns"><a class="linkbtn" id="phoneSignin" href="auth/login" hidden></a><button id="phoneShow" class="primary" hidden></button></div>
+  <div id="phoneQr" hidden><canvas id="qrCanvas" aria-label="QR code that signs your phone in"></canvas><div class="hint" id="qrTimer"></div><div class="hint" id="qrHint"></div></div>
+  <div class="hint" id="phoneErr" hidden></div>
+</section>
 
 <section class="card" id="setup">
   <h2>Before you start</h2>
@@ -51,7 +67,8 @@
     <label>Max turn speed (°/s)<input id="maxSpeed" type="number" value="20" min="5" max="60"></label>
     <label>Magnetic declination (° east)<input id="decl" type="number" value="0" step="0.1"></label>
   </div>
-  <div class="btns"><button id="startBtn" class="primary">▶ Start camera &amp; sensors</button></div>
+  <div class="btns"><button id="startBtn" class="primary" disabled>▶ Start camera &amp; sensors</button></div>
+  <div class="hint" id="sensorMsg"></div>
   <div class="hint">Camera frames are analysed on the phone. Nothing is uploaded unless you leave the panorama box below ticked, in which case one small low-resolution stitched picture (not the video) is sent to your own server when you press Save. Needs HTTPS (or localhost) for camera and motion sensors; Safari will ask permission.</div>
 </section>
 
@@ -98,6 +115,8 @@
 <script src="js/pano.js"></script>
 <script src="js/scanner.js"></script>
 <script src="js/fovcal.js"></script>
+<script src="js/qrcode-lib.js"></script>
+<script src="js/qrlogin.js"></script>
 <script src="js/authflow.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/scanview.js"></script>

@@ -5,7 +5,7 @@
  * blobs is { put(key, buf), get(key) -> Buffer, del(key) }.
  * crypt is { encrypt(text, userId) -> Promise<text>, decrypt(text, userId) -> Promise<text> } (KMS, with the user id as encryption context): a QRZ login stored
  * for one user cannot be decrypted for another. Every query is scoped by the dataset id found from the (verified) user id. */
-const { eq, and, isNull, sql, count, lte } = require('drizzle-orm');
+const { eq, and, isNull, sql, count, lte, gt } = require('drizzle-orm');
 const T = require('./db/schema.js');
 const KEEP_BACKUPS = 30;
 
@@ -95,10 +95,25 @@ function qrzOps(db, crypt, userId) {
   };
 }
 
+// Phone sign-in by QR code: keep one sealed sign-in per user until it is taken once or runs out.
+function handoffOps(db, userId) {
+  return {
+    async putHandoff({ codeHash, sealed, expiresAt }) {
+      const row = { codeHash, sealed, expiresAt: new Date(expiresAt) };
+      await db.insert(T.handoffs).values(Object.assign({ userId }, row)).onConflictDoUpdate({ target: T.handoffs.userId, set: row });
+    },
+  };
+}
+// The sealed sign-in for a code, once: it is deleted as it is read, so a second scan gets nothing. null when unknown or run out.
+async function takeHandoff(db, codeHash, now = Date.now()) {
+  const rows = await db.delete(T.handoffs).where(and(eq(T.handoffs.codeHash, codeHash), gt(T.handoffs.expiresAt, new Date(now)))).returning({ sealed: T.handoffs.sealed });
+  return rows.length ? rows[0].sealed : null;
+}
+
 function createSqlStore({ db, blobs, crypt }) {
   async function dataset(userId, sandbox) {
     const id = await datasetId(db, userId, !!sandbox), prefix = 'photos/' + userId + '/' + (sandbox ? 'sandbox' : 'real');
-    return Object.assign({ sandbox: !!sandbox, userId, reset: resetOps(db, id, blobs) }, stateOps(db, id), scanOps(db, id), photoOps(db, id, blobs, prefix), qrzOps(db, crypt, userId));
+    return Object.assign({ sandbox: !!sandbox, userId, reset: resetOps(db, id, blobs) }, stateOps(db, id), scanOps(db, id), photoOps(db, id, blobs, prefix), qrzOps(db, crypt, userId), handoffOps(db, userId));
   }
   async function deleteUser(userId) {
     const rows = await db.select({ k: T.photos.s3Key }).from(T.photos).innerJoin(T.datasets, eq(T.photos.datasetId, T.datasets.id)).where(eq(T.datasets.userId, userId));
@@ -106,6 +121,6 @@ function createSqlStore({ db, blobs, crypt }) {
     for (const r of rows) await blobs.del(r.k);
     return rows.length;
   }
-  return { dataset, deleteUser };
+  return { dataset, deleteUser, takeHandoff: (codeHash, now) => takeHandoff(db, codeHash, now) };
 }
 module.exports = { createSqlStore };

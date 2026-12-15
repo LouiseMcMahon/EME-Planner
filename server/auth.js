@@ -8,7 +8,7 @@
 const crypto = require('crypto');
 const C = require('./auth-cookies.js');
 const { httpError: err } = require('./errors.js');
-const ACCESS_MAX = 900, REFRESH_MAX = 30 * 86400, PRE_MAX = 600;
+const ACCESS_MAX = 900, REFRESH_MAX = 30 * 86400, PRE_MAX = 600, HANDOFF_MAX = 120, HANDOFF_NAME = 'eme-handoff';
 
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const redirect = (to, cookies) => ({ status: 302, body: '', headers: { Location: to }, cookies });
@@ -97,12 +97,37 @@ function session(cfg, x) {
     if (!claims || !claims.sub) throw err(401, 'unauthorised');
     return claims.sub;
   }
-  return { refresh, logout, me, sessionUser };
+  return { refresh, logout, me, sessionUser, sessionClaims };
+}
+
+// Signing a phone in from a QR code. seal(): a browser that is signed in gets its sign-in sealed for two minutes (the refresh token inside, encrypted with the
+// cookie key, so neither the browser nor the database can read it). redeem(): the phone hands that back and gets its own session cookies.
+// The sealed value is too long for a QR code, so the page stores it under a short code (routes.js) and only the code is shown.
+function handoff(cfg, x, s) {
+  const openSealed = b => { try { return JSON.parse(C.open(cfg.cookieKey, HANDOFF_NAME, typeof b.sealed === 'string' ? b.sealed : '')); } catch (e) { return null; } };
+  const bad = () => json(400, { error: 'This QR code has run out or was already used. Show a new one.' });
+  async function seal(req) {
+    const claims = await s.sessionClaims(req), rt = x.refreshToken(req);
+    if (!claims || !claims.sub || !rt) throw err(401, 'unauthorised');
+    return json(200, { sealed: C.seal(cfg.cookieKey, HANDOFF_NAME, JSON.stringify({ rt, exp: x.now() + HANDOFF_MAX * 1000 })), expiresIn: HANDOFF_MAX });
+  }
+  async function redeem(req) {
+    const h = openSealed(await req.json());
+    if (!h || !h.rt || !(h.exp > x.now())) return bad();
+    try {
+      const t = await x.tokenCall('/oauth2/token', { grant_type: 'refresh_token', client_id: cfg.clientId, refresh_token: h.rt });
+      if (!t.ok || !t.json.access_token) throw new Error('refresh refused');
+      const out = await x.sessionCookies(t.json, t.json.refresh_token || h.rt, t.json.id_token ? await cfg.verifyId(t.json.id_token) : {});
+      return json(200, { ok: true, signedIn: true, email: out.email }, out.cookies);
+    } catch (e) { return bad(); }
+  }
+  return { handoffSeal: seal, handoffRedeem: redeem };
 }
 
 function createAuth(cfg) {
   const x = context(cfg);
-  return Object.assign({}, signIn(cfg, x), session(cfg, x));
+  const s = session(cfg, x);
+  return Object.assign({}, signIn(cfg, x), s, handoff(cfg, x, s));
 }
 
 // State-changing requests must come from our own page: a custom header (a cross-site form cannot set one) and, when the browser says, our own origin.

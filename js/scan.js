@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
-  const A = window.Astro, O = window.Orient, Sc = window.Scanner, T = window.Tagger, PanoM = window.Pano, SV = window.ScanView, SL = window.ScanLogic;
+  const A = window.Astro, O = window.Orient, Sc = window.Scanner, T = window.Tagger, PanoM = window.Pano, SV = window.ScanView, SL = window.ScanLogic, QL = window.QrLogin;
   const ENV = window.EME_ENV || { key: k => k };
   const KEY = ENV.key('eme-planner-v1');
   const norm = O.norm360;
@@ -42,6 +42,7 @@
       msg('Motion & orientation permission was refused. In Safari: Settings › Apps › Safari › Motion & Orientation Access.', true); return false;
     },
     async start() {
+      if ($('startBtn').disabled) return;                    // this device has no camera or motion sensors (see the device check below)
       if (!window.isSecureContext) { msg('Camera and motion sensors only work on HTTPS pages (or localhost). Open this page from an https:// address.', true); return; }
       try {
         if (!await sensors.permission()) return;
@@ -326,6 +327,83 @@
     }
   };
 
+  /* ---------- can this device scan, and signing a phone in with a QR code (the wording and decisions are in js/qrlogin.js) ---------- */
+  const device = (() => {
+    let verdict = null, expiresAt = 0, timer = null;
+    const setHidden = (id, h) => { $(id).hidden = h; };
+    // A phone sends motion readings; a computer sends none (or one with nothing in it). iOS asks permission first, so it is taken to have them.
+    const probe = () => new Promise(resolve => {
+      const asks = typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
+      let got = false;
+      const on = e => { if (QL.isReading(e)) got = true; };
+      if (asks || !window.isSecureContext) { resolve({ asksPermission: asks, gotReading: false }); return; }
+      window.addEventListener('deviceorientationabsolute', on, true); window.addEventListener('deviceorientation', on, true);
+      setTimeout(() => {
+        window.removeEventListener('deviceorientationabsolute', on, true); window.removeEventListener('deviceorientation', on, true);
+        resolve({ asksPermission: false, gotReading: got });
+      }, 1500);
+    });
+    const cameraKinds = async () => { try { return (await navigator.mediaDevices.enumerateDevices()).map(d => d.kind); } catch (e) { return null; } };
+    async function detect() {
+      $('sensorMsg').textContent = QL.TEXT.checking;
+      const motion = QL.motionAvailable(await probe()), hasApi = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+      const camera = QL.cameraAvailable({ hasApi, kinds: hasApi ? await cameraKinds() : null });
+      verdict = QL.sensorVerdict({ camera, motion, secure: window.isSecureContext });
+      $('startBtn').disabled = !verdict.ok; $('sensorMsg').textContent = verdict.ok ? '' : verdict.text;
+      paint();
+    }
+    function paint() {
+      const S = window.Sync, v = QL.cardView({ mode: S ? S.mode : 'none', status: S ? S.status : 'none', sensors: verdict });
+      setHidden('phoneCard', v.kind === 'wait' || !v.text); $('phoneText').textContent = v.text;
+      setHidden('phoneSignin', !v.link); if (v.link) { $('phoneSignin').href = v.link.href; $('phoneSignin').textContent = v.link.text; }
+      setHidden('phoneShow', v.kind !== 'offer' || !$('phoneQr').hidden); $('phoneShow').textContent = expiresAt ? QL.TEXT.showNew : QL.TEXT.show;
+    }
+    function draw(text) {
+      const m = QL.matrix(window.qrcode, text), quiet = 4, px = Math.max(3, Math.floor(300 / (m.length + 2 * quiet))), size = (m.length + 2 * quiet) * px, g = $('qrCanvas').getContext('2d');
+      $('qrCanvas').width = $('qrCanvas').height = size; g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.fillStyle = '#000';
+      m.forEach((row, r) => row.forEach((dark, c) => { if (dark) g.fillRect((c + quiet) * px, (r + quiet) * px, px, px); }));
+    }
+    function tick() {
+      const s = QL.secondsLeft(expiresAt, Date.now());
+      if (s > 0) { $('qrTimer').textContent = QL.countdownText(s); return; }
+      clearInterval(timer); setHidden('phoneQr', true); paint();
+    }
+    async function showQr() {
+      const S = window.Sync, session = S.mode === 'session';
+      setHidden('phoneErr', true); $('phoneShow').disabled = true;
+      const made = session ? QL.madeCode(await S.handoff.create()) : { ok: true };
+      $('phoneShow').disabled = false;
+      if (!made.ok) { $('phoneErr').textContent = made.text; setHidden('phoneErr', false); return; }
+      draw(QL.handoffUrl({ href: location.href, mode: S.mode, code: made.code, token: S.handoff.token() }));
+      $('qrHint').textContent = QL.qrHint(S.mode); setHidden('phoneQr', false); clearInterval(timer); timer = null;
+      expiresAt = session ? Date.now() + made.expiresIn * 1000 : 0;
+      if (session) { tick(); timer = setInterval(tick, 500); } else $('qrTimer').textContent = '';
+      paint();
+    }
+    // On the phone that scanned the code: ask first (a link must not sign you in to someone else's account by itself), then take the sign-in and reload.
+    function phoneIn() {
+      const S = window.Sync, plan = S.mode === 'session' ? QL.phonePlan({ hash: location.hash, signedIn: S.ready() }) : 'none';
+      if (plan === 'none') return;
+      const code = QL.codeFromHash(location.hash);
+      history.replaceState(null, '', location.pathname + location.search);      // the code works once: do not leave it in the address bar
+      if (plan === 'tidy') return;
+      $('phoneInTitle').textContent = QL.TEXT.phoneTitle; $('phoneInText').textContent = QL.TEXT.phoneText;
+      $('phoneInYes').textContent = QL.TEXT.phoneYes; $('phoneInNo').textContent = QL.TEXT.phoneNo; setHidden('phoneIn', false);
+      $('phoneInNo').addEventListener('click', () => setHidden('phoneIn', true));
+      $('phoneInYes').addEventListener('click', async () => {
+        $('phoneInYes').disabled = true;
+        const r = await S.handoff.redeem(code);
+        if (r.ok) location.reload(); else { $('phoneInYes').disabled = false; setHidden('phoneIn', true); msg(QL.TEXT.phoneFailed, true); }
+      });
+    }
+    function start() {
+      $('phoneShow').addEventListener('click', showQr);
+      if (window.Sync) window.Sync.onStatus(paint);
+      detect();
+    }
+    return { start, phoneIn, paint };
+  })();
+
   function init() {
     fov.restore();
     $('startBtn').addEventListener('click', sensors.start);
@@ -349,7 +427,8 @@
     if (!window.isSecureContext) msg('This page is not on HTTPS, so the camera and motion sensors will be blocked. Open it from an https:// address.', true);
     store.fillTargets();
     setInterval(panoUi.preview, 1500);
-    if (window.Sync) { window.Sync.mountButton($('syncBtn')); window.Sync.start().then(r => { if (r && r.changed) location.reload(); }); }
+    device.start();
+    if (window.Sync) { window.Sync.mountButton($('syncBtn')); window.Sync.start().then(r => { if (r && r.changed) location.reload(); else { device.phoneIn(); device.paint(); } }); }
     window.__scan = { scanner, st, clf, pano };
   }
   init();

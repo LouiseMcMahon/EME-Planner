@@ -45,6 +45,24 @@ async function accountDeletion(db, store, blobs, b) {
   check('the other user is untouched', all((await b.getState()).data.lat === 9, await b.hasPhoto('ph')));
 }
 
+// Phone sign-in by QR code: one sealed sign-in per user, taken once, gone when it runs out or the account is deleted.
+async function handoffs(db, store) {
+  const a = await store.dataset(U1, false), b = await store.dataset(U2, false), now = Date.now();
+  await a.putHandoff({ codeHash: 'h1', sealed: 'S1', expiresAt: now + 60000 });
+  check('a handoff is stored as a hash and an opaque sealed value', all((await db.select().from(T.handoffs)).length === 1, (await db.select().from(T.handoffs))[0].codeHash === 'h1'));
+  await a.putHandoff({ codeHash: 'h2', sealed: 'S2', expiresAt: now + 60000 });
+  check('a new QR code replaces the user\'s earlier one', all((await db.select().from(T.handoffs)).length === 1, (await store.takeHandoff('h1', now)) === null, (await store.takeHandoff('h2', now)) === 'S2'));
+  check('it can be taken only once', (await store.takeHandoff('h2', now)) === null);
+  await a.putHandoff({ codeHash: 'h3', sealed: 'S3', expiresAt: now + 60000 });
+  check('a code that has run out gives nothing, and an unknown code gives nothing', all((await store.takeHandoff('h3', now + 60000)) === null, (await store.takeHandoff('nope', now)) === null));
+  await b.putHandoff({ codeHash: 'h4', sealed: 'S4', expiresAt: now + 60000 });
+  check('users have their own', all((await store.takeHandoff('h4', now)) === 'S4', (await store.takeHandoff('h3', now)) === 'S3'));
+  await a.putHandoff({ codeHash: 'h5', sealed: 'S5', expiresAt: now + 60000 });
+  await store.deleteUser(U1);
+  check('deleting the account removes a waiting handoff', (await store.takeHandoff('h5', now)) === null);
+  await db.delete(T.users).where(eq(T.users.id, U2)); await store.dataset(U2, false);     // keep the later steps' state as it was
+}
+
 async function sqlSpecific(db, store, blobs) {
   const a = await store.dataset(U1, false), sb = await store.dataset(U1, true), b = await store.dataset(U2, false);
   await revisions(db, a); await softDeletes(db, blobs, a, sb, b); await accountDeletion(db, store, blobs, b);
@@ -58,7 +76,7 @@ async function run(name, options) {
   const blobs = memoryBlobs(), store = createSqlStore({ db, blobs });
   await runContract(check, await store.dataset(U1, false), await store.dataset(U2, false));
   await runContract(check, await store.dataset(U1, false), await store.dataset(U1, true));      // a user's sandbox is as separate as another user
-  await sqlSpecific(db, store, blobs);
+  await handoffs(db, store); await sqlSpecific(db, store, blobs);
   await close();
 }
 

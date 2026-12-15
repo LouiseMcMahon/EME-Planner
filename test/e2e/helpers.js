@@ -73,7 +73,13 @@ async function hosted(page, { me = [{ signedIn: false, canRefresh: false }], sta
     return photos.has(id) ? r.fulfill({ status: 200, contentType: 'image/jpeg', body: photos.get(id) }) : json(r, { error: 'not found' }, 404);
   });
   await page.route('**/api/ionosphere', r => { log(r); json(r, fakeIonosphere()); });
-  return { calls, scans, photos, count: (method, path) => calls.filter(c => c.method === method && c.path === path).length };
+  // Phone sign-in by QR code: a code is made once and works once, as on the real server.
+  const issued = new Map();
+  await page.route('**/auth/handoff/seal', r => { log(r); json(r, { sealed: 'S'.repeat(60), expiresIn: 120 }); });
+  await page.route('**/api/handoff', r => { const q = log(r); issued.set('AbCdEfGhIjKlMnOpQrStUv', JSON.parse(q.postData()).sealed); json(r, { code: 'AbCdEfGhIjKlMnOpQrStUv', expiresIn: 120 }); });
+  await page.route('**/api/handoff/take', r => { const code = JSON.parse(log(r).postData()).code, sealed = issued.get(code); issued.delete(code); if (sealed) json(r, { sealed }); else json(r, { error: 'This QR code has run out or was already used. Show a new one.' }, 404); });
+  await page.route('**/auth/handoff/redeem', r => { log(r); json(r, { ok: true, signedIn: true, email: 'amy@example.com' }); });
+  return { calls, scans, photos, issue: (code, sealed) => issued.set(code, sealed), count: (method, path) => calls.filter(c => c.method === method && c.path === path).length };
 }
 
 // Every feature test runs in up to three ways, one Playwright project each (playwright.config.js):

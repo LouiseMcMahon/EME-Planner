@@ -151,11 +151,15 @@
   ],
   "js/authflow.js": [
    "test/authflow-test.js"
+  ],
+  "js/qrlogin.js": [
+   "test/qrlogin-test.js"
   ]
  },
  "pending": [],
  "notExecutable": [
   "js/skymap-data.js",
-  "js/worldmap-data.js"
+  "js/worldmap-data.js",
+  "js/qrcode-lib.js"
  ]
 }
