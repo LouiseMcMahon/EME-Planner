@@ -33,6 +33,7 @@ const validAntenna = ([k, a]) => /^\d{2,6}$/.test(k) && isObj(a) && num(a.gain, 
 const validLink = l => isObj(l) && MODE_IDS.includes(l.mode) && ['base', 'custom'].includes(l.partner) && num(l.bw, 0.1, 10000) &&
   num(l.snr, -60, 60) && num(l.pGain, -10, 80) && num(l.pPw, 0, 100000);
 const validTagModel = m => isObj(m) && Array.isArray(m.w) && m.w.length === 3 && m.w.every(r => Array.isArray(r) && r.length === 8 && r.every(v => absAtMost(v, 50)));
+const CALLSIGN = /^[A-Z0-9]{1,4}\/?[A-Z0-9]{1,8}(\/[A-Z0-9]{1,4})?$/;   // the same shape js/authflow.js and routes.js accept
 const validStation = s => isObj(s) && typeof s.name === 'string' && s.name.length < 80 && finite(s.lat) && finite(s.lon);
 
 // [key, message, test, null allowed]: a key that is present must pass its test. Checked in this order; the first failure is reported.
@@ -50,6 +51,7 @@ const RULES = [
   ['season', 'bad season', v => ['auto', 'leaf', 'bare'].includes(v)],
   ['lossTable', 'bad lossTable', v => isObj(v) && Object.values(v).every(x => inRange(x, 0, 60))],
   ['tagModel', 'bad tagModel', validTagModel, true],
+  ['callsign', 'bad callsign', v => typeof v === 'string' && (v === '' || (v.length <= 15 && CALLSIGN.test(v)))],
   ['stations', 'bad stations', v => Array.isArray(v) && v.length <= 200 && v.every(validStation)]
 ];
 // null when the state is acceptable, otherwise the message for the first thing wrong with it

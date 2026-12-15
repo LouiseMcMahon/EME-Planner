@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { openSandbox } = require('./helpers');
+const { openSandbox, menuItem } = require('./helpers');
 const popover = page => page.locator('.driver-popover');
 const stored = page => page.evaluate(() => JSON.parse(localStorage.getItem('eme-tour-sandbox') || 'null'));
 
@@ -18,7 +18,7 @@ test('a first-time visitor is offered the tour, and skipping it is remembered', 
 test('the tour button brings the tour back, and walking to the end marks it done', async ({ page }) => {
   const errors = await openSandbox(page);   // tour already seen: nothing pops up by itself
   await expect(popover(page)).toHaveCount(0);
-  await page.locator('#tourBtn').click();
+  await menuItem(page, 'tourBtn');
   await expect(popover(page)).toContainText('Welcome to the EME Planner');
   await page.locator('.driver-popover-next-btn').click();
   await expect(popover(page)).toContainText('Sites');
@@ -27,7 +27,7 @@ test('the tour button brings the tour back, and walking to the end marks it done
   await expect(popover(page)).toContainText('Welcome');
   await page.locator('.driver-popover-next-btn').click();
   for (let i = 0; i < 40 && !(await page.locator('.driver-popover-next-btn').innerText()).includes('Done'); i++) await page.locator('.driver-popover-next-btn').click();
-  await expect(popover(page)).toContainText('Where the numbers come from');
+  await expect(popover(page)).toContainText('where the numbers come from');
   // every step found its element on the page (none was dropped): welcome + all steps
   const total = await page.evaluate(() => window.Tour.STEPS.length + 1);
   await expect(popover(page)).toContainText(total + ' of ' + total);
@@ -40,7 +40,7 @@ test('the tour button brings the tour back, and walking to the end marks it done
 
 test('closing the tour part-way counts as skipped', async ({ page }) => {
   await openSandbox(page);
-  await page.locator('#tourBtn').click();
+  await menuItem(page, 'tourBtn');
   await page.locator('.driver-popover-next-btn').click();
   await page.keyboard.press('Escape');
   await expect(popover(page)).toHaveCount(0);

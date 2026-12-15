@@ -146,6 +146,10 @@
    "states": ["signedIn"]
   },
   {
+   "id": "account.callsign",
+   "states": ["signedIn"]
+  },
+  {
    "id": "account.delete",
    "states": ["signedIn"]
   },

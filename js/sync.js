@@ -5,7 +5,18 @@
 (function (root) {
   'use strict';
   const AF = root.AuthFlow, ENV = root.EME_ENV || { sandbox: false, key: k => k };
-  const KEY = ENV.key('eme-planner-v1'), CFG = ENV.key('eme-sync'), WAS = ENV.key('eme-was-signed-in');   // WAS: this browser holds a signed-in person's copy
+  const KEY = ENV.key('eme-planner-v1'), CFG = ENV.key('eme-sync'), WAS = ENV.key('eme-was-signed-in'),   // WAS: this browser holds a signed-in person's copy
+  // The callsign is kept apart from the planner's settings (so no page can save an older copy over it) and travels with them to and from the server.
+  calls = (() => {
+    const CALL = ENV.key('eme-callsign'), get = () => localStorage.getItem(CALL) || '';
+    const strip = data => { const d = Object.assign({}, data); delete d.callsign; return d; };
+    return { get, strip, clear: () => localStorage.removeItem(CALL),
+      set: v => (v ? localStorage.setItem(CALL, v) : localStorage.removeItem(CALL)),
+      // what to send to the server: the settings with the callsign added, or null when there is neither
+      outgoing(data) { return data || get() ? Object.assign({}, data, get() ? { callsign: get() } : {}) : null; },
+      // keep what the server sent: the settings as the planner's copy, the callsign in its own place
+      keep(data) { localStorage.setItem(KEY, JSON.stringify(strip(data))); this.set(data && data.callsign); } };
+  })();
   const { cfg, setCfg } = (() => {
     const defCfg = () => ({ token: '', rev: 0, dirty: false, last: null });
     // in sandbox mode the sign-in token may be borrowed from the real config (read only); everything else is separate
@@ -63,7 +74,7 @@
   // a guest with a message saying why. With the local server's token it only means the token is wrong.
   function lostAccess() {
     if (mode !== 'session') { setStatus(AF.statusOn401(mode)); return; }
-    localStorage.removeItem(KEY); localStorage.removeItem(CFG); localStorage.removeItem(WAS);
+    localStorage.removeItem(KEY); localStorage.removeItem(CFG); localStorage.removeItem(WAS); calls.clear();
     history.replaceState(null, '', root.location.pathname + root.location.search + '#signin=ended'); root.location.reload();
   }
   async function init() {
@@ -84,14 +95,14 @@
     const keepLocal = root.confirm('This device and the server both have different changes.\n\nOK = keep THIS device\'s version (overwrites the server)\nCancel = load the server\'s version (discards this device\'s unsynced changes)');
     const c = cfg(); c.rev = doc.rev;
     if (keepLocal) { setCfg(c); return pushNow(); }
-    localStorage.setItem(KEY, JSON.stringify(doc.data)); c.dirty = false; c.last = Date.now(); setCfg(c); setStatus('synced');
+    calls.keep(doc.data); c.dirty = false; c.last = Date.now(); setCfg(c); setStatus('synced');
     return { changed: true };
   }
 
   async function pushNow() {
     let data = null; try { data = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { /* ignore */ }
-    if (!data) return { changed: false };
-    let r; try { r = await api('PUT', 'state', { ifRev: cfg().rev, data }); } catch (e) { setStatus('offline'); return { changed: false }; }
+    const out = calls.outgoing(data); if (!out) return { changed: false };
+    let r; try { r = await api('PUT', 'state', { ifRev: cfg().rev, data: out }); } catch (e) { setStatus('offline'); return { changed: false }; }
     if (r.status === 409) return resolve(r.json.current);
     if (r.status === 401) { lostAccess(); return { changed: false }; }
     if (!r.ok) { setStatus('error', r.json && r.json.error); return { changed: false }; }
@@ -110,10 +121,10 @@
   async function pullToLocal() {
     const doc = await fetchRemote(); if (!doc) return { changed: false };
     const c = cfg(), local = localStorage.getItem(KEY);
-    const plan = AF.pullPlan({ remoteRev: doc.rev, localRev: c.rev, dirty: c.dirty, hasLocal: !!local, differs: !!local && !sameJson(local, doc.data) });
+    const plan = AF.pullPlan({ remoteRev: doc.rev, localRev: c.rev, dirty: c.dirty, hasLocal: !!local, differs: !!local && !sameJson(local, calls.strip(doc.data)) });
     if (plan.action === 'push') return pushNow();
     if (plan.action === 'resolve') return resolve(doc);
-    if (plan.action === 'take') { localStorage.setItem(KEY, JSON.stringify(doc.data)); c.rev = doc.rev; c.dirty = false; c.last = Date.now(); setCfg(c); }
+    if (plan.action === 'take') { calls.keep(doc.data); c.rev = doc.rev; c.dirty = false; c.last = Date.now(); setCfg(c); }
     setStatus('synced'); return { changed: plan.changed };
   }
 
@@ -170,7 +181,7 @@
     async function logoutTo() {
       const r = await fetch('auth/logout', { method: 'POST', cache: 'no-store', headers: headers() });
       const j = await r.json();
-      localStorage.removeItem(KEY); localStorage.removeItem(CFG); localStorage.removeItem(WAS);
+      localStorage.removeItem(KEY); localStorage.removeItem(CFG); localStorage.removeItem(WAS); calls.clear();
       root.location.assign(j.logoutUrl || './');
     }
     async function deleteAccount(say) {
@@ -190,52 +201,69 @@
       say(r.ok ? AF.TEXT.qrzRemoved : AF.failureText(r, 'Could not remove')); refreshStatus();
     }
 
+    async function saveCallsign(say) {
+      const raw = doc().getElementById('acctCall').value, bad = AF.callsignError(raw);
+      if (bad) { say(bad); return; }
+      calls.set(AF.normCallsign(raw));
+      const c = cfg(); c.dirty = true; setCfg(c);
+      setStatus(status); say(AF.TEXT.callsignSaved);   // repaints the menu button with the callsign
+      if (available && signedIn()) await pushNow().catch(() => null);
+    }
+
     function openAccount() {
       if (doc().getElementById('accountPanel')) return;
-      const input = (id, type, ph) => make('input', { id, type, placeholder: ph, autocomplete: type === 'password' ? 'new-password' : 'off' });
+      const view = AF.accountView({ mode, email: session && session.email });
+      const input = (id, type, ph, value) => make('input', { id, type, placeholder: ph, value: value || '', autocomplete: type === 'password' ? 'new-password' : 'off' });
+      const qrzPart = !view.qrz ? [] : [make('h3', { textContent: 'QRZ callsign lookup' }), make('p', { id: 'acctQrz' }), input('acctQrzUser', 'text', 'QRZ username (usually your callsign)', calls.get()),
+        input('acctQrzPass', 'password', 'QRZ password'), make('div', {}, [button('acctQrzSave', 'Save login'), button('acctQrzRemove', 'Remove login')])];
       const panel = make('div', { id: 'accountPanel', className: 'acctpanel' }, [
-        make('h2', { textContent: 'Account' }), make('p', { id: 'acctWho', textContent: 'Signed in as ' + (session.email || '') }),
-        make('h3', { textContent: 'QRZ callsign lookup' }), make('p', { id: 'acctQrz' }), input('acctQrzUser', 'text', 'QRZ username'), input('acctQrzPass', 'password', 'QRZ password'),
-        make('div', {}, [button('acctQrzSave', 'Save login'), button('acctQrzRemove', 'Remove login')]), make('p', { id: 'acctMsg', className: 'acctmsg' }),
-        make('div', {}, [button('acctSync', 'Sync now'), button('acctSignOut', 'Sign out'), button('acctDelete', 'Delete my account…'), button('acctClose', 'Close')]),
+        make('h2', { textContent: 'Account' }), make('p', { id: 'acctWho', textContent: view.who }), make('p', { id: 'acctStatus' }),
+        make('h3', { textContent: 'My callsign' }), input('acctCall', 'text', 'e.g. G4ABC', calls.get()), make('div', {}, [button('acctCallSave', 'Save callsign')]),
+        ...qrzPart, make('p', { id: 'acctMsg', className: 'acctmsg' }),
+        make('div', {}, [button('acctSync', 'Sync now')].concat(view.remove ? [button('acctDelete', 'Delete my account…')] : [], [button('acctClose', 'Close')])),
         make('p', {}, [make('a', { href: 'data.html', textContent: 'What is stored, and where' })])]);
       doc().body.appendChild(panel);
-      wireAccount(panel);
+      wireAccount(panel, view);
     }
-    function wireAccount(panel) {
+    function wireAccount(panel, view) {
       const on = (id, fn) => panel.querySelector('#' + id).addEventListener('click', fn);
       const say = t => { panel.querySelector('#acctMsg').textContent = t; };
+      const showStatus = s => { panel.querySelector('#acctStatus').textContent = AF.menuTitle(s, { lastText: cfg().last ? new Date(cfg().last).toLocaleString() : '' }); };
+      showStatus(status); listeners.push(showStatus);
       const refreshStatus = async () => { const r = await api('GET', 'qrz'); panel.querySelector('#acctQrz').textContent = r.ok && r.json ? AF.qrzStatusText(r.json.configured) : ''; };
-      refreshStatus();
-      on('acctQrzSave', () => saveQrz(say, refreshStatus)); on('acctQrzRemove', () => removeQrz(say, refreshStatus));
+      if (view.qrz) { refreshStatus(); on('acctQrzSave', () => saveQrz(say, refreshStatus)); on('acctQrzRemove', () => removeQrz(say, refreshStatus)); on('acctDelete', () => deleteAccount(say)); }
+      on('acctCallSave', () => saveCallsign(say));
       on('acctSync', async () => { const r = await (cfg().dirty ? pushNow() : pullToLocal()); if (r && r.changed) root.location.reload(); });
-      on('acctSignOut', () => logoutTo()); on('acctDelete', () => deleteAccount(say)); on('acctClose', () => panel.remove());
+      on('acctClose', () => { listeners.splice(listeners.indexOf(showStatus), 1); panel.remove(); });
     }
 
-
-    // A small status button for the page header
+    // The menu in the page header: the page's own links, then what depends on who is signed in (Account and Sign out, or Sign in).
     const reload = r => { if (r && r.changed) root.location.reload(); };
-    const sessionClick = () => (status === 'guest' ? root.location.assign('auth/login') : openAccount());
-    async function tokenClick(e) {
-      if (e.shiftKey) { if (root.confirm('Sign out of the backend on this device?')) { const c = cfg(); c.token = ''; setCfg(c); setStatus('signin'); } return; }
-      if (status !== 'signin') return reload(await (cfg().dirty ? pushNow() : pullToLocal()));
+    async function signInToken() {
       const t = root.prompt('Backend access token (the server prints a sign-in link on first run, and keeps the token in data/token.txt):');
       if (t) reload(await signIn(t));
     }
+    function signOutToken() { if (root.confirm('Sign out of the backend on this device?')) { const c = cfg(); c.token = ''; setCfg(c); setStatus('signin'); } }
+    const MENU_ACTIONS = { menuAccount: () => openAccount(), menuSignOut: () => (mode === 'session' ? logoutTo() : signOutToken()),
+      menuSignIn: () => (mode === 'session' ? root.location.assign('auth/login') : signInToken()) };
     function mountButton(el) {
-      if (!el) return;
+      const panel = doc().getElementById('menuPanel');
+      if (!el || !panel) return;
+      const added = [];
+      const close = () => { panel.hidden = true; el.setAttribute('aria-expanded', 'false'); };
       const paint = (s, detail) => {
-        const v = AF.buttonView(s, { mode, lastText: cfg().last ? new Date(cfg().last).toLocaleString() : '', detail });
-        el.hidden = v.hidden; el.textContent = v.text; el.title = v.title; el.className = v.className;
+        el.dataset.sync = s; el.title = AF.menuTitle(s, { lastText: cfg().last ? new Date(cfg().last).toLocaleString() : '', detail }); el.textContent = AF.menuLabel(calls.get());
         if (s === 'guest') mountBanner();
+        added.splice(0).forEach(n => n.remove());
+        AF.menuItems({ mode, status: s }).forEach(it => { const b = button(it.id, it.text); b.setAttribute('role', 'menuitem'); b.addEventListener('click', () => MENU_ACTIONS[it.id]()); panel.appendChild(b); added.push(b); });
+        el.hidden = panel.children.length === 0;
+        if (el.hidden) close();
       };
-      // a plain Sign out button next to it, for someone who is signed in (the same sign-out as in the account panel)
-      const out = make('button', { id: 'signOutBtn', className: 'syncbtn', textContent: AF.TEXT.signOutButton, hidden: true });
-      out.addEventListener('click', () => logoutTo());
-      el.after(out);
-      listeners.push((s, detail) => { paint(s, detail); out.hidden = !AF.showSignOut(s, mode); });
-      paint(status); out.hidden = !AF.showSignOut(status, mode);
-      el.addEventListener('click', e => (mode === 'session' ? sessionClick() : tokenClick(e)));
+      listeners.push(paint); paint(status);
+      el.addEventListener('click', () => { panel.hidden = !panel.hidden; el.setAttribute('aria-expanded', String(!panel.hidden)); });
+      panel.addEventListener('click', e => { if (e.target.closest('a, button')) close(); });
+      doc().addEventListener('click', e => { if (!panel.contains(e.target) && e.target !== el) close(); });
+      doc().addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     }
     return { mountButton };
   })();

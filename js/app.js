@@ -305,7 +305,7 @@
     recompute();
     tour.init();
     if (location.hash === '#mutualCard' && dx()) $('mutualCard').scrollIntoView();   // arriving from a click on the QSO map
-    if (window.Sync) { window.Sync.mountButton($('syncBtn')); window.Sync.start().then(r => { if (r && r.changed) location.reload(); else { chart.photo.id = null; chart.sky(); } }); }
+    if (window.Sync) { window.Sync.mountButton($('menuBtn')); window.Sync.start().then(r => { if (r && r.changed) location.reload(); else { chart.photo.id = null; chart.sky(); } }); }
     // keep the day rollover honest if the page is left open
     setInterval(() => { if (T.startFor(S, Date.now()) !== run.startMs) recompute(); }, 60000);
     window.__eme = { get state() { return S; }, get samples() { return run.samples; }, get passes() { return run.passes; } };

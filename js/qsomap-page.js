@@ -27,5 +27,5 @@
   $('qsomap').addEventListener('click', e => at(e, (la, lo) => { QM.place(S, la, lo); save(); location.href = 'index.html#mutualCard'; }));
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (view.cov) draw(); }, 100); });
   setTimeout(() => { compute(); draw(); }, 30);
-  if (window.Sync) { window.Sync.mountButton($('syncBtn')); window.Sync.start().then(r => { if (r && r.changed) location.reload(); }); }
+  if (window.Sync) { window.Sync.mountButton($('menuBtn')); window.Sync.start().then(r => { if (r && r.changed) location.reload(); }); }
 })();

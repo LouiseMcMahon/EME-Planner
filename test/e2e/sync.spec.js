@@ -5,30 +5,32 @@ const SANDBOX_STATE = 'eme-planner-v1-sandbox', signedIn = { me: [{ signedIn: tr
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const seedLocal = (page, doc) => page.addInitScript(([k, d]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(d)); }, [SANDBOX_STATE, doc]);
 
-test('static hosting with no backend: the planner works and there is no sync button', flow('sync.noBackend@signedOut'), async ({ page }) => {
+test('static hosting with no backend: the planner works and the menu has no account items', flow('sync.noBackend@signedOut'), async ({ page }) => {
   await page.route('**/api/ping', r => r.fulfill({ status: 404, body: 'not found' }));
   const errors = await openSandbox(page);
   await expect(page.locator('#lat')).toBeVisible();
-  await expect(page.locator('#syncBtn')).toBeHidden();
+  await expect(page.locator('#menuBtn')).toHaveAttribute('data-sync', 'none');
+  await page.locator('#menuBtn').click();
+  await expect(page.locator('#menuSignIn, #menuAccount, #menuSignOut')).toHaveCount(0);
   expect(errors.filter(e => !/api\/ping/.test(e))).toEqual([]);   // a static host answers the ping with 404: expected
 });
 
 test('signed in but the server cannot be reached: changes are queued and the button says so', flow('sync.offline@signedIn'), async ({ page }) => {
   await hosted(page, signedIn);
   await openSandbox(page);
-  await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
+  await expect(page.locator('#menuBtn')).toHaveAttribute('data-sync', 'synced');
   await page.route('**/api/state', r => r.abort());
   await page.locator('#lat').fill('53.5'); await page.locator('#lat').blur();
-  await expect(page.locator('#syncBtn')).toHaveText('☁ Offline — changes queued', { timeout: 10000 });
+  await expect(page.locator('#menuBtn')).toHaveAttribute('data-sync', 'offline', { timeout: 10000 });
 });
 
 test('signed in but the server answers with an error: the button says Sync error and the page keeps working', flow('sync.error@signedIn'), async ({ page }) => {
   await hosted(page, signedIn);
   await openSandbox(page);
-  await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
+  await expect(page.locator('#menuBtn')).toHaveAttribute('data-sync', 'synced');
   await page.route('**/api/state', r => json(r, { error: 'database unavailable' }, 500));
   await page.locator('#lat').fill('53.5'); await page.locator('#lat').blur();
-  await expect(page.locator('#syncBtn')).toHaveText('☁ Sync error', { timeout: 10000 });
+  await expect(page.locator('#menuBtn')).toHaveAttribute('data-sync', 'error', { timeout: 10000 });
   await expect(page.locator('#lat')).toHaveValue('53.5');
 });
 
@@ -38,7 +40,7 @@ test('this browser and the account both changed: "keep this device" overwrites t
   let asked = '';
   page.on('dialog', d => { asked = d.message(); d.accept(); });
   await openSandbox(page);
-  await expect(page.locator('#syncBtn')).toHaveText('☁ Synced');
+  await expect(page.locator('#menuBtn')).toHaveAttribute('data-sync', 'synced');
   expect(asked).toContain('both have different changes');
   expect(backend.calls.some(c => c.method === 'PUT' && JSON.parse(c.body).data.lat === 48.25)).toBe(true);
 });
