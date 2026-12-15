@@ -4,7 +4,10 @@ async function openSandbox(page, file) {
   const errors = []; page.on('console', m => { if (m.type() === 'error' && !/status of 404/.test(m.text())) errors.push(m.text()); }); page.on('response', r => { if (r.status() === 404) errors.push('404 ' + r.url()); }); page.on('pageerror', e => errors.push(String(e)));
   await page.goto('/' + (file || 'index.html') + '?sandbox=1');
   // Let the first sync with the backend finish before the test starts typing, as a person would (a sync that lands later can replace what was just entered).
-  await page.waitForFunction(() => { const b = document.getElementById('syncBtn'); return !b || /Synced|Not saved|Sign in|Offline|error/i.test(b.textContent) || b.hidden; }, null, { timeout: 5000 }).catch(() => null);
+  // The button is hidden until the status is known, so wait on the status itself, then one more turn for the page's own handler (it may reload).
+  await page.waitForFunction(() => !window.Sync || window.Sync.status !== 'unknown', null, { timeout: 5000 });
+  // If that turn is the page reloading itself (the server had newer data), wait for the reloaded page's sync too.
+  await page.evaluate(() => new Promise(r => setTimeout(r, 0))).catch(() => page.waitForFunction(() => !window.Sync || window.Sync.status !== 'unknown', null, { timeout: 5000 }));
   return errors;
 }
 // Sets a field the way a user would (type, then leave the field so the change event fires).
