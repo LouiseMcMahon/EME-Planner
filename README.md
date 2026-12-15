@@ -8,7 +8,7 @@
 
 Moonbounce (EME) needs the Moon to be above whatever is around your antenna: the house, the hedge, the neighbour's shed. A normal Moon calculator only knows about a perfectly flat horizon. EME Planner lets you describe your actual obstructions, then tells you when the Moon is clear of them, how noisy the sky will be behind it, whether the Sun is out of the way, and when you can share the Moon with another station to arrange a sked.
 
-It runs in your web browser, works offline once loaded, and keeps your data on your own computer.
+**Use it now at <https://emeplanner.com>.** It runs in your web browser and works offline once loaded. You can use it straight away with no account (everything stays in your browser), or sign in to keep your sites, obstructions and scans safe and the same on every device.
 
 ![The planner: Moon position now, link budget and the sky chart showing the Moon track against the obstructions](docs/images/planner.png)
 
@@ -50,17 +50,11 @@ You do not need a tripod, a special camera or a separate app. Open the live scan
 
 The picture is a reference, not a photograph: the frames are stitched but not blended, so you can see the seams. It is there to check the profile against, and the profile does the work. Nothing is uploaded to anyone: the picture is kept on your own computer, and you can untick "Also save a small panorama picture" if you would rather not keep it. If you already have a 360° panorama photo taken from the antenna position, you can import that instead.
 
-The phone browser only allows camera and motion sensors on a secure (HTTPS) address, so the scan needs the backend set up as described under Getting started. Scan again in summer and winter if your obstructions are deciduous, as the profile changes with the leaves.
+The phone browser only allows camera and motion sensors on a secure (HTTPS) address. The hosted site at <https://emeplanner.com> already is one; if you run your own copy, the scan needs the backend set up as described under Running your own copy. If you are signed in on a computer, the app can show a QR code that signs your phone in, so you do not have to type a password on it. Scan again in summer and winter if your obstructions are deciduous, as the profile changes with the leaves.
 
 ## Getting started
 
-You need nothing installed to look around. Either open `index.html` in a browser, or serve the folder:
-
-```
-python -m http.server 8765
-```
-
-and open <http://localhost:8765>. Then:
+Go to <https://emeplanner.com>. There is nothing to install.
 
 1. Enter your **locator** (such as `IO91wm`) or latitude and longitude, and pick your **band**.
 2. Set your **obstructions** with "Configure obstructions…" under the sky chart.
@@ -68,7 +62,25 @@ and open <http://localhost:8765>. Then:
 4. Fill in **My antenna & radio** to switch on the link budget.
 5. Add a **DX station** to see when you share the Moon.
 
-Settings and obstructions are stored in your browser. To keep them safe, sync them between your PC and phone and use the live scan, run the optional backend (Node 18 or newer, nothing else to install):
+### Accounts (optional)
+
+Without an account you are a guest: everything works and is kept in this browser only, so clearing the browser's data loses it. Create an account to keep your settings, sites, obstruction profiles, scans and panorama pictures on the server and the same on your PC, phone and tablet.
+
+- **Sign up** with an email address (you confirm it by email) and a password, and add a **passkey** if you would like to sign in without typing a password. An authenticator-app code is optional.
+- **Your guest work comes with you.** The first time you sign in, what you did as a guest is uploaded to your account. If both sides already have different changes, you are asked which to keep.
+- **Phone sign-in by QR code.** Signed in on a computer, show the QR code and scan it with your phone to sign the phone in.
+- **Callsign lookup.** Enter your own QRZ login in the account panel to fill in locators from callsigns; only the callsign is sent to QRZ.
+- **Delete your account** in the account panel to remove your data, pictures and sign-in record.
+
+## Running your own copy
+
+You do not need to, but you can. Nothing needs installing to look around: either open `index.html` in a browser, or serve the folder:
+
+```
+python -m http.server 8765
+```
+
+and open <http://localhost:8765>. Settings and obstructions are then stored in your browser. To keep them safe on your own computer, sync them between your PC and phone and use the live scan, run the optional local backend (Node 18 or newer, nothing else to install):
 
 ```
 npm start
@@ -88,10 +100,11 @@ The page called **Data & sources** (the link at the top of the app, or `data.htm
 
 ## Your data stays yours
 
-Everything is stored in your browser, or on your own computer if you run the backend. Nothing is uploaded anywhere. The only things that ever leave your machine are optional: a callsign lookup on QRZ if you set it up (only the callsign is sent), and the Faraday estimate, which downloads NOAA's public ionosphere maps (nothing about you is sent). Add `?sandbox=1` to the address to try things out in a completely separate scratch copy. A hosted version with accounts is being built (not live yet): without an account it keeps everything in your browser too, and the [Data & sources page](data.html) says what an account would store.
+As a guest, everything is stored in your browser and nothing about your sites or settings is sent to the server. If you run your own copy, it is stored on your own computer. If you create an account on <https://emeplanner.com>, your settings, sites, obstruction profiles, scans and pictures are stored under your account on the server in the EU (AWS, Ireland); other users cannot read them, and you can delete the account and everything in it. The only other things that leave your machine are optional: a callsign lookup on QRZ if you set it up (only the callsign is sent), and the Faraday estimate, which uses NOAA's public ionosphere maps (nothing about you is sent). Add `?sandbox=1` to the address to try things out in a completely separate scratch copy. The [Data & sources page](data.html) gives the full detail, including what has not been verified yet.
 
 ## More
 
 - [Technical and developer notes](docs/DEVELOPMENT.md): every feature in depth, the backend, HTTPS, QRZ lookup, tests and mutation testing.
+- [Hosting and deploys](infra/README.md): the AWS setup, sign-in settings, per-pull-request previews and how a merge to `main` goes live.
 - `data.html`, in the app: data sources, assumptions and verification status.
 - `node tools/screenshots.js` re-takes the pictures above using made-up demo data.
