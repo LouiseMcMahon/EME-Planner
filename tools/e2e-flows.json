@@ -180,6 +180,18 @@
   {
    "id": "token.signOut",
    "states": ["signedIn"]
+  },
+  {
+   "id": "bands.page",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
+   "id": "obstructions.backdrop",
+   "states": ["signedIn"]
+  },
+  {
+   "id": "sandbox.reset",
+   "states": ["signedOut", "signedIn"]
   }
  ]
 }

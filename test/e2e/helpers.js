@@ -75,6 +75,7 @@ async function hosted(page, { me = [{ signedIn: false, canRefresh: false }], sta
     if (q.method() === 'DELETE') { photos.delete(id); return json(r, { ok: true }); }
     return photos.has(id) ? r.fulfill({ status: 200, contentType: 'image/jpeg', body: photos.get(id) }) : json(r, { error: 'not found' }, 404);
   });
+  await page.route('**/api/sandbox', r => { log(r); json(r, { ok: true }); });
   await page.route('**/api/ionosphere', r => { log(r); json(r, fakeIonosphere()); });
   // Phone sign-in by QR code: a code is made once and works once, as on the real server.
   const issued = new Map();

@@ -1,12 +1,12 @@
 {
  "js/app.js": 94.9,
- "js/backdrop.js": 19.2,
- "js/bands.js": 68.4,
+ "js/backdrop.js": 100,
+ "js/bands.js": 100,
  "js/data.js": 100,
  "js/env.js": 72.9,
- "js/obstructions.js": 74.5,
+ "js/obstructions.js": 85.3,
  "js/qsomap-page.js": 96.4,
- "js/scan.js": 83.6,
+ "js/scan.js": 87.2,
  "js/sites.js": 89.7,
- "js/sync.js": 90.2
+ "js/sync.js": 92.8
 }
