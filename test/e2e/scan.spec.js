@@ -1,5 +1,4 @@
-const { test, expect } = require('@playwright/test');
-const { openSandbox } = require('./helpers');
+const { test, expect, openSandbox } = require('./helpers');
 // The live scanner with a fake camera (Chromium's built-in test pattern) and a fake compass: the readouts, hint, coverage strip and diagnostics
 // must be drawn without errors, and saving a scan must produce a merged planner profile in the sandbox's own storage.
 test.use({ permissions: ['camera'], launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } });
@@ -57,14 +56,22 @@ test('scanner: calibrate on a landmark, mark an obstruction and measure the fiel
   expect(errors).toEqual([]);
 });
 
-test('scanner: save with no backend keeps the profile on this phone, and it can be downloaded', async ({ page }) => {
+test('scanner: save keeps the profile (on this phone only if not signed in, in the account if signed in), and it can be downloaded', async ({ page, mode, backend }) => {
   const errors = await startScanner(page);
   await page.locator('#markBtn').click();
   // save: no backend is signed in, so it is kept on this phone only, and the planner state now holds a profile
   await page.locator('#saveBtn').click();
   await expect(page.locator('#saveDlg')).toBeVisible();
-  await expect(page.locator('#saveTitle')).toContainText('Saved on this phone only');
-  await expect(page.locator('#saveBody')).toContainText('not backed up');
+  if (mode === 'signed-in') {
+    // the profile reached the account (the fake backend holds it) and the dialog says so
+    await expect(page.locator('#saveTitle')).toContainText('✓ Saved');
+    await expect(page.locator('#saveBody')).toContainText('Synced to your server');
+    expect(backend.scans.size).toBe(1);
+  } else {
+    await expect(page.locator('#saveTitle')).toContainText('Saved on this phone only');
+    await expect(page.locator('#saveBody')).toContainText('not backed up');
+    if (backend) expect(backend.scans.size).toBe(0);
+  }
   await page.locator('#saveClose').click();
   const stored = await page.evaluate(() => { const k = Object.keys(localStorage).find(x => /planner/.test(x)); return JSON.parse(localStorage.getItem(k)); });
   expect(Array.isArray(stored.horizon.el) && stored.horizon.el.length > 0).toBe(true);

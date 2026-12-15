@@ -30,7 +30,8 @@
         try {
           const real = JSON.parse(root.localStorage.getItem('eme-sync') || '{}'), sb = JSON.parse(root.localStorage.getItem('eme-sync-sandbox') || '{}');
           const token = sb.token || real.token || '';
-          if (token) await root.fetch('api/sandbox', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token, 'X-EME-Sandbox': '1' } });
+          if (root.Sync && root.Sync.mode === 'session') await root.Sync.sandboxReset();       // hosted: your own sandbox, through your sign-in
+          else if (token) await root.fetch('api/sandbox', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token, 'X-EME-Sandbox': '1' } });
         } catch (e) { /* offline is fine */ }
         ['eme-planner-v1', 'eme-sync', 'eme-scan-fov'].forEach(k => root.localStorage.removeItem(k + '-sandbox'));
         root.location.reload();

@@ -91,7 +91,12 @@ button.primary { background: #1d4d7a; border-color: var(--accent); }
 .linkbtn { display: inline-block; padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel2); color: var(--text); text-decoration: none; }
 .linkbtn:hover { border-color: var(--accent); }
 .syncbtn { font-size: 12px; padding: 3px 10px; border-radius: 12px; }
-.syncbtn.synced { color: var(--good); } .syncbtn.pending { color: var(--ok); } .syncbtn.signin, .syncbtn.error { color: var(--poor); } .syncbtn.offline { color: var(--ok); }
+.syncbtn.synced { color: var(--good); } .syncbtn.pending { color: var(--ok); } .syncbtn.signin, .syncbtn.error { color: var(--poor); } .syncbtn.offline { color: var(--ok); } .syncbtn.guest { color: var(--ok); }
+.guestbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 6px 12px; font-size: 13px; background: var(--panel, #1b2430); border-bottom: 1px solid var(--poor, #c0504d); }
+.guestbar a { color: inherit; font-weight: 600; }
+.acctpanel { position: fixed; top: 60px; right: 12px; z-index: 900; width: min(360px, calc(100vw - 24px)); padding: 14px; border-radius: 10px; font-size: 13px; background: var(--panel, #1b2430); border: 1px solid var(--line, #3a4656); box-shadow: 0 6px 24px rgba(0,0,0,.4); }
+.acctpanel h2, .acctpanel h3 { margin: 0 0 6px; } .acctpanel input { display: block; width: 100%; margin: 4px 0; box-sizing: border-box; } .acctpanel button { margin: 4px 6px 4px 0; }
+.acctmsg { min-height: 1.2em; }
 .cmpbar { background: var(--panel2); border-radius: 4px; height: 10px; overflow: hidden; } .cmpbar i { display: block; height: 100%; background: var(--good); }
 tr.activesite td { background: #12263a; }
 .skylink { margin-top: 8px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
