@@ -8,11 +8,13 @@
  *   publicIonosphere: answer GET /api/ionosphere without signing in (the hosted version: it is global public data, so guests can use the Faraday estimate)
  *   ping:      extra fields for GET /api/ping, e.g. { auth: 'session' } so the page knows to sign in with cookies instead of a token
  *   deleteAccount: async (D) => ..., enables DELETE /api/account (the hosted version)
+ *   events:    { record({ name, addr, ua }) } counts POST /api/event (the hosted version; without it the route accepts and discards the count)
  * The QRZ login is the signed-in user's own: D.getQrzCreds() / putQrzCreds() / deleteQrzCreds().
  * A body that is an object is sent as JSON; a Buffer is sent as is. Errors carry .status (errors.js). */
 const crypto = require('crypto');
 const { validHorizon, validState, isObj, finite } = require('./validate.js');
 const { httpError: err } = require('./errors.js');
+const Analytics = require('../js/analytics.js');
 const HANDOFF_SECONDS = 120, SEALED = /^[A-Za-z0-9_-]{20,8000}$/, CODE = /^[A-Za-z0-9_-]{22}$/;
 const MAX_SCANS = 500, MAX_PHOTO = 4 * 1024 * 1024, MAX_PHOTOS = 300;
 const CALLSIGN = /^[A-Z0-9]{1,4}\/?[A-Z0-9]{1,8}(\/[A-Z0-9]{1,4})?$/;
@@ -104,7 +106,7 @@ async function takeHandoffRoute(takeHandoff, req) {
   return ok({ sealed });
 }
 
-function createApi({ authorise, qrz, iono, publicIonosphere = false, ping = {}, deleteAccount = null, takeHandoff = null }) {
+function createApi({ authorise, qrz, iono, publicIonosphere = false, ping = {}, deleteAccount = null, takeHandoff = null, events = null }) {
   async function routeIonosphere() {
     // global public maps only: nothing about the user is sent to NOAA.
     try { return ok(await iono()); } catch (e) { throw err(502, 'ionosphere data unavailable: ' + (e.message || e)); }
@@ -142,11 +144,19 @@ function createApi({ authorise, qrz, iono, publicIonosphere = false, ping = {}, 
     [null, /^\/api\/state$/, routeState], [null, /^\/api\/scans$/, routeScans],
     [null, /^\/api\/photos\/([a-z0-9]{1,40})$/, routePhoto], [null, /^\/api\/scans\/([a-z0-9]{1,40})$/, routeScan]
   ];
+  // Anonymous usage count: only a name from the fixed list is read from the body; the visitor's address and browser go to the counter, which keeps a daily hash.
+  async function postEvent(req) {
+    const name = Analytics.eventName(await req.json());
+    if (!name) throw err(400, 'unknown event');
+    if (events) await events.record({ name, addr: Analytics.viewerAddress(req.headers['cloudfront-viewer-address']), ua: req.headers['user-agent'] });
+    return ok({ ok: true }, 202);
+  }
   // The few routes that need no sign-in: ping, the public ionosphere maps (the hosted version) and a phone taking the sealed sign-in from a QR code.
   function publicRoute(req) {
     const is = (method, path) => req.method === method && req.path === path;
     if (is('GET', '/api/ping')) return () => ok(Object.assign({ ok: true, service: 'eme-planner' }, ping));
     if (publicIonosphere && is('GET', '/api/ionosphere')) return routeIonosphere;
+    if (is('POST', '/api/event')) return () => postEvent(req);
     return takeHandoff && is('POST', '/api/handoff/take') ? () => takeHandoffRoute(takeHandoff, req) : null;
   }
   return async function handle(req) {

@@ -142,6 +142,7 @@ module "monitoring" {
   name_prefix        = local.name_prefix
   function_names     = module.api.function_names
   api_id             = module.apigw.api_id
+  distribution_id    = module.edge.distribution_id
   db_cluster_id      = module.database.cluster_id
   db_max_capacity    = var.db_max_capacity
   alert_email        = var.alert_email

@@ -180,7 +180,7 @@
     pick: (id, key) => () => { const v = parseFloat($(id).value); if (!isNaN(v)) { linkInputs.lk()[key] = v; save(); render.link(); } },
     chosen: id => () => { linkInputs.lk()[id === 'lkMode' ? 'mode' : 'partner'] = $(id).value; if (id === 'lkMode') linkInputs.lk().chosen = true; save(); render.link(); },
     bind() {
-      document.addEventListener('click', e => { if (e.target && e.target.id === 'faraBtn') { S.faraday = true; save(); render.link(); } });
+      document.addEventListener('click', e => { if (e.target && e.target.id === 'faraBtn') { S.faraday = true; save(); render.link(); window.EME_ENV.track('faraday_on'); } });
       for (const [id, key] of [['antGain', 'gain'], ['antPw', 'pw'], ['antTx', 'txLoss'], ['antRx', 'rxLoss'], ['antNf', 'nf'], ['antH', 'hM'], ['antPe', 'pointErr']]) $(id).addEventListener('change', linkInputs.ant(id, key));
       for (const [id, key] of [['wxRain', 'rain'], ['wxCloud', 'cloud'], ['wxRainH', 'rainH']]) $(id).addEventListener('change', linkInputs.wx(id, key));
       for (const [id, key] of [['lkPGain', 'pGain'], ['lkPPw', 'pPw'], ['lkBw', 'bw'], ['lkSnr', 'snr']]) $(id).addEventListener('change', linkInputs.pick(id, key));
@@ -198,7 +198,7 @@
     msg(t, cls) { $('dxHint').className = 'hint' + (cls ? ' ' + cls : ''); $('dxHint').textContent = t; },
     typed: () => !!$('dxLoc').value.trim(),
     async ask(call) {
-      try { return await window.Sync.qrz(call); } catch (e) { this.msg('Could not reach the backend for the QRZ lookup. Enter the locator by hand.', 'err'); return null; }
+      try { window.EME_ENV.track('qrz_lookup'); return await window.Sync.qrz(call); } catch (e) { this.msg('Could not reach the backend for the QRZ lookup. Enter the locator by hand.', 'err'); return null; }
     },
     async fill() {
       const call = $('dxName').value.trim().toUpperCase();
@@ -256,7 +256,7 @@
     save() {
       const name = (prompt('Name for this site (e.g. Back garden, Front drive, Allotment):', S.activeSite ? '' : 'Back garden') || '').trim();
       if (!name) return;
-      AS.sites.add(S, name, Date.now().toString(36) + Math.random().toString(36).slice(2, 5)); save(); recompute();
+      AS.sites.add(S, name, Date.now().toString(36) + Math.random().toString(36).slice(2, 5)); save(); recompute(); window.EME_ENV.track('site_saved');
     },
     compute() {
       const tbl = $('cmpTable'), hint = $('cmpHint'), days = +$('cmpDays').value, d = dx(), list = PG.compare.rows(S);

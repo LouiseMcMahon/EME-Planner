@@ -14,6 +14,14 @@
   } catch (e) { on = false; }
   const suffix = on ? '-sandbox' : '';
   const env = { sandbox: on, key: name => name + suffix };
+  // Anonymous usage count (js/analytics.js decides whether it may be sent; the server keeps only the event name and a daily hash). Never throws, never waits.
+  env.track = name => {
+    try {
+      const A = root.Analytics, nav = root.navigator;
+      if (!A || !A.shouldTrack({ sandbox: on, hostname: root.location.hostname, dnt: nav.doNotTrack || root.doNotTrack, webdriver: !!nav.webdriver })) return;
+      root.fetch('api/event', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-EME-Request': '1' }, body: JSON.stringify({ name }) }).catch(() => {});
+    } catch (e) { /* counting must never break the page */ }
+  };
   root.EME_ENV = env;
   if (on && root.document) {
     const draw = () => {
@@ -39,4 +47,5 @@
     };
     if (root.document.body) draw(); else root.document.addEventListener('DOMContentLoaded', draw);
   }
+  env.track('page_view');
 })(window);
