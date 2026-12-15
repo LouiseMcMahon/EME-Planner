@@ -34,3 +34,8 @@ variable "allow_destroy" {
   type    = bool
   default = false
 }
+
+variable "distribution_id" {
+  description = "The CloudFront distribution, for the traffic widget on the usage dashboard."
+  type        = string
+}

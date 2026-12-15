@@ -159,6 +159,9 @@
   "js/segtype.js": [
    "test/segtype-test.js",
    "test/segtype-snapshot-test.js"
+  ],
+  "js/analytics.js": [
+   "test/analytics-test.js"
   ]
  },
  "pending": [],
