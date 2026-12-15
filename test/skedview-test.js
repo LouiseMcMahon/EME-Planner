@@ -51,9 +51,13 @@ check('bands offered: every band once, labelled', bands.length === 15 && bands[0
 check('bands ticked at first: those with antenna figures, and the planner\'s own band', bands.filter(b => b.checked).map(b => b.f).join() === '144,432,2320' && bands.find(b => b.f === 144).hasAnt && !bands.find(b => b.f === 1296).hasAnt && !bands.find(b => b.f === 432).hasAnt);
 check('bands ticked with a share: exactly the shared bands', V.bandChoices(raw, { bands: [50, 1296] }).filter(b => b.checked).map(b => b.f).join() === '50,1296');
 check('bands with nothing saved: none ticked', V.bandChoices(null, null).filter(b => b.checked).length === 0 && V.bandChoices({}, null).length === 15);
-check('link: sked.html beside the page, with the code, and no query or hash from this one', V.linkUrl('https://x.test/app/share.html?sandbox=1#a', 'abc_-') === 'https://x.test/app/sked.html?c=abc_-' && V.linkUrl('http://127.0.0.1:8815/share.html', 'q') === 'http://127.0.0.1:8815/sked.html?c=q');
+check('link: the planner beside the page, with the code', V.linkUrl('https://x.test/app/share.html?sandbox=1#a', 'abc_-') === 'https://x.test/app/index.html?c=abc_-');
+check('link: sked.html beside the page, with the code, and no query or hash from this one', V.quickUrl('https://x.test/app/share.html?sandbox=1#a', 'abc_-') === 'https://x.test/app/sked.html?c=abc_-' && V.quickUrl('http://127.0.0.1:8815/share.html', 'q') === 'http://127.0.0.1:8815/sked.html?c=q');
 check('owner wording is present', ['needSignIn', 'noStation', 'shows', 'saved', 'stopped', 'copied', 'copyFailed', 'needBand', 'stopAsk'].every(k => typeof V.OWNER[k] === 'string' && V.OWNER[k].length > 10) && /not your exact position/.test(V.OWNER.shows) && /QRZ login/.test(V.OWNER.shows));
 check('no link: says where the page comes from', /opens from a link that someone sends you/.test(V.NO_LINK));
 check('form hint: nothing typed is sent anywhere', /stay in this browser/.test(V.FORM_HINT) && /Nothing you type here is sent/.test(V.FORM_HINT));
 
 if (fail) { console.log(fail + ' FAILED'); process.exit(1); } else console.log('All sked wording tests passed');
+
+check('joinedText names who shared and says what to do next', V.joinedText({ label: 'M7NHD' }).startsWith('M7NHD shared their station.') && /obstructions/.test(V.joinedText({})) && V.joinedText({}).startsWith('a station shared'));
+check('joinFailed asks for a new link', /ask them for a new one/.test(V.joinFailed));

@@ -2,13 +2,12 @@
 (function () {
   'use strict';
   const A = window.Astro, M = window.Model, Link = window.Link, PV = window.PlanView, PG = window.PageView, LV = window.LinkView, LC = window.LinkCalc, SR = window.ShowRules, MB = window.ModeBand;
-  const AS = window.AppState, SL = window.SkedLoss, SD = window.SkyDraw, DD = window.DayDraw, T = AS.time, clamp = AS.clamp, DAY = AS.DAY;
+  const AS = window.AppState, SS = window.SkedShare, SV = window.SkedView, SL = window.SkedLoss, SD = window.SkyDraw, DD = window.DayDraw, T = AS.time, clamp = AS.clamp, DAY = AS.DAY;
   const $ = id => document.getElementById(id), ENV = window.EME_ENV || { key: k => k };
   const STORE_KEY = ENV.key('eme-planner-v1'), SKYPH_KEY = ENV.key('eme-skyphoto'), SKYLAB_KEY = ENV.key('eme-skylabels'), STEP = 2, perDay = () => 1440 / STEP;
   const savedRaw = localStorage.getItem(STORE_KEY), TOUR_KEY = ENV.key('eme-tour');   // savedRaw: is this a returning user? (decided before anything is saved)
   const S = AS.fromSaved((() => { try { return JSON.parse(savedRaw || 'null'); } catch (e) { return null; } })());
-  const run = { samples: [], passes: [], mutuals: [], startMs: 0, scrubT: Date.now() };
-  const ion = { io: null, busy: false, msg: '' };
+  const run = { samples: [], passes: [], mutuals: [], startMs: 0, scrubT: Date.now() }, ion = { io: null, busy: false, msg: '' };
   // The start-date calendar (flatpickr, vendored in js/vendor/): it works in plain 'YYYY-MM-DD' days, which are the days of the chosen time zone.
   const startPicker = window.flatpickr($('startDate'), { disableMobile: true, dateFormat: 'Y-m-d', locale: { firstDayOfWeek: 1 }, positionElement: $('startBtn'),
     onChange: (dates, str) => { S.startDate = str; save(); run.scrubT = 0; recompute(); } });
@@ -29,7 +28,9 @@
   function recompute() {
     run.startMs = T.startFor(S, Date.now());
     const d = dx(), me = AS.meFor(S, S.lat, S.lon, S.horizon);
-    run.samples = M.analyze({ start: run.startMs, days: S.days, stepMin: STEP, me, dx: d ? { lat: d.lat, lon: d.lon, minEl: S.dxMinEl } : null, freq: S.freq, sunKeep: S.sunKeep });
+    const own = M.analyze({ start: run.startMs, days: S.days, stepMin: STEP, me, dx: d ? { lat: d.lat, lon: d.lon, minEl: S.dxMinEl } : null, freq: S.freq, sunKeep: S.sunKeep });
+    // a station that was shared with you is seen through its own obstructions, not a flat horizon
+    run.samples = d && d.view ? SS.withPartner(own, d.view, { start: run.startMs, days: S.days, stepMin: STEP, freq: S.freq, sunKeep: S.sunKeep }) : own;
     run.passes = M.windows(run.samples, STEP, s => s.state === 3, S.freq, me);
     run.mutuals = d ? M.windows(run.samples, STEP, s => s.mutual, S.freq, me) : [];
     run.scrubT = clamp(run.scrubT, run.startMs, run.startMs + S.days * DAY - 1);
@@ -296,6 +297,19 @@
     },
   };
 
+  // Opened from a shared link (?c=code): add that station to the DX list, selected, and say what to do next. The link is then dropped from the address.
+  async function joinShared() {
+    const q = new URLSearchParams(location.search), code = q.get('c'), bar = $('sharedBar');
+    if (!code) return;
+    try {
+      const r = await fetch('api/shared/' + encodeURIComponent(code), { cache: 'no-store' }), view = await r.json();
+      if (!r.ok) throw new Error(view.error);
+      SS.addShared(S, view, code); save(); recompute(); bar.textContent = SV.joinedText(view); $('mutualCard').scrollIntoView();
+    } catch (e) { bar.textContent = SV.joinFailed; }
+    bar.hidden = false; q.delete('c');
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  }
+
   function init() {
     [settings, linkInputs, qrz, timeInputs, sites].forEach(o => o.bind());
     for (const [id, key] of [['skyLabels', SKYLAB_KEY], ['skyPhoto', SKYPH_KEY]]) {
@@ -305,7 +319,7 @@
     recompute();
     tour.init();
     if (location.hash === '#mutualCard' && dx()) $('mutualCard').scrollIntoView();   // arriving from a click on the QSO map
-    if (window.Sync) { window.Sync.mountButton($('menuBtn')); window.Sync.start().then(r => { if (r && r.changed) location.reload(); else { chart.photo.id = null; chart.sky(); } }); }
+    if (window.Sync) { window.Sync.mountButton($('menuBtn')); window.Sync.start().then(r => { if (r && r.changed) location.reload(); else { chart.photo.id = null; chart.sky(); joinShared(); } }); } else joinShared();
     // keep the day rollover honest if the page is left open
     setInterval(() => { if (T.startFor(S, Date.now()) !== run.startMs) recompute(); }, 60000);
     window.__eme = { get state() { return S; }, get samples() { return run.samples; }, get passes() { return run.passes; } };

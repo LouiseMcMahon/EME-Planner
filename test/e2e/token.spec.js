@@ -50,6 +50,20 @@ const AUTH = { Authorization: 'Bearer e2e-token', 'X-EME-Sandbox': '1' };
 const OWNER = { lat: 51.5123, lon: -0.1234, freq: 144, horizon: { bin: 5, el: new Array(72).fill(3) }, margin: 1, minEl: 0, maxLoss: 3, season: 'auto',
   ants: { 144: { gain: 14, pw: 500, nf: 0.5, beam: 30 } }, sites: [{ id: 'garden', name: 'My secret garden', lat: 51.5123, lon: -0.1234, horizon: { bin: 5, el: new Array(72).fill(3) } }] };
 
+// A browser that has never signed in opens the link: the planner with their station added, then the simpler page with windows.
+async function visitAsGuest(browser, link) {
+  const visitor = await (await browser.newContext({ baseURL: test.info().project.use.baseURL, timezoneId: 'UTC' })).newPage();
+  await visitor.goto(link + '&sandbox=1');
+  await expect(visitor.locator('#sharedBar')).toContainText('M7NHD shared their station');
+  await expect(visitor.locator('#mutualName')).toHaveText('M7NHD');
+  await visitor.goto(link.replace('index.html', 'sked.html') + '&sandbox=1');
+  await expect(visitor.locator('#skWho')).toContainText('M7NHD · locator IO91wm');
+  await expect(visitor.locator('#skYouForm')).toBeVisible();
+  await visitor.locator('#gLoc').fill('FN31pr'); await visitor.locator('#gGain').fill('20'); await visitor.locator('#gPw').fill('100'); await visitor.locator('#gPw').blur();
+  await expect(visitor.locator('tr.skwin')).toHaveCount(8);
+  await visitor.context().close();
+}
+
 test('local server: the owner shares a link, a visitor with no sign-in sees only the public view and gets windows, and stopping ends it', flow('share.owner@signedIn'), async ({ page, request, browser }) => {
   await request.delete('/api/sandbox', { headers: AUTH });
   await request.put('/api/state', { headers: AUTH, data: { ifRev: 0, data: OWNER } });
@@ -68,13 +82,7 @@ test('local server: the owner shares a link, a visitor with no sign-in sees only
   // the owner's own routes still need the token
   expect((await request.get('/api/share')).status()).toBe(401);
   // a visitor in a browser that has never signed in
-  const visitor = await (await browser.newContext({ baseURL: test.info().project.use.baseURL, timezoneId: 'UTC' })).newPage();
-  await visitor.goto(link + '&sandbox=1');
-  await expect(visitor.locator('#skWho')).toContainText('M7NHD · locator IO91wm');
-  await expect(visitor.locator('#skYouForm')).toBeVisible();
-  await visitor.locator('#gLoc').fill('FN31pr'); await visitor.locator('#gGain').fill('20'); await visitor.locator('#gPw').fill('100'); await visitor.locator('#gPw').blur();
-  await expect(visitor.locator('tr.skwin')).toHaveCount(8);
-  await visitor.context().close();
+  await visitAsGuest(browser, link);
   // stopping ends the link
   page.once('dialog', d => d.accept());
   await page.locator('#shStop').click();

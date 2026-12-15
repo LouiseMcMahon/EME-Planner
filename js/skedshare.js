@@ -77,6 +77,21 @@
     }
     return out;
   }
+  // On the planner's home page: the shared station as an entry in the DX list. It keeps the public view, so the planner can use its obstructions.
+  // Opening the same link again replaces that entry (the sharer may have changed their settings) and selects it.
+  function addShared(S, view, code) {
+    const st = { name: String(view.label || 'SHARED').toUpperCase().slice(0, 79), lat: view.lat, lon: view.lon, src: 'shared', code, view };
+    const i = S.stations.findIndex(x => x.src === 'shared' && x.code === code);
+    if (i >= 0) S.stations[i] = st; else S.stations.push(st);
+    S.dxSel = i >= 0 ? i : S.stations.length - 1;
+  }
+  // The planner's samples (mine, from Model.analyze) with the shared station's own view of the Moon added: its elevation, its foliage loss, and a moment is
+  // mutual only when the Moon is usable from both places, through their obstructions and mine. o = { start, days, stepMin, freq, sunKeep }.
+  function withPartner(mine, view, o) {
+    const B = ownerState(view, o.freq);
+    const sb = M.analyze({ start: o.start, days: o.days, stepMin: o.stepMin, me: AS.meFor(B, B.lat, B.lon, B.horizon), dx: null, freq: o.freq, sunKeep: o.sunKeep });
+    return facing(mine, sb, mine.map((s, i) => s.state === 3 && sb[i].state === 3));
+  }
   const modeById = id => Modes.MODES.find(m => m.id === id) || Modes.JT65A;
 
   // How well each end can hear the other at the window's best moment, in dB above the mode's threshold (null when someone has no gain and power entered).
@@ -107,7 +122,7 @@
     return { windows, count: found.length, best };
   }
 
-  const api = { STEP_MIN, MIN_WINDOW_MIN, MAX_WINDOWS, DAYS, FIELDS, ownerState, savedState, guestState, formFromSaved, find, runs, modeById };
+  const api = { STEP_MIN, MIN_WINDOW_MIN, MAX_WINDOWS, DAYS, FIELDS, ownerState, savedState, guestState, formFromSaved, find, runs, modeById, addShared, withPartner };
   // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SkedShare = api;
 })(globalThis);   // globalThis is window in a browser

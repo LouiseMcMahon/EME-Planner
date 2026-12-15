@@ -29,7 +29,7 @@ test('the owner makes a link, updates it without changing the link, and copies i
   await fill(page, 'shLabel', 'M7NHD');
   await page.locator('#shSave').click();
   await expect(page.locator('#shMsg')).toContainText('Saved.');
-  await expect(page.locator('#shLink')).toHaveValue(/\/sked\.html\?c=[A-Za-z0-9_-]{22}$/);
+  await expect(page.locator('#shLink')).toHaveValue(/\/index\.html\?c=[A-Za-z0-9_-]{22}$/);
   await expect(page.locator('#shSave')).toHaveText('Update link');
   const link = await page.locator('#shLink').inputValue();
   const seen = () => backend.sharing.share;
@@ -172,4 +172,27 @@ test('a link that does not work, or has been stopped, says so', flow('sked.badLi
   errors = errors.concat(await openSandbox(page, 'sked.html'));
   await expect(page.locator('#skStatus')).toContainText('opens from a link that someone sends you');
   expect(errors.filter(e => !/api\/shared|status of 404/.test(e))).toEqual([]);
+});
+
+test('a shared link opens the planner with their station as the DX station, seen through their own obstructions', flow('sked.plannerJoin'), async ({ page, backend, mode }) => {
+  test.skip(mode === 'local');
+  const code = makeLink(backend, 'M7NHD');
+  const errors = await openSandbox(page, 'index.html', { query: 'c=' + code });
+  await expect(page.locator('#sharedBar')).toContainText('M7NHD shared their station');
+  await expect(page.locator('#mutualName')).toHaveText('M7NHD');
+  expect(page.url()).not.toContain('c=');
+  const seen = await page.evaluate(() => { const s = window.__eme.samples; return { mutual: s.filter(x => x.mutual).length, withLoss: s.every(x => x.dxEl !== undefined) }; });
+  expect(seen.mutual).toBeGreaterThan(0);
+  expect(seen.withLoss).toBe(true);
+  // a stopped link says so and adds nothing
+  backend.sharing.share = null;
+  await openSandbox(page, 'index.html', { query: 'c=' + code });
+  await expect(page.locator('#sharedBar')).toContainText('did not work');
+  expect(errors.filter(e => !/api\/shared|status of 404/.test(e))).toEqual([]);
+});
+
+test('the DX stations card on the planner links to the share page', async ({ page }) => {
+  await openSandbox(page, 'index.html');
+  await page.locator('#dxShareLink').click();
+  await expect(page).toHaveURL(/share\.html/);
 });

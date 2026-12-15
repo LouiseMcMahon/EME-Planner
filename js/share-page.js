@@ -14,7 +14,7 @@
   }
   function draw() {
     const url = share ? SV.linkUrl(location.href, share.code) : '';
-    $('shLink').value = url; $('shOpen').href = url || '#';
+    $('shLink').value = url; $('shOpen').href = url || '#'; $('shQuick').hidden = !share; $('shQuickLink').href = share ? SV.quickUrl(location.href, share.code) : '#';
     $('shLinkRow').hidden = !share; $('shStop').hidden = !share; $('shSave').textContent = share ? 'Update link' : 'Create link';
     if (share) $('shLabel').value = share.label;
     drawBands();

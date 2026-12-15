@@ -70,10 +70,17 @@
       return { f, label: name + ' (' + f + ' MHz)', hasAnt: has, checked: share ? share.bands.includes(f) : has || !!(raw && raw.freq === f) };
     });
   }
-  // The link to give out: sked.html next to this page, with the code.
-  const linkUrl = (href, code) => href.split(/[?#]/)[0].replace(/[^/]*$/, '') + 'sked.html?c=' + encodeURIComponent(code);
+  // The links to give out: the planner (index.html) or the quick sked.html, next to this page, with the code.
+  const linkTo = (page, href, code) => href.split(/[?#]/)[0].replace(/[^/]*$/, '') + page + '?c=' + encodeURIComponent(code);
+  const linkUrl = (href, code) => linkTo('index.html', href, code), quickUrl = (href, code) => linkTo('sked.html', href, code);
+  const joinFailed = 'That shared link did not work. It may have been stopped or mistyped: ask them for a new one.';
+  // The note on the planner when someone opens a link: who shared, and what to do next.
+  const joinedText = view => nameOf(view) + ' shared their station. The planner now shows their side of the Moon through their own obstructions, '
+    + 'and yours through yours. Set your location and obstructions on the left, and the times when both of you can work appear in the DX station card '
+    + 'and the timeline. Everything stays in this browser until you sign in.';
 
-  const api = { esc, nameOf, durText, spanText, bandName, qualityText, verdictText, noWindows, summaryText, resultsHtml, whoText, whoHint, savedText, FORM_HINT, NO_LINK, OWNER, bandChoices, linkUrl };
+  const api = { esc, nameOf, durText, spanText, bandName, qualityText, verdictText, noWindows, summaryText, resultsHtml, whoText, whoHint, savedText, FORM_HINT, NO_LINK, OWNER,
+    bandChoices, linkUrl, quickUrl, joinedText, joinFailed };
   // Stryker disable next-line all: module wrapper (Node exports, browser global)
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SkedView = api;
 })(globalThis);   // globalThis is window in a browser

@@ -98,3 +98,26 @@ function ownerCopy() { return SS.ownerState(view, 144); }
 check('constants: 5-minute steps, 30-minute windows, 8 listed, 7/14/30 days', SS.STEP_MIN === 5 && SS.MIN_WINDOW_MIN === 30 && SS.MAX_WINDOWS === 8 && SS.DAYS.join() === '7,14,30');
 
 if (fail) { console.log(fail + ' FAILED'); process.exit(1); } else console.log('All shared sked tests passed');
+
+// ---- on the planner's home page ----
+{
+  const S = { stations: [{ name: 'A', lat: 1, lon: 2 }], dxSel: -1 }, view = { label: 'm7nhd', lat: 51.5, lon: -0.1, horizon: { bin: 5, el: new Array(72).fill(0) } };
+  SS.addShared(S, view, 'c1');
+  check('addShared: adds the station, selected, with its view and code', S.stations.length === 2 && S.dxSel === 1 && S.stations[1].name === 'M7NHD' && S.stations[1].src === 'shared' && S.stations[1].code === 'c1' && S.stations[1].view === view);
+  const again = Object.assign({}, view, { label: 'new' });
+  SS.addShared(S, again, 'c1');
+  check('addShared: the same link again replaces that entry and selects it', S.stations.length === 2 && S.stations[1].name === 'NEW' && S.dxSel === 1);
+  S.dxSel = 0; SS.addShared(S, { lat: 1, lon: 1 }, 'c2');
+  check('addShared: another link is another entry; no label is called SHARED', S.stations.length === 3 && S.dxSel === 2 && S.stations[2].name === 'SHARED');
+}
+{
+  const start = Date.UTC(2026, 11, 15), o = { start, days: 3, stepMin: 10, freq: 144, sunKeep: 10 };
+  const me = AS.fromSaved({ lat: 51.5, lon: -0.1, horizon: M.makeHorizon(5, 0) }); AS.setBand(me, 144, Link.sunKeepDefault);
+  const mine = M.analyze({ start, days: 3, stepMin: 10, me: AS.meFor(me, me.lat, me.lon, me.horizon), dx: null, freq: 144, sunKeep: 10 });
+  const open = { ants: {}, lat: 40, lon: -100, horizon: M.makeHorizon(5, 0), margin: 1, minEl: 0, maxLoss: 0, season: 'auto' };
+  const walled = Object.assign({}, open, { horizon: M.makeHorizon(5, 89) });
+  const a = SS.withPartner(mine, open, o), b = SS.withPartner(mine, walled, o);
+  check('withPartner: same number of samples, with the partner\'s elevation', a.length === mine.length && a.every(s => Number.isFinite(s.dxEl)));
+  check('withPartner: mutual only when both are usable', a.every((s, i) => s.mutual === (mine[i].state === 3 && s.dxEl >= 0 && a[i].mutual)) && a.some(s => s.mutual));
+  check('withPartner: a partner whose obstructions block the whole sky is never mutual', b.every(s => !s.mutual));
+}

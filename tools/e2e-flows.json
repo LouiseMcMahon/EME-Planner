@@ -149,6 +149,10 @@
    "states": ["signedIn"]
   },
   {
+   "id": "sked.plannerJoin",
+   "states": ["signedOut", "signedIn"]
+  },
+  {
    "id": "sked.badLink",
    "states": ["signedOut", "signedIn"]
   },
